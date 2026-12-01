@@ -2224,12 +2224,12 @@
       for (let i = 0; i <= 3; i++) railParts.push([dx, dz + dd * i / 3 - (i === 3 ? 0.032 : 0), 0.032, 0.032, 0, 0.95, DARK]);
       railParts.push([dx + dw * 0.5, dz, 0.032, 0.032, 0, 0.95, DARK], [dx + dw - 0.032, dz, 0.032, 0.032, 0, 0.95, DARK]);
       boxes(realView, plainMat, railParts);
-      // Cantilevered dark-timber pergola over the wooden deck (y = 2.52..2.66 m, extending north along corridor wall)
+      // Cantilevered dark-timber pergola strictly over the wooden deck (y = 2.52..2.66 m)
       const pergMat = new THREE.MeshStandardMaterial({ color: 0x4b3524, roughness: 0.72 });
-      const pzStart = dz - 3.6, pzEnd = dz + dd;                       // covers deck + extends sleekly along west wall like reference
+      const pzStart = dz, pzEnd = dz + dd;
       block(realView, pergMat, [dx, pzStart, 0.08, pzEnd - pzStart, 2.52, 2.66], 1);           // outer west fascia beam
       block(realView, pergMat, [dx + dw - 0.08, pzStart, 0.08, pzEnd - pzStart, 2.52, 2.66], 1); // wall ledger beam
-      const nRaft = 15;
+      const nRaft = 10;
       for (let i = 0; i <= nRaft; i++) {
         const rz = pzStart + (pzEnd - pzStart - 0.06) * i / nRaft;
         block(realView, pergMat, [dx + 0.06, rz, dw - 0.12, 0.06, 2.53, 2.65], 1);
