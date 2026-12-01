@@ -27,9 +27,12 @@ if (mode === 'realcar') {                          // pan to the carport with th
   key('ArrowRight', 50); key('ArrowDown', 27);
   for (let i = 0; i < 16; i++) $id('view').dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true, cancelable: true }));
 }
-if (mode.startsWith('at=')) {                      // #at=camX,camY,camZ,targetX,targetY,targetZ,roof[,night] (world metres): realistic view
-  const v = mode.slice(3).split(',').map(Number);  // from that spot; stored as the remembered view, then reloaded as #keep
-  localStorage.setItem('casa-3d:view', JSON.stringify({ pos: v.slice(0, 3), target: v.slice(3, 6), real: true, roof: v[6] === 1, tags: false, night: v[7] === 1 }));
+if (mode.startsWith('at=')) {                      // #at=camX,camY,camZ,targetX,targetY,targetZ,roof[,night[,hour[,season]]]
+  const p = mode.slice(3).split(','), v = p.slice(0, 9).map(Number);
+  const cfg = { pos: v.slice(0, 3), target: v.slice(3, 6), real: true, roof: v[6] === 1, tags: false, night: v[7] === 1 };
+  if (p.length > 8 && Number.isFinite(v[8])) cfg.hour = v[8];
+  if (p.length > 9 && p[9]) cfg.season = p[9];
+  localStorage.setItem('casa-3d:view', JSON.stringify(cfg));
   location.hash = 'keep';
   location.reload();
 }

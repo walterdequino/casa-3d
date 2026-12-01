@@ -24,6 +24,19 @@
   .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
   button { flex: 1 1 40%; font: inherit; padding: 7px 4px; border-radius: 7px; border: 1px solid #b6c0c7; background: #fff; color: inherit; cursor: pointer; }
   button:hover { background: #eef3f6; }
+  .sunbox { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: #f2f5f8; border: 1px solid #d7dfe5; }
+  .sunhead { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; gap: 6px; }
+  .sunhead strong { font-size: 14px; font-variant-numeric: tabular-nums; }
+  .sunhead span { color: #52606d; }
+  #hour { width: 100%; margin: 6px 0 4px; accent-color: #d9822b; cursor: pointer; }
+  .seasons { display: flex; gap: 4px; margin-top: 4px; }
+  .seasons button { flex: 1; font-size: 11px; padding: 4px 2px; border-radius: 6px; }
+  .seasons button.on { background: #2f6f8f; color: #fff; border-color: #2f6f8f; }
+  #compass {
+    position: fixed; top: 12px; right: 12px; width: 68px; height: 68px; pointer-events: none;
+    background: rgb(255 255 255 / .88); border: 1px solid #c9d1d6; border-radius: 50%;
+    box-shadow: 0 3px 12px rgb(0 0 0 / .14);
+  }
   :focus-visible { outline: 2px solid #2f6f8f; outline-offset: 2px; }
   .hint { margin: 12px 0 0; font-size: 12px; color: #55606a; }
   #error { position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content; max-width: 80vw; padding: 16px 20px; background: #fff; border-radius: 10px; color: #8a1f11; }
@@ -36,6 +49,15 @@
   <summary>Planta baja · expediente aprobado</summary>
   <label><input id="real" type="checkbox"> Modo realista (terreno, pasto, árboles)</label>
   <label><input id="night" type="checkbox"> Modo noche (luces exteriores)</label>
+  <div class="sunbox">
+    <div class="sunhead"><strong id="hourTxt">15:30</strong><span id="sunInfo">Sol · Villa Carlos Paz</span></div>
+    <input id="hour" type="range" min="0" max="24" step="0.25" value="15.5" aria-label="Hora del día">
+    <div class="seasons" role="group" aria-label="Época del año">
+      <button type="button" data-s="summer">Verano</button>
+      <button type="button" data-s="equinox" class="on">Equinoccio</button>
+      <button type="button" data-s="winter">Invierno</button>
+    </div>
+  </div>
   <label><input id="roof" type="checkbox"> Techo</label>
   <label><input id="tags" type="checkbox" checked> Medidas de aberturas</label>
   <div class="row">
@@ -47,6 +69,19 @@
   <p class="hint">Arrastrar: rotar · Rueda o pellizco: zoom · Clic derecho o dos dedos: mover · Flechas: desplazar · La vista se guarda sola; Reset vuelve al inicio</p>
   <p class="hint">Casa según el expediente aprobado (planta 1:100, planilla de aberturas, cortes y planta de techos). Cada etiqueta: tipo de abertura y ancho × alto. Lote 1.949,11 m²; relieve, curvas de nivel, norte, árboles y piedras según el plano topográfico del agrimensor. Entorno: foto aérea calzada con los cordones medidos; casas vecinas en volumen aproximado (altura supuesta). El auto, el equipamiento (asador, isla, deck, cantero), revestimientos en piedra, luces, césped y rampa son propuesta estética.</p>
 </details>
+
+<svg id="compass" viewBox="-40 -40 80 80" aria-hidden="true">
+  <g id="dial">
+    <circle r="34" fill="none" stroke="#cfd7dd" stroke-width="1"/>
+    <polygon points="0,-24 -4,-12 4,-12" fill="#c9362b"/>
+    <polygon points="0,24 -4,12 4,12" fill="#9aa5ae"/>
+    <text x="0" y="-26" text-anchor="middle" font-size="10" font-weight="700" fill="#c9362b">N</text>
+    <text x="0" y="34" text-anchor="middle" font-size="9" font-weight="600" fill="#52606d">S</text>
+    <text x="29" y="3" text-anchor="middle" font-size="9" font-weight="600" fill="#52606d">E</text>
+    <text x="-29" y="3" text-anchor="middle" font-size="9" font-weight="600" fill="#52606d">O</text>
+    <circle id="sunDot" cx="0" cy="-24" r="5" fill="#f5a623" stroke="#fff" stroke-width="1.5"/>
+  </g>
+</svg>
 
 <p id="error" role="alert" hidden>No se pudo iniciar WebGL en este navegador. Probá con Chrome, Edge o Firefox actualizados.</p>
 
@@ -972,36 +1007,34 @@
     realView.add(car);
   }
 
-  // ---- sky, light --------------------------------------------------------------
-  // True north comes from the surveyor's plan. Southern hemisphere, mid-afternoon: sun in the north-west, 42° up.
-  const [nx, nz] = S.north, wx = nz, wz = -nx, AZ = 50 * Math.PI / 180, EL = 42 * Math.PI / 180;   // west = north turned 90° on the sheet
-  const SUN = new THREE.Vector3((nx * Math.cos(AZ) + wx * Math.sin(AZ)) * Math.cos(EL), Math.sin(EL), (nz * Math.cos(AZ) + wz * Math.sin(AZ)) * Math.cos(EL));
+  // ---- sky, real sun (Villa Carlos Paz, Córdoba: 31.424° S, 64.498° W, UTC-3) & dynamic lighting ----
+  // True north comes from the georeferenced 3D DXF; East = 90° clockwise from North in XZ (+x right, +z down).
+  const [nx, nz] = S.north, ex = -nz, ez = nx;
+  const LAT = -31.424 * Math.PI / 180, LON = -64.498, TZ = -3;
+  const SEASONS = {
+    summer:  { dec: -23.44 * Math.PI / 180, doy: 355 },     // 21 dic (solsticio de verano)
+    equinox: { dec:   0.00,                 doy:  80 },     // 21 mar / 21 sep
+    winter:  { dec: +23.44 * Math.PI / 180, doy: 172 },     // 21 jun (solsticio de invierno)
+  };
+  let season = 'equinox', sunHour = 15.5, lastSolar = { az: 0, el: 0.7, vec: new THREE.Vector3(0, 1, 0) };
+  function solarPos(hour, sKey) {
+    const { dec, doy } = SEASONS[sKey] || SEASONS.equinox;
+    const B = 2 * Math.PI * (doy - 81) / 365;
+    const eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);      // equation of time (min)
+    const lst = hour + ((LON - TZ * 15) * 4 + eot) / 60;                              // local solar time (hours)
+    const ha = (lst - 12) * Math.PI / 12;
+    const sinEl = Math.sin(LAT) * Math.sin(dec) + Math.cos(LAT) * Math.cos(dec) * Math.cos(ha);
+    const el = Math.asin(Math.max(-1, Math.min(1, sinEl)));
+    const sinAz = -Math.cos(dec) * Math.sin(ha);
+    const cosAz = Math.sin(dec) * Math.cos(LAT) - Math.cos(dec) * Math.sin(LAT) * Math.cos(ha);
+    const az = (Math.atan2(sinAz, cosAz) + Math.PI * 2) % (Math.PI * 2);              // 0=N, 90=E, 180=S, 270=O
+    const ce = Math.cos(el), hx = nx * Math.cos(az) + ex * Math.sin(az), hz = nz * Math.cos(az) + ez * Math.sin(az);
+    return { az, el, vec: new THREE.Vector3(hx * ce, Math.sin(el), hz * ce) };
+  }
   const flat = new THREE.Color(0xdfe6ea);
-  let sky, env, skyNight, envNight;
+  let skyDay, envDay, skyGold, envGold, skyNight, envNight;
   {
-    const W = 2048, HH = 1024, [c, g] = sheet(W, HH), hz = HH / 2;
-    let grad = g.createLinearGradient(0, 0, 0, hz);
-    grad.addColorStop(0, '#2a62b5'); grad.addColorStop(0.5, '#4f8fd4'); grad.addColorStop(0.84, '#86b8e6'); grad.addColorStop(1, '#bcd9f0');
-    g.fillStyle = grad; g.fillRect(0, 0, W, hz);
-    grad = g.createLinearGradient(0, hz, 0, HH);
-    grad.addColorStop(0, '#8f9366'); grad.addColorStop(1, '#5d6642');
-    g.fillStyle = grad; g.fillRect(0, hz, W, hz);
-    const sx = (Math.atan2(SUN.z, SUN.x) / 6.2832 + 0.5) * W, sy = (0.5 - Math.asin(SUN.y) / Math.PI) * HH;
-    for (const [r, a] of [[420, 0.16], [150, 0.35], [34, 1]]) {              // sun: wide glow, halo, disc
-      grad = g.createRadialGradient(sx, sy, 0, sx, sy, r);
-      grad.addColorStop(0, `rgba(255,250,235,${a})`); grad.addColorStop(1, 'rgba(255,250,235,0)');
-      g.fillStyle = grad; g.fillRect(sx - r, sy - r, r * 2, r * 2);
-    }
-    for (let k = 0; k < 30; k++) {                                           // cumulus: clusters of soft puffs
-      const cx = rnd() * W, cy = hz * (0.42 + rnd() * 0.46), cw = 50 + rnd() * 130;
-      for (let i = 0; i < 16; i++) {
-        const x = cx + (rnd() - 0.5) * cw * 2, y = cy + (rnd() - 0.5) * cw * 0.35, r = cw * (0.25 + rnd() * 0.4);
-        grad = g.createRadialGradient(x, y, 0, x, y, r);
-        grad.addColorStop(0, 'rgba(255,255,255,.26)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = grad;
-        for (const dx of [-W, 0, W]) g.fillRect(x - r + dx, y - r, r * 2, r * 2);                 // wrap around the seam
-      }
-    }
+    const W = 2048, HH = 1024, hz = HH / 2;
     const ridge = (ctx, base, colour, f) => {                                // the sierras on the horizon, two hazy layers
       ctx.fillStyle = colour;
       ctx.beginPath(); ctx.moveTo(0, hz + 2);
@@ -1011,43 +1044,83 @@
       }
       ctx.lineTo(W, hz + 2); ctx.closePath(); ctx.fill();
     };
-    ridge(g, 26, '#9fb3c6', 1.3); ridge(g, 13, '#8d9f93', 4.1);
-    sky = texture(c);
-    sky.mapping = THREE.EquirectangularReflectionMapping;
-
-    // Night sky: deep blue-hour / moonlit sierra sky with subtle stars
-    const [cn, gn] = sheet(W, HH);
-    grad = gn.createLinearGradient(0, 0, 0, hz);
-    grad.addColorStop(0, '#040916'); grad.addColorStop(0.55, '#0b1830'); grad.addColorStop(0.86, '#162947'); grad.addColorStop(1, '#223859');
-    gn.fillStyle = grad; gn.fillRect(0, 0, W, hz);
-    grad = gn.createLinearGradient(0, hz, 0, HH);
-    grad.addColorStop(0, '#101822'); grad.addColorStop(1, '#070b10');
-    gn.fillStyle = grad; gn.fillRect(0, hz, W, hz);
+    const clouds = (ctx, rgba0, rgba1) => {
+      let s0 = seed; seed = 777123;                                          // identical clouds between day & golden skies
+      for (let k = 0; k < 30; k++) {
+        const cx = rnd() * W, cy = hz * (0.42 + rnd() * 0.46), cw = 50 + rnd() * 130;
+        for (let i = 0; i < 16; i++) {
+          const x = cx + (rnd() - 0.5) * cw * 2, y = cy + (rnd() - 0.5) * cw * 0.35, r = cw * (0.25 + rnd() * 0.4);
+          const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+          gr.addColorStop(0, rgba0); gr.addColorStop(1, rgba1);
+          ctx.fillStyle = gr;
+          for (const dx of [-W, 0, W]) ctx.fillRect(x - r + dx, y - r, r * 2, r * 2);
+        }
+      }
+      seed = s0;
+    };
+    const makeSky = (topStops, botStops, r1, r2, cl0, cl1) => {
+      const [c, g] = sheet(W, HH);
+      let gr = g.createLinearGradient(0, 0, 0, hz);
+      for (const [p, col] of topStops) gr.addColorStop(p, col);
+      g.fillStyle = gr; g.fillRect(0, 0, W, hz);
+      gr = g.createLinearGradient(0, hz, 0, HH);
+      for (const [p, col] of botStops) gr.addColorStop(p, col);
+      g.fillStyle = gr; g.fillRect(0, hz, W, hz);
+      if (cl0) clouds(g, cl0, cl1);
+      ridge(g, 26, r1, 1.3); ridge(g, 13, r2, 4.1);
+      const t = texture(c); t.mapping = THREE.EquirectangularReflectionMapping;
+      return [t, c, g];
+    };
+    [skyDay] = makeSky(
+      [[0, '#2a62b5'], [0.5, '#4f8fd4'], [0.84, '#86b8e6'], [1, '#bcd9f0']],
+      [[0, '#8f9366'], [1, '#5d6642']], '#9fb3c6', '#8d9f93', 'rgba(255,255,255,.26)', 'rgba(255,255,255,0)'
+    );
+    [skyGold] = makeSky(
+      [[0, '#1e3566'], [0.42, '#495a88'], [0.74, '#b86d58'], [0.92, '#e89d60'], [1, '#f4be7c']],
+      [[0, '#625645'], [1, '#342f26']], '#6e5c64', '#4d4147', 'rgba(255,198,142,.24)', 'rgba(255,160,100,0)'
+    );
+    const [, cn, gn] = makeSky(
+      [[0, '#040916'], [0.55, '#0b1830'], [0.86, '#162947'], [1, '#223859']],
+      [[0, '#101822'], [1, '#070b10']], '#111e33', '#0b1422', null, null
+    );
     for (let i = 0; i < 420; i++) {                                          // crisp stars in the upper dome
       const x = rnd() * W, y = rnd() * hz * 0.82, r = 0.6 + rnd() * 1.1;
       gn.fillStyle = `rgba(225,236,255,${(0.25 + rnd() * 0.65).toFixed(2)})`;
       gn.beginPath(); gn.arc(x, y, r, 0, 6.283); gn.fill();
     }
-    const mx = (sx + W * 0.42) % W, my = hz * 0.34;
+    const mx = W * 0.72, my = hz * 0.34;
     for (const [r, a] of [[180, 0.12], [65, 0.28], [16, 0.92]]) {            // cool moon disc & halo
-      grad = gn.createRadialGradient(mx, my, 0, mx, my, r);
-      grad.addColorStop(0, `rgba(215,232,255,${a})`); grad.addColorStop(1, 'rgba(215,232,255,0)');
-      gn.fillStyle = grad; gn.fillRect(mx - r, my - r, r * 2, r * 2);
+      const gr = gn.createRadialGradient(mx, my, 0, mx, my, r);
+      gr.addColorStop(0, `rgba(215,232,255,${a})`); gr.addColorStop(1, 'rgba(215,232,255,0)');
+      gn.fillStyle = gr; gn.fillRect(mx - r, my - r, r * 2, r * 2);
     }
     ridge(gn, 26, '#111e33', 1.3); ridge(gn, 13, '#0b1422', 4.1);
-    skyNight = texture(cn);
-    skyNight.mapping = THREE.EquirectangularReflectionMapping;
+    skyNight = texture(cn); skyNight.mapping = THREE.EquirectangularReflectionMapping;
 
     const pmrem = new THREE.PMREMGenerator(renderer);
-    env = pmrem.fromEquirectangular(sky).texture;      // the same sky lights and reflects on everything
+    envDay = pmrem.fromEquirectangular(skyDay).texture;
+    envGold = pmrem.fromEquirectangular(skyGold).texture;
     envNight = pmrem.fromEquirectangular(skyNight).texture;
     pmrem.dispose();
   }
-  const haze = new THREE.Fog(0xbcd9f0, 260, 2000);
+  // Visible 3D sun disc + corona moving dynamically across the sky dome
+  const sunSprite = (() => {
+    const [c, g] = sheet(256, 256);
+    for (const [r, a] of [[126, 0.22], [68, 0.55], [26, 1]]) {
+      const gr = g.createRadialGradient(128, 128, 0, 128, 128, r);
+      gr.addColorStop(0, `rgba(255,252,232,${a})`); gr.addColorStop(1, 'rgba(255,220,150,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+    }
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture(c), blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }));
+    sp.scale.set(220, 220, 1);
+    scene.add(sp);
+    return sp;
+  })();
+  const hazeDay = new THREE.Fog(0xbcd9f0, 260, 2000);
+  const hazeGold = new THREE.Fog(0xd8a07a, 220, 1700);
   const hazeNight = new THREE.Fog(0x132238, 180, 1400);
   const hemi = new THREE.HemisphereLight(0xffffff, 0xb8b0a2, 0.62);
   const sun = new THREE.DirectionalLight(0xfff3df, 0.5);
-  sun.position.copy(SUN).multiplyScalar(120).add(new THREE.Vector3(0, 0, -8));
   sun.target.position.set(0, 0, -8);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(Math.min(4096, maxTex));
@@ -1064,7 +1137,21 @@
   controls.minDistance = 2;
   controls.maxDistance = 320;
   controls.listenToKeyEvents(window);
-  controls.addEventListener('change', render);
+  function updateCompass() {
+    const fx = controls.target.x - camera.position.x, fz = controls.target.z - camera.position.z;
+    const fl = Math.hypot(fx, fz) || 1, ux = fx / fl, uz = fz / fl, rx = -uz, rz = ux;
+    const dx = nx * rx + nz * rz, dy = nx * ux + nz * uz;
+    const deg = Math.atan2(dx, dy) * 180 / Math.PI;
+    $('dial').setAttribute('transform', `rotate(${deg.toFixed(1)})`);
+    const dot = $('sunDot');
+    if (lastSolar.el > -0.04) {
+      const r = 24 * Math.cos(Math.max(0, lastSolar.el));
+      dot.setAttribute('cx', (Math.sin(lastSolar.az) * r).toFixed(1));
+      dot.setAttribute('cy', (-Math.cos(lastSolar.az) * r).toFixed(1));
+      dot.setAttribute('opacity', '1');
+    } else dot.setAttribute('opacity', '0');
+  }
+  controls.addEventListener('change', () => { updateCompass(); render(); });
 
   const span = Math.max(X1 - X0, Z1 - Z0);
   function view(kind) {
@@ -1092,46 +1179,100 @@
     render();
   }
 
-  function apply() {                            // the checkboxes are the whole state
-    const real = $('real').checked, roof = $('roof').checked, night = real && $('night').checked;
+  const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+  const fmtHour = h => {
+    const m = Math.round(((h % 24) + 24) % 24 * 60);
+    return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  };
+  let prevTone = null;
+  function apply() {                            // checkboxes + sun time/season are the whole state
+    const real = $('real').checked, roof = $('roof').checked;
+    const solar = lastSolar = solarPos(sunHour, season);
+    const elDeg = solar.el * 180 / Math.PI;
+    const isNight = elDeg < -2, isGold = !isNight && elDeg < 14;
+    const lightsOn = real && ($('night').checked || elDeg < 3);
+    $('hour').value = sunHour;
+    $('hourTxt').textContent = fmtHour(sunHour);
+    const azDeg = solar.az * 180 / Math.PI;
+    const dir = DIRS[Math.round(azDeg / 45) % 8];
+    $('sunInfo').textContent = isNight ? 'Noche · luces ON' : `Sol ${Math.round(elDeg)}° ${dir}${isGold ? (sunHour < 13 ? ' · amanecer' : ' · atardecer') : ''}`;
+    for (const b of document.querySelectorAll('.seasons button')) b.classList.toggle('on', b.dataset.s === season);
+
     planView.visible = !real;
     realView.visible = real;
     roofView.visible = roof;
     tags.visible = $('tags').checked;
-    nightLights.visible = night;
-    for (const d of dynLights) d.light.intensity = night ? d.power : 0;
+    nightLights.visible = lightsOn;
+    for (const d of dynLights) d.light.intensity = lightsOn ? d.power : 0;
     for (const sp of tags.children) sp.position.y = (roof ? 3.3 : H) + 0.5;
-    scene.background = real ? (night ? skyNight : sky) : flat;
-    scene.environment = real ? (night ? envNight : env) : null;
-    scene.fog = real ? (night ? hazeNight : haze) : null;
-    renderer.toneMapping = real ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
-    renderer.toneMappingExposure = night ? 0.90 : 0.8;
+
+    if (real) {
+      if (isNight) {
+        scene.background = skyNight; scene.environment = envNight; scene.fog = hazeNight;
+        sun.position.set((nx * 0.4 + ex * 0.6) * 120, 70, (nz * 0.4 + ez * 0.6) * 120 - 8);
+        sun.color.set(0x8fb0e6); sun.intensity = 0.12;
+        hemi.color.set(0x2a4570); hemi.groundColor.set(0x0a0e16); hemi.intensity = 0.11;
+        renderer.toneMappingExposure = 0.90;
+        sunSprite.visible = false;
+      } else if (isGold) {
+        const t = Math.max(0, Math.min(1, (elDeg + 2) / 16));
+        scene.background = skyGold; scene.environment = envGold; scene.fog = hazeGold;
+        sun.position.set(solar.vec.x * 120, Math.max(solar.vec.y, 0.09) * 120, solar.vec.z * 120 - 8);
+        sun.color.setRGB(1, 0.52 + 0.34 * t, 0.24 + 0.44 * t);
+        sun.intensity = 0.20 + 0.78 * t;
+        hemi.color.set(0xffcda0); hemi.groundColor.set(0x4a3d34); hemi.intensity = 0.08 + 0.04 * (1 - t);
+        renderer.toneMappingExposure = 0.86;
+        sunSprite.visible = elDeg > -1;
+        sunSprite.position.copy(solar.vec).multiplyScalar(850);
+        sunSprite.material.color.setRGB(1, 0.68 + 0.28 * t, 0.38 + 0.48 * t);
+      } else {
+        const t = Math.min(1, (elDeg - 14) / 45);
+        scene.background = skyDay; scene.environment = envDay; scene.fog = hazeDay;
+        sun.position.copy(solar.vec).multiplyScalar(120).add(new THREE.Vector3(0, 0, -8));
+        sun.color.setRGB(1, 0.88 + 0.09 * t, 0.72 + 0.20 * t);
+        sun.intensity = 0.98 + 0.22 * t;
+        hemi.color.set(0xffffff); hemi.groundColor.set(0xb8b0a2); hemi.intensity = 0.04;
+        renderer.toneMappingExposure = 0.80;
+        sunSprite.visible = true;
+        sunSprite.position.copy(solar.vec).multiplyScalar(850);
+        sunSprite.material.color.set(0xffffff);
+      }
+    } else {
+      scene.background = flat; scene.environment = null; scene.fog = null;
+      sun.position.set(solar.vec.x * 120, Math.max(solar.vec.y, 0.45) * 120, solar.vec.z * 120 - 8);
+      sun.color.set(0xfff3df); sun.intensity = 0.5;
+      hemi.color.set(0xffffff); hemi.groundColor.set(0xb8b0a2); hemi.intensity = 0.62;
+      renderer.toneMappingExposure = 0.80;
+      sunSprite.visible = false;
+    }
+
+    const tone = real ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    renderer.toneMapping = tone;
     wallMat.color.set(real ? 0xd8ccb2 : 0xf3f0e9);     // "terminación final color hueso"
     wallMat.map = wallMat.bumpMap = real ? stuccoTex : null;
     cutMat.color.set(real ? 0xc4b9a2 : 0x343a40);      // plan view: dark top reads as the section cut
-    glassMat.color.set(night ? 0xffd58a : 0x9cc3d8);
-    glassMat.emissive.set(night ? 0xffa63d : 0x000000);
-    glassMat.emissiveIntensity = night ? 0.36 : 0;
-    glassMat.opacity = night ? 0.56 : (real ? 0.5 : 0.38);
-    lensMat.color.set(night ? 0xfff0cc : 0x55524c);
-    lensMat.emissive.set(night ? 0xffc66e : 0x000000);
-    lensMat.emissiveIntensity = night ? 3.5 : 0;
-    hemi.color.set(night ? 0x2a4570 : 0xffffff);
-    hemi.groundColor.set(night ? 0x0a0e16 : 0xb8b0a2);
-    hemi.intensity = real ? (night ? 0.11 : 0.04) : 0.62;
-    sun.intensity = real ? (night ? 0.12 : 1.12) : 0.5;
-    sun.color.set(real ? (night ? 0x8fb0e6 : 0xfff0d6) : 0xfff3df);
-    scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+    glassMat.color.set(lightsOn ? 0xffd58a : 0x9cc3d8);
+    glassMat.emissive.set(lightsOn ? 0xffa63d : 0x000000);
+    glassMat.emissiveIntensity = lightsOn ? 0.36 : 0;
+    glassMat.opacity = lightsOn ? 0.56 : (real ? 0.5 : 0.38);
+    lensMat.color.set(lightsOn ? 0xfff0cc : 0x55524c);
+    lensMat.emissive.set(lightsOn ? 0xffc66e : 0x000000);
+    lensMat.emissiveIntensity = lightsOn ? 3.5 : 0;
+    if (tone !== prevTone) {                           // only recompile shaders when toneMapping mode flips (60 fps slider!)
+      prevTone = tone;
+      scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+    }
+    updateCompass();
     render();
     save();
   }
-  // Remember what the user was looking at (checkboxes + camera) across reloads, in this browser only.
+  // Remember what the user was looking at (checkboxes + sun + camera) across reloads, in this browser only.
   const KEY = 'casa-3d:view', BOXES = ['real', 'roof', 'tags', 'night'];
   let saving = 0;
   function save() {
     clearTimeout(saving);                       // debounced: dragging fires many changes
     saving = setTimeout(() => {
-      const s = { pos: camera.position.toArray(), target: controls.target.toArray() };
+      const s = { pos: camera.position.toArray(), target: controls.target.toArray(), hour: sunHour, season };
       for (const id of BOXES) s[id] = $(id).checked;
       try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* storage blocked: nothing is remembered */ }
     }, 300);
@@ -1142,16 +1283,21 @@
     const point = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
     if (!s || !point(s.pos) || !point(s.target)) return false;
     for (const id of BOXES) $(id).checked = s[id] === true;
+    if (Number.isFinite(s.hour)) sunHour = Math.max(0, Math.min(24, s.hour));
+    else if (s.night) sunHour = 21.5;
+    if (s.season && SEASONS[s.season]) season = s.season;
     apply();
     camera.position.fromArray(s.pos);
     controls.target.fromArray(s.target);
     controls.update();
+    updateCompass();
     render();
     return true;
   }
   function reset() {
     $('real').checked = $('roof').checked = $('night').checked = false;
     $('tags').checked = true;
+    sunHour = 15.5; season = 'equinox';
     apply();
     view();
   }
@@ -1162,12 +1308,36 @@
     apply();
   });
   $('night').addEventListener('change', () => {
-    if ($('night').checked && !$('real').checked) {
+    const on = $('night').checked;
+    if (on && !$('real').checked) {
       $('real').checked = $('roof').checked = true;
       $('tags').checked = false;
     }
+    const elDeg = solarPos(sunHour, season).el * 180 / Math.PI;
+    if (on && elDeg >= 2) sunHour = 21.5;
+    if (!on && elDeg < 2) sunHour = 15.5;
     apply();
   });
+  $('hour').addEventListener('input', () => {
+    sunHour = parseFloat($('hour').value);
+    if (!$('real').checked) {
+      $('real').checked = $('roof').checked = true;
+      $('tags').checked = false;
+    }
+    $('night').checked = solarPos(sunHour, season).el * 180 / Math.PI < 3;
+    apply();
+  });
+  for (const b of document.querySelectorAll('.seasons button')) {
+    b.addEventListener('click', () => {
+      season = b.dataset.s;
+      if (!$('real').checked) {
+        $('real').checked = $('roof').checked = true;
+        $('tags').checked = false;
+      }
+      $('night').checked = solarPos(sunHour, season).el * 180 / Math.PI < 3;
+      apply();
+    });
+  }
   $('roof').addEventListener('change', apply);
   $('tags').addEventListener('change', apply);
   $('vPersp').addEventListener('click', () => view());
