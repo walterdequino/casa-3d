@@ -3,10 +3,12 @@
 Usage: python -I build.py <template.html> <data.json> <three.min.js> <OrbitControls.js> <out.html> [extra-script.js]
 The optional extra script is appended for automated checks only (never for the deliverable).
 """
-import hashlib, sys
+import hashlib, os, sys
 
 tpl, data, three, orbit, out = sys.argv[1:6]
 read = lambda p: open(p, encoding="utf-8").read()
+pbr_path = os.path.join(os.path.dirname(os.path.abspath(tpl)), "pbr_pack.json")
+pbr_json = read(pbr_path) if os.path.exists(pbr_path) else "{}"
 
 # Pinned three@0.147.0 from the npm registry tarball (npm verifies its integrity on pack).
 PINNED = {
@@ -19,6 +21,7 @@ for path, want in PINNED.items():
 
 parts = {
     "__PLAN_JSON__": read(data).replace("<", "\\u003c"),     # cannot close the script element
+    "__PBR_JSON__": pbr_json.replace("<", "\\u003c"),
     "/*__THREE__*/": read(three),
     "/*__ORBIT__*/": read(orbit),
 }
