@@ -67,7 +67,7 @@
     <button id="reset" type="button">Reset</button>
   </div>
   <p class="hint">Arrastrar: rotar · Rueda o pellizco: zoom · Clic derecho o dos dedos: mover · Flechas: desplazar · La vista se guarda sola; Reset vuelve al inicio</p>
-  <p class="hint">Casa según el expediente aprobado (planta 1:100, planilla de aberturas, cortes y planta de techos). Cada etiqueta: tipo de abertura y ancho × alto. Lote 1.949,11 m²; relieve, curvas de nivel, norte, árboles y piedras según el plano topográfico del agrimensor. Entorno: foto aérea calzada con los cordones medidos; casas vecinas en volumen aproximado (altura supuesta). El auto, el equipamiento (asador, isla, deck, cantero), revestimientos en piedra, luces, césped y rampa son propuesta estética.</p>
+  <p class="hint">Casa según el expediente aprobado (planta 1:100, planilla de aberturas, cortes y planta de techos). Cada etiqueta: tipo de abertura y ancho × alto. Lote 1.949,11 m²; relieve, curvas de nivel, norte y árboles según el plano topográfico del agrimensor. Entorno: foto aérea calzada con los cordones medidos; casas vecinas en volumen aproximado (altura supuesta). El auto, el equipamiento (asador, isla, deck, cantero), revestimientos en piedra, luces, césped y rampa son propuesta estética.</p>
 </details>
 
 <svg id="compass" viewBox="-40 -40 80 80" aria-hidden="true">
@@ -1771,12 +1771,7 @@
       o.scale.setScalar(s.size);
       return s.colour;
     }).customDepthMaterial = sprayDepth;
-    instanced(realView, lump(1, 0.28), rockMat, S.rocks.filter(([x, z]) => !inDrive(x, z, 0.5)), (o, [x, z]) => {     // "piedra" survey points
-      o.position.set(x, groundAt(x, z) + 0.05, z);
-      o.rotation.set(rnd() * 0.5, rnd() * 6.283, rnd() * 0.5);
-      o.scale.set(0.5 + rnd() * 0.9, 0.3 + rnd() * 0.4, 0.5 + rnd() * 0.9);
-      return pick(['#8f8d86', '#7f7d77', '#9c998f', '#86837a']);
-    });
+    // Terrain rocks ("piedra" survey points) omitted per owner: lot has no boulders on site.
 
     // Grass tufts (decoration, not surveyed): a short lawn inside the lot, taller dry clumps on the open hillside.
     const footprints = D.roof.concat(D.fittings && D.fittings.deck ? [D.fittings.deck] : [], [[8.28, 29.00, 3.77, 1.01]]);
