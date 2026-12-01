@@ -1874,9 +1874,9 @@
   }
 
   // ---- realistic view: exterior stone cladding, front planter ("cantero") & architectural lighting ----
-  const nightLights = new THREE.Group();
-  nightLights.visible = false;
-  realView.add(nightLights);
+  const nightLights = new THREE.Group(), roofFixtures = new THREE.Group(), roofNightLights = new THREE.Group();
+  nightLights.visible = roofNightLights.visible = false;
+  realView.add(nightLights, roofFixtures, roofNightLights);
   const dynLights = [];
   {
     const TOP = 3.22, LOW = 2.56, DARK = 0x161719;
@@ -1941,11 +1941,11 @@
     const fixMat = new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.45, metalness: 0.65 });
     const sconceGeo = new THREE.BoxGeometry(0.08, 0.24, 0.085);
     const sconceLensGeo = new THREE.BoxGeometry(0.068, 0.012, 0.072);
-    const washDownGeo = new THREE.PlaneGeometry(0.95, 1.48);
-    const washUpGeo = new THREE.PlaneGeometry(0.85, 1.15);
+    const washDownGeo = new THREE.PlaneGeometry(1, 1.42);
+    const washUpGeo = new THREE.PlaneGeometry(1, 1);
     const poolGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
-    function sconce(x, z, nx, nz, y = 1.88, upLen = 1.12) {
+    function sconce(x, z, nx, nz, y = 1.80, upLen = 0.70, washW = 0.88) {
       const ry = Math.atan2(nx, nz);
       const body = new THREE.Mesh(sconceGeo, fixMat);
       body.position.set(x + nx * 0.044, y, z + nz * 0.044); body.rotation.y = ry; body.castShadow = true;
@@ -1956,44 +1956,44 @@
         realView.add(l);
       }
       const dn = new THREE.Mesh(washDownGeo, washMat);
-      dn.position.set(x + nx * 0.025, y - 0.84, z + nz * 0.025); dn.rotation.y = ry;
+      dn.position.set(x + nx * 0.025, y - 0.81, z + nz * 0.025); dn.scale.x = washW; dn.rotation.y = ry;
       const up = new THREE.Mesh(washUpGeo, washMat);
-      up.position.set(x + nx * 0.025, y + 0.12 + upLen / 2, z + nz * 0.025); up.scale.y = upLen / 1.15; up.rotation.set(0, ry, Math.PI);
+      up.position.set(x + nx * 0.025, y + 0.12 + upLen / 2, z + nz * 0.025); up.scale.set(washW * 0.92, upLen, 1); up.rotation.set(0, ry, Math.PI);
       nightLights.add(dn, up);
     }
     // Front stone wall & entrance
-    sconce(9.30, 29.04, 0, 1, 1.92);
-    sconce(11.05, 29.04, 0, 1, 1.92);
-    sconce(12.24, 29.52, 1, 0, 1.92);                 // wing wall illuminating entrance P1
-    sconce(13.56, 27.62, 1, 0, 1.85, 0.58);           // between V3 windows (under low roof)
-    // Carport / quincho stone columns
-    sconce(13.48, 32.09, 0, 1, 1.78, 0.65);
-    sconce(16.55, 32.12, 0, 1, 1.78, 0.65);
-    sconce(19.63, 32.12, 0, 1, 1.78, 0.65);
-    sconce(19.74, 29.16, 1, 0, 1.78, 0.65);
-    sconce(19.74, 26.17, 1, 0, 1.78, 0.65);
+    sconce(9.30, 29.04, 0, 1, 1.82);
+    sconce(11.05, 29.04, 0, 1, 1.82);
+    sconce(12.24, 29.52, 1, 0, 1.82, 0.70, 0.76);     // wing wall illuminating entrance P1
+    sconce(13.56, 27.62, 1, 0, 1.80, 0.62, 0.46);     // narrow pier between V3 windows (under low roof)
+    // Carport / quincho stone columns (narrow wash matches 22 cm column width)
+    sconce(13.48, 32.09, 0, 1, 1.76, 0.66, 0.21);
+    sconce(16.55, 32.12, 0, 1, 1.76, 0.66, 0.21);
+    sconce(19.63, 32.12, 0, 1, 1.76, 0.66, 0.21);
+    sconce(19.74, 29.16, 1, 0, 1.76, 0.66, 0.21);
+    sconce(19.74, 26.17, 1, 0, 1.76, 0.66, 0.21);
     // Deck & west facade
-    sconce(12.25, 14.12, -1, 0, 1.92);                // flanking PV2 on deck
-    sconce(12.25, 17.02, -1, 0, 1.92);
-    sconce(10.85, 17.63, 0, -1, 1.92);                // stone lavadero wall facing deck
-    sconce(8.31, 21.80, -1, 0, 1.92);                 // flanking PV1 on west facade
-    sconce(8.31, 26.85, -1, 0, 1.92);
-    // East & north facades
-    sconce(16.76, 15.72, 1, 0, 1.92);                 // between V4 windows (offices)
-    sconce(17.21, 12.05, 1, 0, 1.92);                 // bedroom east wall
-    sconce(17.86, 7.10, 1, 0, 1.92);                  // main bath east wall
-    sconce(13.75, 5.93, 0, -1, 1.92);                 // north rear facade
-    sconce(16.50, 5.54, 0, -1, 1.92);
+    sconce(12.25, 10.20, -1, 0, 1.82);                // bedroom/vestidor west wall (well clear of V5)
+    sconce(12.25, 14.12, -1, 0, 1.82, 0.70, 0.72);    // flanking PV2 on deck
+    sconce(12.25, 17.02, -1, 0, 1.82, 0.70, 0.72);
+    sconce(11.10, 17.63, 0, -1, 1.82);                // stone lavadero wall facing deck (clear of V2)
+    sconce(8.31, 21.80, -1, 0, 1.82, 0.70, 0.78);     // flanking PV1 on west facade
+    sconce(8.31, 26.85, -1, 0, 1.82, 0.70, 0.78);
+    // East & north facades (clear of V1, V4 and V6)
+    sconce(16.76, 15.73, 1, 0, 1.82, 0.70, 0.80);     // between V4 windows (offices)
+    sconce(17.21, 12.07, 1, 0, 1.82, 0.70, 0.80);     // bedroom east wall
+    sconce(17.86, 7.00, 1, 0, 1.82);                  // main bath east wall
+    sconce(13.70, 5.93, 0, -1, 1.82);                 // vestidor north facade (V1 bath wall left clean)
 
-    // Recessed soffit downlights (entrance porch, quincho & double carport)
+    // Recessed soffit downlights (mounted to roof underside: hidden automatically when roof is toggled off)
     const trimGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.015, 16);
     const bulbGeo = new THREE.CylinderGeometry(0.048, 0.048, 0.018, 16);
     function downlight(x, z, y) {
-      const tr = new THREE.Mesh(trimGeo, fixMat); tr.position.set(x, y, z); realView.add(tr);
-      const bl = new THREE.Mesh(bulbGeo, lensMat); bl.position.set(x, y - 0.004, z); realView.add(bl);
+      const tr = new THREE.Mesh(trimGeo, fixMat); tr.position.set(x, y, z); roofFixtures.add(tr);
+      const bl = new THREE.Mesh(bulbGeo, lensMat); bl.position.set(x, y - 0.004, z); roofFixtures.add(bl);
       const pl = new THREE.Mesh(poolGeo, poolMat); pl.position.set(x, 0.018, z); pl.scale.setScalar(2.6);
       const halo = new THREE.Mesh(poolGeo, poolMat); halo.position.set(x, y - 0.02, z); halo.scale.setScalar(0.65);
-      nightLights.add(pl, halo);
+      roofNightLights.add(pl, halo);
     }
     downlight(12.80, 29.45, 2.62);                    // over entrance door P1
     for (const [x, z] of [[14.6, 21.7], [16.5, 21.7], [14.6, 24.4], [16.5, 24.4]]) downlight(x, z, 2.55);   // quincho
@@ -2303,8 +2303,10 @@
     planView.visible = !real;
     realView.visible = real;
     roofView.visible = roof;
+    roofFixtures.visible = roof;
     tags.visible = $('tags').checked;
     nightLights.visible = lightsOn;
+    roofNightLights.visible = lightsOn && roof;
     for (const d of dynLights) d.light.intensity = lightsOn ? d.power : 0;
     for (const sp of tags.children) sp.position.y = (roof ? 3.3 : H) + 0.5;
 
