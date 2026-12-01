@@ -452,6 +452,78 @@
   });
   const lavMat = new THREE.MeshStandardMaterial({ map: lavTex, alphaTest: 0.25, roughness: 0.92, envMapIntensity: 0.4 });
   const ornGrassMat = new THREE.MeshStandardMaterial({ map: ornGrassTex, alphaTest: 0.25, roughness: 0.92, envMapIntensity: 0.4 });
+  // Formio borravino (Phormium tenax Purpureum): architectural burgundy-bronze sword-leaf rosette
+  const phormiumTex = cutout(256, 256, (g, w, h) => {
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 21 - 0.5) * 1.48 + (rnd() - 0.5) * 0.08, len = h * (0.64 + rnd() * 0.30), x0 = w * 0.5 + (rnd() - 0.5) * 18;
+      const bw = 6.5 + rnd() * 4, ex = x0 + Math.sin(a) * len, ey = h - Math.cos(a * 0.65) * len;
+      const mx = x0 + Math.sin(a) * len * 0.52, my = h - len * 0.62;
+      g.fillStyle = pick(['#5c2632', '#6e2e3b', '#4d1f2a', '#7c3a44', '#522a34', '#3f3d2e']);
+      g.beginPath(); g.moveTo(x0 - bw * 0.5, h); g.quadraticCurveTo(mx - bw * 0.35, my, ex, ey);
+      g.quadraticCurveTo(mx + bw * 0.35, my, x0 + bw * 0.5, h); g.closePath(); g.fill();
+    }
+  });
+  // Cortadera / Pennisetum serrano: arching green-silver fountain topped with feathery golden-cream plumes
+  const cortaderaTex = cutout(256, 256, (g, w, h) => {
+    for (let i = 0; i < 46; i++) {
+      const a = (i / 45 - 0.5) * 1.72, len = h * (0.44 + rnd() * 0.28), x0 = w * 0.5 + (rnd() - 0.5) * 28;
+      g.strokeStyle = pick(['#5b7c40', '#6d8d50', '#4d6c35', '#7f9960']); g.lineWidth = 2.2;
+      g.beginPath(); g.moveTo(x0, h); g.quadraticCurveTo(x0 + Math.sin(a) * len * 0.45, h - len * 0.72, x0 + Math.sin(a) * len * 1.15, h - len * 0.58); g.stroke();
+    }
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 10 - 0.5) * 0.95 + (rnd() - 0.5) * 0.12, len = h * (0.72 + rnd() * 0.24), x0 = w * 0.5 + (rnd() - 0.5) * 22;
+      const ex = x0 + Math.sin(a) * len, ey = h - Math.cos(a * 0.6) * len;
+      g.strokeStyle = '#7b8c58'; g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(x0, h); g.quadraticCurveTo((x0 + ex) * 0.5, h - len * 0.55, ex, ey); g.stroke();
+      for (let b = 0; b < 9; b++) {
+        const t = 0.68 + b * 0.036, bx = x0 + (ex - x0) * t, by = h + (ey - h) * t;
+        g.fillStyle = pick(['#efe5c8', '#e6d8b4', '#f7f0dc', '#d9c79f']);
+        g.beginPath(); g.ellipse(bx + (rnd() - 0.5) * 5, by, 4.5 + rnd() * 3, 7 + rnd() * 3, a * 0.6, 0, 6.283); g.fill();
+      }
+    }
+  });
+  // Salvia azul / Dietes: delicate blue-violet & crisp white sierra flower accents
+  const salviaTex = cutout(256, 256, (g, w, h) => {
+    for (let i = 0; i < 34; i++) {
+      const a = (i / 33 - 0.5) * 1.45, len = h * (0.38 + rnd() * 0.25), x0 = w * 0.5 + (rnd() - 0.5) * 40;
+      g.strokeStyle = pick(['#446e38', '#385e2e', '#568048']); g.lineWidth = 2.6;
+      g.beginPath(); g.moveTo(x0, h); g.quadraticCurveTo(x0 + Math.sin(a) * len * 0.5, h - len * 0.6, x0 + Math.sin(a) * len, h - len); g.stroke();
+    }
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 17 - 0.5) * 1.15, len = h * (0.60 + rnd() * 0.30), x0 = w * 0.5 + (rnd() - 0.5) * 32;
+      const ex = x0 + Math.sin(a) * len, ey = h - Math.cos(a * 0.65) * len;
+      g.strokeStyle = '#4c7540'; g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(x0, h); g.lineTo(ex, ey); g.stroke();
+      for (let b = 0; b < 6; b++) {
+        const t = 0.66 + b * 0.056, bx = x0 + (ex - x0) * t, by = h + (ey - h) * t;
+        g.fillStyle = pick(['#4b7bd6', '#5e8ee6', '#3d69c2', '#e8eef8', '#7ba4f0']);
+        g.beginPath(); g.ellipse(bx + (rnd() - 0.5) * 4, by, 3.8 + rnd() * 1.6, 4.8 + rnd() * 1.8, a * 0.4, 0, 6.283); g.fill();
+      }
+    }
+  });
+  const phormiumMat = new THREE.MeshStandardMaterial({ map: phormiumTex, alphaTest: 0.25, roughness: 0.78, envMapIntensity: 0.55 });
+  const cortaderaMat = new THREE.MeshStandardMaterial({ map: cortaderaTex, alphaTest: 0.25, roughness: 0.92, envMapIntensity: 0.45 });
+  const salviaMat = new THREE.MeshStandardMaterial({ map: salviaTex, alphaTest: 0.25, roughness: 0.90, envMapIntensity: 0.42 });
+  // Procedural cobblestone fallback ("adoquines") upgraded to real Poly Haven cobblestone_pavement in "Calidad alta"
+  const [cobbleTex, cobbleNorm] = (() => {
+    const s = 256, [cc, gc] = sheet(s, s), [ch, gh] = sheet(s, s);
+    gc.fillStyle = '#5c5852'; gc.fillRect(0, 0, s, s);
+    gh.fillStyle = '#2a2a2a'; gh.fillRect(0, 0, s, s);
+    const rows = 8, rh = s / rows;
+    for (let r = 0; r < rows; r++) {
+      const cols = 6, cw = s / cols, off = (r % 2) * cw * 0.5;
+      for (let c = -1; c <= cols; c++) {
+        const x = c * cw + off + 2, y = r * rh + 2;
+        gc.fillStyle = pick(['#7e7971', '#706c66', '#898278', '#68645f', '#7a7268', '#837d75']);
+        gc.fillRect(x, y, cw - 4, rh - 4);
+        gh.fillStyle = pick(['#c4c4c4', '#b4b4b4', '#d2d2d2']);
+        gh.fillRect(x, y, cw - 4, rh - 4);
+      }
+    }
+    mottle(gc, 2400, ['#9a948a', '#55524c', '#867e74'], [1, 3], [0.15, 0.32]);
+    return [texture(cc, true, true), toNormal(ch, 2.0)];
+  })();
+  const cobbleMat = new THREE.MeshStandardMaterial({ map: cobbleTex, normalMap: cobbleNorm, normalScale: new THREE.Vector2(1.0, 1.0), roughness: 0.88, envMapIntensity: 0.55 });
   const capped = [wallMat, wallMat, cutMat, wallMat, wallMat, wallMat];
 
   // Real CC0 photographic PBR textures from Poly Haven (lazy-decoded on first enable of "Calidad alta")
@@ -532,6 +604,13 @@
     barkMat.normalMap = ok('bark') ? P.bark.n : null;
     barkMat.normalScale = new THREE.Vector2(1.0, 1.0);
     barkMat.needsUpdate = true;
+    // Cobblestone driveway ("adoquines / adoquinado")
+    cobbleMat.map = ok('cobble') ? P.cobble.d : cobbleTex;
+    cobbleMat.normalMap = ok('cobble') ? P.cobble.n : cobbleNorm;
+    cobbleMat.roughnessMap = ok('cobble') ? P.cobble.r : null;
+    cobbleMat.normalScale.set(useReal ? 1.25 : 1.0, useReal ? 1.25 : 1.0);
+    cobbleMat.roughness = useReal ? 0.86 : 0.88;
+    cobbleMat.needsUpdate = true;
     // Terrain photographic grass micro-detail
     if (terrainDetailUniform) {
       terrainDetailUniform.detailMap.value = ok('grass') ? P.grass.d : detailTex;
@@ -612,7 +691,10 @@
 
   const panes = [], frames = [], doors = [], ledges = [];
   const FR = 0.05, FD = 0.09;           // window frame section / depth
-  for (const [x, z, w, d] of D.walls) block(world, capped, [x, z, w, d, 0, H]);
+  for (const [x, z, w, d] of D.walls) {
+    if (x > 16.2 && x < 16.9 && z > 31.6 && z < 32.4 && w < 0.45 && d < 0.45) continue;  // central carport column removed per owner (steel-frame clear span)
+    block(world, capped, [x, z, w, d, 0, H]);
+  }
   for (const o of D.openings) {
     const [x, z, w, d, sill, head, glazed, type] = o, len = Math.max(w, d), thick = Math.min(w, d);
     if (H - head > 0.01) block(world, capped, [x, z, w, d, head, H]);
@@ -781,6 +863,35 @@
       };
       photo.src = A.src;
     }
+    // 3D cobblestone ("adoquines / adoquinado") driveway ramp following exact terrain grade + poured concrete side curbs
+    {
+      const nxD = 20, nzD = 42, dw = DRIVE.x1 - DRIVE.x0;
+      const dGeo = new THREE.PlaneGeometry(1, 1, nxD, nzD), dPos = dGeo.attributes.position, dUv = dGeo.attributes.uv;
+      for (let j = 0; j <= nzD; j++) for (let i = 0; i <= nxD; i++) {
+        const idx = j * (nxD + 1) + i, u = i / nxD, v = j / nzD;
+        const x = DRIVE.x0 + u * dw, zEnd = DRIVE.kerb(x), z = DRIVE.z0 + v * (zEnd - DRIVE.z0);
+        dPos.setXYZ(idx, x, groundAt(x, z) + 0.032, z);
+        dUv.setXY(idx, u * dw / 1.45, (z - DRIVE.z0) / 1.45);
+      }
+      dGeo.computeVertexNormals();
+      const dMesh = new THREE.Mesh(dGeo, cobbleMat);
+      dMesh.receiveShadow = true;
+      realView.add(dMesh);
+      // Concrete containment curbs ("cordones") along both sides of the cobblestone ramp
+      for (const side of [0, 1]) {
+        const cx = side === 0 ? DRIVE.x0 - 0.07 : DRIVE.x1 + 0.07, zEnd = DRIVE.kerb(side === 0 ? DRIVE.x0 : DRIVE.x1);
+        const nSeg = 14;
+        for (let k = 0; k < nSeg; k++) {
+          const za = DRIVE.z0 + (zEnd - DRIVE.z0) * k / nSeg, zb = DRIVE.z0 + (zEnd - DRIVE.z0) * (k + 1) / nSeg;
+          const ya = groundAt(cx, za), yb = groundAt(cx, zb), len = Math.hypot(zb - za, yb - ya);
+          const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, len + 0.03), concMat);
+          m.position.set(cx, (ya + yb) / 2 + 0.035, (za + zb) / 2);
+          m.rotation.x = -Math.atan2(yb - ya, zb - za);
+          m.castShadow = m.receiveShadow = true;
+          realView.add(m);
+        }
+      }
+    }
     // beyond the surveyed area: plain land fading into the haze
     const far = new THREE.Mesh(new THREE.CircleGeometry(2200, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8b8d5a, roughness: 1 }));
     far.position.set(G.x0 + TW / 2, Math.min(...G.h) - 1.5, G.y0 + TD / 2);
@@ -893,9 +1004,9 @@
     }).customDepthMaterial = sprayDepth;
     // Terrain rocks ("piedra" survey points) omitted per owner: lot has no boulders on site.
 
-    // Grass tufts (decoration, not surveyed): exclude house, deck, front planter & stepped west stone terraces.
+    // Grass tufts (decoration, not surveyed): exclude house, deck, front planter, west/east/north stone terraces & walkway.
     const footprints = D.roof.concat(D.fittings && D.fittings.deck ? [D.fittings.deck] : [],
-      [[8.28, 29.00, 3.77, 1.01], [6.4, 8.5, 4.4, 9.2]]);
+      [[8.28, 29.00, 3.77, 1.01], [6.4, 8.5, 5.9, 9.2], [16.2, 4.2, 5.2, 22.0], [12.1, 4.2, 7.8, 2.0]]);
     const built = (x, z) => footprints.some(([rx, rz, rw, rd]) => x > rx - 0.2 && x < rx + rw + 0.2 && z > rz - 0.2 && z < rz + rd + 0.2);
     // instance tints are linear values (unlike the sRGB ground texture), hence much darker hex than the ground paint
     const LAWN = ['#2a6412', '#347a1a', '#22540e', '#3c8220'], DRY = ['#8f8440', '#a39648', '#6f7436', '#5c6a2c', '#b3a556'];
@@ -1049,8 +1160,8 @@
       [8.275, 17.63, 0.04, 2.83, -0.18, TOP],                            // lavadero west face
       [17.705, 20.34, 0.04, 0.96, -0.18, LOW],                           // quincho grill east end wall
     ];
-    for (const [px, pz] of [[13.48, 31.98], [16.55, 32.01], [19.63, 32.01], [19.63, 29.16], [19.63, 26.17], [16.55, 26.17]]) {
-      stonePanels.push([px - 0.11, pz - 0.11, 0.22, 0.22, 0.0, LOW]);    // carport / quincho freestanding columns clad in stone
+    for (const [px, pz] of [[13.48, 31.98], [19.63, 32.01], [19.63, 29.16], [19.63, 26.17], [16.55, 26.17]]) {
+      stonePanels.push([px - 0.11, pz - 0.11, 0.22, 0.22, 0.0, LOW]);    // carport / quincho freestanding columns clad in stone (front center column removed)
     }
     for (const r of stonePanels) block(realView, stoneMat, r, 1.45);
 
@@ -1068,16 +1179,20 @@
       [px0 - 0.02, pz0 - 0.02, pw + 0.04, t + 0.04, py1, py1 + 0.045]
     ]) block(realView, concMat, r, 1.2);
     block(realView, soilMat, [px0 + t, pz0 + t, pw - t * 2, pd - t * 2, py0, 0.48], 0.6);
-    // Ornamental grasses, lavender & leafy rosemary tufts inside the front planter (crossed botanical cutouts, no blocky spheres)
-    const pOrn = [], pLav = [], pRocks = [];
-    for (let k = 0; k < 14; k++) {
-      const sx = px0 + 0.34 + (pw - 0.68) * (k + 0.3 + rnd() * 0.4) / 14, sz = pz0 + 0.28 + rnd() * (pd - 0.56);
-      const w = 0.48 + rnd() * 0.24, h = 0.44 + rnd() * 0.26, isLav = k % 3 === 1;
-      for (let c = 0; c < 3; c++) (isLav ? pLav : pOrn).push([sx, 0.46, sz, w, h, c * Math.PI / 3 + rnd() * 0.4]);
+    // Ornamental sierra plants in front planter: sculptural Formios at ends, Lavandas, Cortaderas & Salvia azul
+    const pOrn = [], pLav = [], pPhor = [], pCort = [], pSalv = [], pRocks = [];
+    for (let k = 0; k < 15; k++) {
+      const sx = px0 + 0.32 + (pw - 0.64) * (k + 0.25 + rnd() * 0.5) / 15, sz = pz0 + 0.28 + rnd() * (pd - 0.56);
+      const w = 0.50 + rnd() * 0.24, h = 0.46 + rnd() * 0.28;
+      const target = (k === 0 || k === 14 || k === 7) ? pPhor : k % 4 === 1 ? pLav : k % 4 === 2 ? pCort : k % 4 === 3 ? pSalv : pOrn;
+      for (let c = 0; c < 3; c++) target.push([sx, 0.45, sz, w, target === pPhor ? h * 1.25 : h, c * Math.PI / 3 + rnd() * 0.4]);
     }
     for (let i = 0; i < 8; i++) pRocks.push([px0 + 0.35 + rnd() * (pw - 0.7), pz0 + 0.30 + rnd() * (pd - 0.55)]);
     instanced(realView, card([0, 1, 0], 0), ornGrassMat, pOrn, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
     instanced(realView, card([0, 1, 0], 0), lavMat, pLav, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
+    instanced(realView, card([0, 1, 0], 0), phormiumMat, pPhor, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
+    instanced(realView, card([0, 1, 0], 0), cortaderaMat, pCort, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
+    instanced(realView, card([0, 1, 0], 0), salviaMat, pSalv, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
     instanced(realView, lump(1, 0.25), rockMat, pRocks, (o, [x, z]) => { o.position.set(x, 0.49, z); o.rotation.set(rnd(), rnd() * 6, rnd()); o.scale.set(0.11 + rnd() * 0.08, 0.06 + rnd() * 0.04, 0.1 + rnd() * 0.07); return '#8e897f'; });
 
     // ---- Exterior architectural lighting: sconces, soffit downlights, planter uplights, driveway bollards, deck LED ----
@@ -1109,9 +1224,8 @@
     sconce(11.05, 29.04, 0, 1, 1.82);
     sconce(12.24, 29.52, 1, 0, 1.82, 0.70, 0.76);     // wing wall illuminating entrance P1
     sconce(13.56, 27.62, 1, 0, 1.80, 0.62, 0.46);     // narrow pier between V3 windows (under low roof)
-    // Carport / quincho stone columns (narrow wash matches 22 cm column width)
+    // Carport / quincho stone columns (narrow wash matches 22 cm column width; front center column removed)
     sconce(13.48, 32.09, 0, 1, 1.76, 0.66, 0.21);
-    sconce(16.55, 32.12, 0, 1, 1.76, 0.66, 0.21);
     sconce(19.63, 32.12, 0, 1, 1.76, 0.66, 0.21);
     sconce(19.74, 29.16, 1, 0, 1.76, 0.66, 0.21);
     sconce(19.74, 26.17, 1, 0, 1.76, 0.66, 0.21);
@@ -1233,55 +1347,113 @@
         const rz = pzStart + (pzEnd - pzStart - 0.06) * i / nRaft;
         block(realView, pergMat, [dx + 0.06, rz, dw - 0.12, 0.06, 2.53, 2.65], 1.2);
       }
-      // Stepped rustic Córdoba stone garden terraces ("canteros escalonados") descending north-west along the real DXF slope
+      // Stepped rustic Córdoba stone garden terraces ("canteros escalonados") on West, East & North facades following real DXF slope
+      // Includes seamless West Terrace 2 extension (x=10.18..12.25, z=11.50..13.58) closing the gap between deck and bedroom wall!
       const terraces = [
-        { x0: 7.80, z0: 14.50, w: 2.45, d: 3.15, top: -0.82 },         // Terrace 1 (upper, right below deck south-west)
-        { x0: 7.50, z0: 11.50, w: 2.75, d: 3.00, top: -1.28 },         // Terrace 2 (middle, stepping down north)
-        { x0: 7.80, z0: 8.60,  w: 4.45, d: 2.90, top: -1.74 },         // Terrace 3 (lower, wrapping to bedroom stone basamento)
+        // West terraces (descending north along -z)
+        { x0: 7.80,  z0: 14.50, w: 2.45, d: 3.15, top: -0.82, ledW: true, ledN: true },                 // West 1 (below deck south-west)
+        { x0: 7.50,  z0: 11.50, w: 2.75, d: 3.00, top: -1.28, ledW: true, ledN: true },                 // West 2 (middle)
+        { x0: 10.18, z0: 11.50, w: 2.07, d: 2.08, top: -1.28, ledW: false, ledN: true },                // West 2 east infill (closes gap to house & deck!)
+        { x0: 7.80,  z0: 8.60,  w: 4.45, d: 2.90, top: -1.74, ledW: true, ledN: true },                 // West 3 (lower, wrapping to bedroom wall)
+        // East cascading terraces (descending north from quincho past offices & bedroom to main bath)
+        { x0: 17.65, z0: 20.35, w: 1.95, d: 5.75, top: -0.40, ledE: true, ledN: true },                 // East 1 (along quincho gallery)
+        { x0: 16.30, z0: 14.50, w: 2.95, d: 5.85, top: -1.18, ledE: true, ledN: true },                 // East 2 (service bath + office 1)
+        { x0: 16.75, z0: 9.00,  w: 2.80, d: 5.50, top: -1.96, ledE: true, ledN: true },                 // East 3 (office 2 + master bedroom)
+        { x0: 17.20, z0: 4.30,  w: 2.65, d: 4.70, top: -2.68, ledE: true, ledN: true },                 // East 4 (main bath + NE corner)
+        // North garden planter wrap (softening the tall north stone basamento)
+        { x0: 12.25, z0: 4.30,  w: 5.05, d: 1.65, top: -2.68, ledW: true, ledN: true },                 // North wrap along vestidor/bath
       ];
-      const tLav = [], tOrn = [], tSprays = [];
+      const tLav = [], tOrn = [], tPhor = [], tCort = [], tSalv = [], tSprays = [];
       for (const tr of terraces) {
         const yBot = Math.min(groundAt(tr.x0, tr.z0), groundAt(tr.x0 + tr.w, tr.z0), groundAt(tr.x0, tr.z0 + tr.d), groundAt(tr.x0 + tr.w, tr.z0 + tr.d)) - 0.55;
         const wt = 0.18;
-        block(realView, stoneMat, [tr.x0, tr.z0, wt, tr.d, yBot, tr.top], 1.45);                // west retaining wall
-        block(realView, stoneMat, [tr.x0, tr.z0, tr.w, wt, yBot, tr.top], 1.45);                // north retaining wall
-        block(realView, stoneMat, [tr.x0, tr.z0 + tr.d - wt, tr.w, wt, yBot, tr.top], 1.45);    // south wall
-        block(realView, soilMat,  [tr.x0 + wt, tr.z0 + wt, tr.w - wt, tr.d - wt * 2, yBot, tr.top - 0.06], 0.8);
-        // Natural stone-concrete coping cap + warm LED cut-line tucked under the outer west & north lips
-        block(realView, concMat, [tr.x0 - 0.03, tr.z0 - 0.03, wt + 0.06, tr.d + 0.06, tr.top, tr.top + 0.045], 1.4);
-        block(realView, concMat, [tr.x0 - 0.03, tr.z0 - 0.03, tr.w + 0.06, wt + 0.06, tr.top, tr.top + 0.045], 1.4);
-        cutLed(tr.x0, tr.z0, tr.x0, tr.z0 + tr.d, tr.top - 0.015, -1, 0, 0.52);
-        cutLed(tr.x0, tr.z0, tr.x0 + tr.w, tr.z0, tr.top - 0.015, 0, -1, 0.52);
-        // Feathery lavender bushes, arching sierra grasses & fine leafy groundcover (no solid cabbage spheres)
-        const clusters = Math.round(tr.w * tr.d * 3.2);
-        for (let k = 0; k < clusters; k++) {
-          const sx = tr.x0 + wt + 0.25 + rnd() * (tr.w - wt - 0.45), sz = tr.z0 + wt + 0.25 + rnd() * (tr.d - wt * 2 - 0.50);
-          const isLav = rnd() < 0.54, w = 0.52 + rnd() * 0.34, h = isLav ? 0.48 + rnd() * 0.28 : 0.44 + rnd() * 0.36;
-          for (let c = 0; c < 3; c++) (isLav ? tLav : tOrn).push([sx, tr.top - 0.08, sz, w, h, c * Math.PI / 3 + rnd() * 0.45]);
+        if (tr.ledW) block(realView, stoneMat, [tr.x0, tr.z0, wt, tr.d, yBot, tr.top], 1.45);
+        if (tr.ledE) block(realView, stoneMat, [tr.x0 + tr.w - wt, tr.z0, wt, tr.d, yBot, tr.top], 1.45);
+        if (tr.ledN) block(realView, stoneMat, [tr.x0, tr.z0, tr.w, wt, yBot, tr.top], 1.45);
+        block(realView, stoneMat, [tr.x0, tr.z0 + tr.d - wt, tr.w, wt, yBot, tr.top], 1.45);
+        const ix0 = tr.x0 + (tr.ledW ? wt : 0), iw = tr.w - (tr.ledW ? wt : 0) - (tr.ledE ? wt : 0);
+        block(realView, soilMat, [ix0, tr.z0 + (tr.ledN ? wt : 0), iw, tr.d - (tr.ledN ? wt : 0) - wt, yBot, tr.top - 0.06], 0.8);
+        // Natural poured-concrete coping cap + continuous warm LED cut-lines under every exposed outer lip
+        if (tr.ledW) {
+          block(realView, concMat, [tr.x0 - 0.03, tr.z0 - 0.03, wt + 0.06, tr.d + 0.06, tr.top, tr.top + 0.045], 1.4);
+          cutLed(tr.x0, tr.z0, tr.x0, tr.z0 + tr.d, tr.top - 0.015, -1, 0, 0.52);
         }
-        for (let k = 0; k < Math.round(tr.w * 2.5); k++) {
-          const sx = tr.x0 + wt + 0.35 + rnd() * (tr.w - wt - 0.65), sz = tr.z0 + wt + 0.35 + rnd() * (tr.d - wt * 2 - 0.70);
-          const col = pick(['#3a5b32', '#4c6d42', '#5a7356']);
-          for (let j = 0; j < 7; j++) {
-            const a = rnd() * 6.283, r = 0.18 + rnd() * 0.2;
-            tSprays.push({ p: [sx + Math.cos(a) * r, tr.top + 0.16 + rnd() * 0.16, sz + Math.sin(a) * r],
-                           dir: [Math.cos(a), 0.55, Math.sin(a)], roll: rnd() * 6.283, size: 0.38 + rnd() * 0.22,
+        if (tr.ledE) {
+          block(realView, concMat, [tr.x0 + tr.w - wt - 0.03, tr.z0 - 0.03, wt + 0.06, tr.d + 0.06, tr.top, tr.top + 0.045], 1.4);
+          cutLed(tr.x0 + tr.w, tr.z0, tr.x0 + tr.w, tr.z0 + tr.d, tr.top - 0.015, 1, 0, 0.52);
+        }
+        if (tr.ledN) {
+          block(realView, concMat, [tr.x0 - 0.03, tr.z0 - 0.03, tr.w + 0.06, wt + 0.06, tr.top, tr.top + 0.045], 1.4);
+          cutLed(tr.x0, tr.z0, tr.x0 + tr.w, tr.z0, tr.top - 0.015, 0, -1, 0.52);
+        }
+        // Córdoba modern sierra landscaping: Formios borravino at focal corners, feathery Cortaderas, Lavandas, Salvia azul & Gramíneas
+        const xMin = ix0 + 0.25, xSpan = Math.max(0.4, iw - 0.50);
+        const zMin = tr.z0 + (tr.ledN ? wt : 0) + 0.25, zSpan = Math.max(0.4, tr.d - wt * 2 - 0.50);
+        // Architectural Formio focal points (with subtle nighttime uplight glow on East/West corners)
+        const nFocal = Math.max(1, Math.round((tr.w + tr.d) * 0.28));
+        for (let f = 0; f < nFocal; f++) {
+          const fx = xMin + xSpan * (0.18 + 0.64 * ((f + 0.3) / nFocal)), fz = zMin + zSpan * (f % 2 ? 0.72 : 0.28);
+          const isCort = f % 2 === 1, w = 0.68 + rnd() * 0.24, h = isCort ? 0.88 + rnd() * 0.28 : 0.76 + rnd() * 0.22;
+          for (let c = 0; c < 3; c++) (isCort ? tCort : tPhor).push([fx, tr.top - 0.08, fz, w, h, c * Math.PI / 3 + rnd() * 0.35]);
+          if (tr.ledE) {                                                  // subtle hidden garden uplight pool on East focal plants
+            const pl = new THREE.Mesh(poolGeo, poolMat); pl.position.set(fx, tr.top + 0.02, fz); pl.scale.setScalar(1.35);
+            nightLights.add(pl);
+          }
+        }
+        const clusters = Math.round(tr.w * tr.d * 2.9);
+        for (let k = 0; k < clusters; k++) {
+          const sx = xMin + rnd() * xSpan, sz = zMin + rnd() * zSpan;
+          const r = rnd(), w = 0.50 + rnd() * 0.30, h = 0.44 + rnd() * 0.30;
+          const bucket = r < 0.38 ? tLav : r < 0.62 ? tOrn : r < 0.82 ? tSalv : tCort;
+          for (let c = 0; c < 3; c++) bucket.push([sx, tr.top - 0.08, sz, w, bucket === tCort ? h * 1.25 : h, c * Math.PI / 3 + rnd() * 0.45]);
+        }
+        for (let k = 0; k < Math.round(tr.w * 2.0); k++) {
+          const sx = xMin + rnd() * xSpan, sz = zMin + rnd() * zSpan, col = pick(['#3a5b32', '#4c6d42', '#5a7356']);
+          for (let j = 0; j < 6; j++) {
+            const a = rnd() * 6.283, r = 0.16 + rnd() * 0.18;
+            tSprays.push({ p: [sx + Math.cos(a) * r, tr.top + 0.14 + rnd() * 0.14, sz + Math.sin(a) * r],
+                           dir: [Math.cos(a), 0.55, Math.sin(a)], roll: rnd() * 6.283, size: 0.36 + rnd() * 0.20,
                            col: new THREE.Color(col).multiplyScalar(0.8 + rnd() * 0.3) });
           }
         }
       }
       instanced(realView, card([0, 1, 0], 0), lavMat, tLav, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
       instanced(realView, card([0, 1, 0], 0), ornGrassMat, tOrn, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
+      instanced(realView, card([0, 1, 0], 0), phormiumMat, tPhor, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
+      instanced(realView, card([0, 1, 0], 0), cortaderaMat, tCort, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
+      instanced(realView, card([0, 1, 0], 0), salviaMat, tSalv, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
       instanced(realView, card([0, 0, 1], -0.5), sprayMat, tSprays, (o, s) => {
         o.position.set(...s.p); o.quaternion.setFromUnitVectors(FWD, V.set(...s.dir)); o.rotateZ(s.roll); o.scale.setScalar(s.size); return s.col;
       }).customDepthMaterial = sprayDepth;
-      // Stone garden steps descending along the west side of the terraces (x = 6.55..7.55)
+
+      // Minimalist matte-black iron safety railing along the open East drop-off of the quincho gallery (matching deck railing)
+      const qRail = [
+        [17.66, 21.32, 0.032, 4.82, 0.93, 0.96, DARK],
+        [17.668, 21.32, 0.014, 4.82, 0.34, 0.354, DARK],
+        [17.668, 21.32, 0.014, 4.82, 0.64, 0.654, DARK],
+      ];
+      for (let i = 0; i <= 3; i++) qRail.push([17.66, 21.32 + 4.78 * i / 3, 0.032, 0.032, 0, 0.95, DARK]);
+      boxes(realView, plainMat, qRail);
+
+      // West stone garden steps descending cleanly above the slope (x = 6.55..7.55)
       for (let i = 0; i < 8; i++) {
-        const sz = 16.95 - i * 1.05, sy = -1.32 - i * 0.145;
-        const gBot = groundAt(7.0, sz) - 0.45;
-        block(realView, stoneMat, [6.55, sz - 0.45, 1.0, 0.96, Math.min(gBot, sy - 0.22), sy - 0.04], 1.45);
+        const sz = 16.95 - i * 1.05, gHere = groundAt(7.05, sz);
+        const sy = Math.max(-1.28 - i * 0.16, gHere + 0.16);
+        block(realView, stoneMat, [6.55, sz - 0.45, 1.0, 0.96, gHere - 0.45, sy - 0.04], 1.45);
         block(realView, concMat,  [6.52, sz - 0.48, 1.06, 1.02, sy - 0.04, sy], 1.2);
         cutLed(6.58, sz - 0.45, 7.52, sz - 0.45, sy - 0.045, 0, -1, 0.22);
+      }
+      // East garden architectural stepping-stone walkway ("sendero de placas") + low warm garden bollards
+      for (let i = 0; i < 13; i++) {
+        const sz = 25.0 - i * 1.48, sx = 20.45, gHere = groundAt(sx, sz);
+        block(realView, concMat, [sx - 0.45, sz - 0.36, 0.90, 0.72, gHere - 0.25, gHere + 0.08], 1.2);
+        if (i % 3 === 1) {
+          const bx = sx + 0.62, gy = groundAt(bx, sz);
+          const post = new THREE.Mesh(bolPostGeo, fixMat); post.position.set(bx, gy + 0.24, sz); post.castShadow = true; realView.add(post);
+          const lens = new THREE.Mesh(bolLensGeo, lensMat); lens.position.set(bx, gy + 0.42, sz); realView.add(lens);
+          const pl = new THREE.Mesh(poolGeo, poolMat); pl.position.set(sx, gHere + 0.10, sz); pl.scale.setScalar(1.9);
+          nightLights.add(pl);
+        }
       }
     }
 
@@ -1298,7 +1470,9 @@
     addLight(16.6, 2.2, 29.2, 2.4, 12);                       // double carport
     addLight(11.1, 1.6, 15.6, 2.2, 10.5);                     // wooden deck & PV2
     addLight(9.0, -0.3, 12.6, 2.2, 11);                       // stepped west stone terraces & stairs
-    addLight(14.5, -0.4, 4.6, 1.8, 10);                       // north stone basamento & cut-line
+    addLight(14.5, -0.4, 4.6, 1.8, 10);                       // north stone basamento & planter
+    addLight(19.6, -0.3, 18.0, 2.2, 11.5);                    // east cascading planters (quincho / offices)
+    addLight(19.8, -1.6, 9.5, 2.0, 11.5);                     // east cascading planters (bedroom / bath)
     addLight(7.5, 1.8, 24.3, 2.0, 10.5);                      // west living/dining PV1
     addLight(18.2, 1.8, 13.8, 1.8, 11);                       // east bedrooms/offices facade
     addLight((DRIVE.x0 + DRIVE.x1) / 2, groundAt((DRIVE.x0 + DRIVE.x1) / 2, 38) + 1.5, 38, 2.0, 13);  // driveway ramp
