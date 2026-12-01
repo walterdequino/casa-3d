@@ -1861,6 +1861,42 @@
       legs(t, radius * 0.6, height, 3);
       piece(new THREE.CylinderGeometry(radius, radius, 0.03, 28), wood, 0, height, 0, t);
     }
+
+    // Master bedroom ("DORMITORIO PRINCIPAL", inner x 12.42..17.04, z 8.47..12.44):
+    // King bed 2.00 x 2.00 m against north wall + 55" OLED TV (LG C4 exact: 1.222 x 0.703 x 0.045 m) facing it on south wall.
+    const bx = 15.10, nzWall = 8.472, szWall = 12.440;                                  // centered on solid wall span (clear of both P2 doors & V4 window)
+    const fabricMat = new THREE.MeshStandardMaterial({ color: 0x6f6a62, roughness: 0.92 });
+    const sheetMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.88 });
+    const duvetMat = new THREE.MeshStandardMaterial({ color: 0xd9d3c7, roughness: 0.92 });
+    const throwMat = new THREE.MeshStandardMaterial({ color: 0x8f7e6a, roughness: 0.95 });
+    const walnutMat = new THREE.MeshStandardMaterial({ color: 0x6c4f35, roughness: 0.65 });
+    const oledBodyMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.35, metalness: 0.7 });
+    const oledGlassMat = new THREE.MeshStandardMaterial({ color: 0x050608, roughness: 0.05, metalness: 0.25, envMapIntensity: 1.8 });
+    // Headboard (2.16 x 1.15 x 0.08 m) + King sommier & mattress (exact 2.000 x 2.000 m, total height 0.60 m)
+    const bedZ0 = nzWall + 0.08;
+    block(realView, fabricMat, [bx - 1.08, nzWall, 2.16, 0.08, 0, 1.15], 1);            // upholstered headboard
+    boxes(realView, plainMat, [                                                         // recessed dark sommier feet
+      [bx - 0.92, bedZ0 + 0.08, 0.06, 0.06, 0, 0.08, 0x0a0a0a], [bx + 0.86, bedZ0 + 0.08, 0.06, 0.06, 0, 0.08, 0x0a0a0a],
+      [bx - 0.92, bedZ0 + 1.86, 0.06, 0.06, 0, 0.08, 0x0a0a0a], [bx + 0.86, bedZ0 + 1.86, 0.06, 0.06, 0, 0.08, 0x0a0a0a]
+    ]);
+    block(realView, fabricMat, [bx - 1.00, bedZ0, 2.00, 2.00, 0.08, 0.32], 1);          // sommier base (exact 2.00 x 2.00 m)
+    block(realView, sheetMat,  [bx - 1.00, bedZ0, 2.00, 2.00, 0.32, 0.60], 1);          // King mattress (exact 2.00 x 2.00 x 0.28 m)
+    block(realView, duvetMat,  [bx - 1.03, bedZ0 + 0.56, 2.06, 1.47, 0.38, 0.635], 1);  // folded duvet
+    block(realView, throwMat,  [bx - 1.04, bedZ0 + 1.54, 2.08, 0.48, 0.36, 0.648], 1);  // foot throw blanket
+    for (const px of [bx - 0.49, bx + 0.49]) {                                          // two King pillows (0.90 x 0.48 m) + accent cushions
+      piece(new THREE.BoxGeometry(0.88, 0.14, 0.46), sheetMat, px, 0.67, bedZ0 + 0.28);
+      piece(new THREE.BoxGeometry(0.54, 0.26, 0.12), throwMat, px, 0.75, bedZ0 + 0.12);
+    }
+    for (const nxBed of [bx - 1.58, bx + 1.08]) {                                       // two floating nightstands (0.50 x 0.40 m)
+      block(realView, walnutMat, [nxBed, nzWall, 0.50, 0.40, 0.32, 0.50], 0.8);
+    }
+    // 55" OLED TV (LG C4 exact without stand: 1.222 m wide x 0.703 m tall x 0.045 m deep) on south wall facing bed (-z)
+    const tvW = 1.222, tvH = 0.703, tvCy = 1.25, tvBack = szWall - 0.025;               // 2.5 cm wall-mount bracket clearance
+    block(realView, oledBodyMat,  [bx - 0.22, szWall - 0.025, 0.44, 0.025, tvCy - 0.16, tvCy + 0.16], 1);               // VESA mount
+    block(realView, oledBodyMat,  [bx - tvW * 0.42, tvBack - 0.037, tvW * 0.84, 0.037, tvCy - tvH / 2 + 0.02, tvCy - 0.02], 1); // lower electronics housing (4.5 cm total)
+    block(realView, oledBodyMat,  [bx - tvW / 2, tvBack - 0.045, tvW, 0.008, tvCy - tvH / 2, tvCy + tvH / 2], 1);       // ultra-thin OLED panel + bezel
+    block(realView, oledGlassMat, [bx - (tvW - 0.014) / 2, tvBack - 0.047, tvW - 0.014, 0.003, tvCy - (tvH - 0.014) / 2, tvCy + (tvH - 0.014) / 2], 1); // OLED screen
+    block(realView, walnutMat,    [bx - 0.90, szWall - 0.34, 1.80, 0.34, 0.38, 0.56], 0.8);                             // low floating media rack below TV
   }
 
   // ---- realistic view: concrete basamento dropping into the untouched natural slope ----
