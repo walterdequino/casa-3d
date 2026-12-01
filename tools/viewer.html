@@ -1,0 +1,1186 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Self-contained: no network access is needed or allowed. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Casa 3D</title>
+<style>
+  :root { color-scheme: light; font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #dfe6ea; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+  #view:active { cursor: grabbing; }
+  #panel {
+    position: fixed; top: 12px; left: 12px; width: 262px; max-width: calc(100vw - 24px); box-sizing: border-box;
+    max-height: calc(100dvh - 24px); overflow: auto;
+    background: rgb(255 255 255 / .92); color: #1d2327; border: 1px solid #c9d1d6; border-radius: 10px;
+    padding: 10px 14px; box-shadow: 0 4px 18px rgb(0 0 0 / .12);
+  }
+  summary { font-weight: 650; font-size: 15px; cursor: pointer; }
+  label { display: flex; align-items: center; gap: 8px; margin-top: 10px; cursor: pointer; }
+  label input { accent-color: #2f6f8f; margin: 0; width: 16px; height: 16px; flex: none; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  button { flex: 1 1 40%; font: inherit; padding: 7px 4px; border-radius: 7px; border: 1px solid #b6c0c7; background: #fff; color: inherit; cursor: pointer; }
+  button:hover { background: #eef3f6; }
+  :focus-visible { outline: 2px solid #2f6f8f; outline-offset: 2px; }
+  .hint { margin: 12px 0 0; font-size: 12px; color: #55606a; }
+  #error { position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content; max-width: 80vw; padding: 16px 20px; background: #fff; border-radius: 10px; color: #8a1f11; }
+</style>
+</head>
+<body>
+<canvas id="view" role="img" aria-label="Vista 3D interactiva de la casa y el terreno"></canvas>
+
+<details id="panel" open>
+  <summary>Planta baja · expediente aprobado</summary>
+  <label><input id="real" type="checkbox"> Modo realista (terreno, pasto, árboles)</label>
+  <label><input id="night" type="checkbox"> Modo noche (luces exteriores)</label>
+  <label><input id="roof" type="checkbox"> Techo</label>
+  <label><input id="tags" type="checkbox" checked> Medidas de aberturas</label>
+  <div class="row">
+    <button id="vPersp" type="button">Perspectiva</button>
+    <button id="vTop" type="button">Planta</button>
+    <button id="vEye" type="button">Peatón</button>
+    <button id="reset" type="button">Reset</button>
+  </div>
+  <p class="hint">Arrastrar: rotar · Rueda o pellizco: zoom · Clic derecho o dos dedos: mover · Flechas: desplazar · La vista se guarda sola; Reset vuelve al inicio</p>
+  <p class="hint">Casa según el expediente aprobado (planta 1:100, planilla de aberturas, cortes y planta de techos). Cada etiqueta: tipo de abertura y ancho × alto. Lote 1.949,11 m²; relieve, curvas de nivel, norte, árboles y piedras según el plano topográfico del agrimensor. Entorno: foto aérea calzada con los cordones medidos; casas vecinas en volumen aproximado (altura supuesta). El auto, el equipamiento (asador, isla, deck, cantero), revestimientos en piedra, luces, césped y rampa son propuesta estética.</p>
+</details>
+
+<p id="error" role="alert" hidden>No se pudo iniciar WebGL en este navegador. Probá con Chrome, Edge o Firefox actualizados.</p>
+
+<script id="plan" type="application/json">__PLAN_JSON__</script>
+<script>/*__THREE__*/</script>
+<script>/*__ORBIT__*/</script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  // D: metres, x right / y down as on the sheet (y becomes world z).
+  //   walls [x,y,w,d] · openings [x,y,w,d, sill, head, glazed, type] ("" = open span) · types {name, w, h}
+  //   roof [x,y,w,d, bottom, top] · strokes [width, [x,y,...]] · texts [string, x, y, angle, height]
+  //   site: lot [[x,y]...], streets [ax,ay,bx,by,nx,ny], grid {x0,y0,step,nx,ny,h[]} (ground relative to
+  //   the floor), trees [x,y,kind, crown radius or 0], rocks [x,y], poles [x,y], north [x,y] unit vector
+  const D = JSON.parse($('plan').textContent);
+  const S = D.site, G = S.grid, H = D.height;
+  const canvas = $('view');
+
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  } catch (e) {
+    $('error').hidden = false;
+    return;
+  }
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const maxTex = renderer.capabilities.maxTextureSize;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 2500);
+
+  // World origin = centre of the house, floor at y = 0.
+  const [SW, SH] = D.sheet;
+  const [X0, Z0, X1, Z1] = D.bbox;
+  const world = new THREE.Group();
+  world.position.set(-(X0 + X1) / 2, 0, -(Z0 + Z1) / 2);
+  scene.add(world);
+  const planView = new THREE.Group(), realView = new THREE.Group(), roofView = new THREE.Group(), tags = new THREE.Group();
+  world.add(planView, realView, roofView, tags);
+
+  let seed = 20261130;                          // fixed seed: the scene looks the same on every load
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const pick = list => list[Math.floor(rnd() * list.length)];
+  function sheet(w, h) {
+    const c = document.createElement('canvas');
+    c.width = Math.round(w); c.height = Math.round(h);
+    return [c, c.getContext('2d')];
+  }
+  function texture(c, repeat = false, colour = true) {
+    const t = new THREE.CanvasTexture(c);
+    if (colour) t.encoding = THREE.sRGBEncoding;
+    if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return t;
+  }
+  // scatter n translucent marks (rects or soft discs) over a canvas: cheap procedural grain / mottling
+  function mottle(g, n, colours, size, alpha, soft = false) {
+    const { width: w, height: h } = g.canvas;
+    for (let i = 0; i < n; i++) {
+      const x = rnd() * w, y = rnd() * h, s = size[0] + rnd() * (size[1] - size[0]);
+      g.globalAlpha = alpha[0] + rnd() * (alpha[1] - alpha[0]);
+      g.fillStyle = pick(colours);
+      if (soft) { g.beginPath(); g.ellipse(x, y, s, s * (0.5 + rnd() * 0.5), rnd() * 3.14, 0, 6.283); g.fill(); }
+      else g.fillRect(x, y, s, s * (0.4 + rnd()));
+    }
+    g.globalAlpha = 1;
+  }
+  function tile(size, base, paint, colour = true) {       // repeating procedural texture
+    const [c, g] = sheet(size, size);
+    g.fillStyle = base; g.fillRect(0, 0, size, size);
+    paint(g, size);
+    return texture(c, true, colour);
+  }
+
+  // ---- procedural materials ---------------------------------------------------
+  const stuccoTex = tile(256, '#f4f4f4', g => mottle(g, 9000, ['#ffffff', '#e2e2e2', '#d6d6d6', '#ececec'], [1, 3], [0.25, 0.6]));
+  const ribTex = tile(64, '#c9c9c9', (g, s) => {           // trapezoidal sheet metal: 4 ribs per metre
+    for (let i = 0; i < 4; i++) {
+      const y = i * s / 4;
+      g.fillStyle = '#f2f2f2'; g.fillRect(0, y, s, 3);
+      g.fillStyle = '#8f8f8f'; g.fillRect(0, y + 3, s, 2);
+      g.fillStyle = '#b4b4b4'; g.fillRect(0, y + 5, s, 2);
+    }
+  });
+  const tileTex = tile(128, '#ebe7de', (g, s) => {         // one 60 x 60 floor tile with its joint
+    mottle(g, 500, ['#f4f1ea', '#e0dbd0', '#e8e3d9'], [3, 10], [0.2, 0.5], true);
+    g.strokeStyle = '#b9b3a6'; g.lineWidth = 2; g.strokeRect(0, 0, s, s);
+  });
+  const leafTex = tile(256, '#b4b4b4', g => {              // fine light/dark leaf speckle; tinted per tree
+    mottle(g, 700, ['#8a8a8a', '#d6d6d6', '#7a7a7a'], [5, 12], [0.15, 0.35], true);
+    mottle(g, 14000, ['#ffffff', '#ececec', '#6a6a6a', '#8f8f8f', '#555555', '#d0d0d0'], [1, 3.5], [0.45, 0.9], true);
+  });
+  const barkTex = tile(128, '#b9b9b9', (g, s) => {         // vertical bark furrows
+    for (let i = 0; i < 90; i++) {
+      g.globalAlpha = 0.25 + rnd() * 0.5;
+      g.fillStyle = pick(['#6e6e6e', '#8a8a8a', '#e0e0e0', '#5a5a5a']);
+      g.fillRect(rnd() * s, rnd() * s, 1 + rnd() * 2.5, 12 + rnd() * 50);
+    }
+    g.globalAlpha = 1;
+  });
+  const detailTex = tile(512, '#969696', g => {            // fine grain multiplied over the whole ground
+    mottle(g, 900, ['#b4b4b4', '#7c7c7c'], [8, 26], [0.12, 0.3], true);
+    mottle(g, 22000, ['#c6c6c6', '#6c6c6c', '#aeaeae', '#808080', '#dcdcdc', '#585858'], [1, 3], [0.35, 0.8]);
+    mottle(g, 7000, ['#e2e2e2', '#5c5c5c'], [0.8, 1.6], [0.5, 0.95]);
+  }, false);
+  const rockTex = tile(128, '#bdbdbd', g => mottle(g, 1800, ['#ffffff', '#8a8a8a', '#a3a3a3', '#d9d9d9'], [2, 7], [0.3, 0.7], true));
+  const grey = (lo, hi) => { const v = Math.floor(lo + rnd() * (hi - lo)); return `rgb(${v},${v},${v})`; };
+  function cutout(w, h, paint) {                           // transparent sheet for alpha-tested foliage; tinted per instance
+    const [c, g] = sheet(w, h);
+    paint(g, w, h);
+    return texture(c);
+  }
+  const sprayTex = cutout(256, 256, (g, s) => {            // a round spray of leaves with ragged, see-through edges
+    for (let i = 0; i < 1900; i++) {                        // leaves ~6 cm long on a 1.5 m spray
+      const a = rnd() * 6.283, r = Math.sqrt(rnd()) * s * 0.47;
+      g.fillStyle = grey(120, 255);
+      g.beginPath(); g.ellipse(s / 2 + Math.cos(a) * r, s / 2 + Math.sin(a) * r, 2.6 + rnd() * 3, 1.3 + rnd() * 1.5, rnd() * 3.14, 0, 6.283); g.fill();
+    }
+  });
+  const grassTex = cutout(128, 64, (g, w, h) => {          // a tuft of blades, tips up
+    for (let i = 0; i < 46; i++) {
+      const x = 6 + rnd() * (w - 12);
+      g.fillStyle = grey(150, 255);
+      g.beginPath(); g.moveTo(x - 2.2, h); g.lineTo(x + 2.2, h); g.lineTo(x + (rnd() - 0.5) * 26, h * rnd() * 0.55); g.closePath(); g.fill();
+    }
+  });
+
+  const woodTex = tile(256, '#9b7651', (g, s) => {         // deck boards, four to a tile, running along u
+    for (let i = 0; i < 4; i++) {
+      g.fillStyle = pick(['#a37c55', '#93704c', '#9d7850', '#8a6844']); g.fillRect(0, i * s / 4, s, s / 4);
+      g.fillStyle = '#5f4630'; g.fillRect(0, i * s / 4, s, 2);
+    }
+    for (let i = 0; i < 260; i++) { g.globalAlpha = 0.12 + rnd() * 0.2; g.fillStyle = pick(['#6f5239', '#b9946a']); g.fillRect(rnd() * s, rnd() * s, 20 + rnd() * 70, 1); }
+    g.globalAlpha = 1;
+  });
+  const marbleTex = tile(256, '#f2f0eb', (g, s) => {       // white marble with a few grey veins
+    g.strokeStyle = '#8f9296';
+    for (let i = 0; i < 9; i++) {
+      g.globalAlpha = 0.25 + rnd() * 0.35; g.lineWidth = 0.6 + rnd() * 1.8;
+      g.beginPath(); g.moveTo(rnd() * s, 0); g.bezierCurveTo(rnd() * s, s * 0.3, rnd() * s, s * 0.6, rnd() * s, s); g.stroke();
+    }
+    g.globalAlpha = 1;
+  });
+  // Stacked natural Córdoba sierra stone cladding (colour + height bump)
+  const [stoneTex, stoneBump] = (() => {
+    const s = 256, [cc, gc] = sheet(s, s), [cb, gb] = sheet(s, s);
+    gc.fillStyle = '#3d3731'; gc.fillRect(0, 0, s, s);
+    gb.fillStyle = '#202020'; gb.fillRect(0, 0, s, s);
+    const tones = ['#8f8474', '#7a7062', '#a49580', '#69625a', '#998268', '#837b73', '#b0a28c', '#6e5e4e', '#7e766a'];
+    const rows = 9, rh = s / rows;
+    for (let r = 0; r < rows; r++) {
+      let x = -(rnd() * 34);
+      const y = r * rh;
+      while (x < s) {
+        const w = 36 + rnd() * 58, col = pick(tones), lum = 140 + Math.floor(rnd() * 95);
+        gc.fillStyle = col; gc.fillRect(x + 1.5, y + 1.5, w - 3, rh - 3);
+        gb.fillStyle = `rgb(${lum},${lum},${lum})`; gb.fillRect(x + 1.5, y + 1.5, w - 3, rh - 3);
+        // subtle mineral grain & top-edge highlight per stone
+        gc.fillStyle = 'rgba(255,250,240,.13)'; gc.fillRect(x + 1.5, y + 1.5, w - 3, 2);
+        gc.fillStyle = 'rgba(25,20,16,.18)'; gc.fillRect(x + 1.5, y + rh - 3.5, w - 3, 2);
+        for (let k = 0; k < 18; k++) {
+          gc.fillStyle = rnd() < 0.5 ? 'rgba(255,248,235,.12)' : 'rgba(20,18,15,.16)';
+          gc.fillRect(x + 2 + rnd() * Math.max(2, w - 6), y + 2 + rnd() * (rh - 6), 2 + rnd() * 6, 1 + rnd() * 2.5);
+        }
+        x += w;
+      }
+    }
+    return [texture(cc, true, true), texture(cb, true, false)];
+  })();
+  const soilTex = tile(128, '#3a3128', g => {              // dark planter mulch + small river pebbles
+    mottle(g, 1400, ['#2c241d', '#493e33', '#56493d', '#312922'], [1, 4], [0.35, 0.75], true);
+    mottle(g, 90, ['#7f786e', '#666058', '#928a7d'], [2, 5], [0.45, 0.85], true);
+  });
+  const washTex = (() => {                                 // parabolic architectural light cone (bright at top, fanning down)
+    const [c, g] = sheet(128, 256);
+    for (let y = 0; y < 256; y++) {
+      const t = y / 255, half = 12 + Math.pow(t, 0.72) * 52, a = Math.pow(1 - t, 1.55) * 0.92;
+      const grad = g.createLinearGradient(64 - half, y, 64 + half, y);
+      grad.addColorStop(0, 'rgba(255,180,90,0)');
+      grad.addColorStop(0.28, `rgba(255,202,126,${(a * 0.65).toFixed(3)})`);
+      grad.addColorStop(0.5, `rgba(255,232,182,${a.toFixed(3)})`);
+      grad.addColorStop(0.72, `rgba(255,202,126,${(a * 0.65).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(255,180,90,0)');
+      g.fillStyle = grad; g.fillRect(0, y, 128, 1);
+    }
+    return texture(c);
+  })();
+  const glowTex = (() => {                                 // soft radial warm pool / halo for downlights & bollards
+    const [c, g] = sheet(128, 128);
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255,236,192,.95)');
+    grad.addColorStop(0.32, 'rgba(255,198,118,.52)');
+    grad.addColorStop(0.68, 'rgba(255,168,78,.16)');
+    grad.addColorStop(1, 'rgba(255,150,60,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+    return texture(c);
+  })();
+
+  const boardTex = tile(256, '#968f84', (g, s) => {        // vertical board-formed architectural concrete for the foundation basamento
+    for (let i = 0; i < 8; i++) {
+      g.fillStyle = pick(['#9c9589', '#90897e', '#a39c90', '#878075']); g.fillRect(i * s / 8, 0, s / 8, s);
+      g.fillStyle = 'rgba(40,36,30,.28)'; g.fillRect(i * s / 8, 0, 2, s);
+    }
+    mottle(g, 3500, ['#b3aca0', '#7a7368', '#8d867b', '#a8a196'], [1, 3.5], [0.18, 0.4]);
+  });
+  const wallMat = new THREE.MeshStandardMaterial({ roughness: 0.95, bumpScale: 0.004, envMapIntensity: 0.55 });
+  const basamentoMat = new THREE.MeshStandardMaterial({ map: boardTex, bumpMap: boardTex, bumpScale: 0.012, roughness: 0.95, envMapIntensity: 0.45 });
+  const stoneMat = new THREE.MeshStandardMaterial({ map: stoneTex, bumpMap: stoneBump, bumpScale: 0.025, roughness: 0.92, envMapIntensity: 0.45 });
+  const soilMat = new THREE.MeshStandardMaterial({ map: soilTex, roughness: 1, envMapIntensity: 0.35 });
+  const lensMat = new THREE.MeshStandardMaterial({ color: 0x55524c, roughness: 0.25 });   // glowing warm at night
+  const washMat = new THREE.MeshBasicMaterial({ map: washTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.62, side: THREE.DoubleSide });
+  const poolMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.42, side: THREE.DoubleSide });
+  const cutMat = new THREE.MeshStandardMaterial({ roughness: 0.9 });       // top face of the walls
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x9cc3d8, roughness: 0.04, transparent: true, opacity: 0.38, depthWrite: false, envMapIntensity: 2.2 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x2c3035, roughness: 0.45, metalness: 0.6 });  // "carpintería de aluminio"
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x1b1c1e, map: ribTex, bumpMap: ribTex, bumpScale: 0.02, roughness: 0.42, metalness: 0.55 });   // black, as the owner asked (the sheet says "chapa prepintada color gris")
+  const ceilMat = new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.95, envMapIntensity: 0.5 });
+  const floorMat = new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.35 });
+  const concMat = new THREE.MeshStandardMaterial({ color: 0xbdb8ad, map: stuccoTex, roughness: 0.95, envMapIntensity: 0.55 });
+  const plainMat = new THREE.MeshStandardMaterial({ roughness: 0.85 });     // tinted per instance
+  const leafMat = new THREE.MeshStandardMaterial({ map: leafTex, vertexColors: true, roughness: 0.9, envMapIntensity: 0.45 });
+  const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 1, envMapIntensity: 0.4 });
+  const rockMat = new THREE.MeshStandardMaterial({ map: rockTex, roughness: 0.95, envMapIntensity: 0.5 });
+  const sprayMat = new THREE.MeshStandardMaterial({ map: sprayTex, alphaTest: 0.4, roughness: 0.9, envMapIntensity: 0.45 });
+  const sprayDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: sprayTex, alphaTest: 0.4 });   // leaf-shaped shadows
+  const grassMat = new THREE.MeshStandardMaterial({ map: grassTex, alphaTest: 0.35, roughness: 1, envMapIntensity: 0.4 });
+  const capped = [wallMat, wallMat, cutMat, wallMat, wallMat, wallMat];
+
+  // ---- plan view: the approved drawing as the floor ---------------------------
+  // ponytail: one 4096px texture for the whole sheet (~110 px/m). Tile it if close-ups look soft.
+  {
+    const ppm = Math.min(4096, maxTex) / SH;
+    const [c, g] = sheet(SW * ppm, SH * ppm);
+    g.fillStyle = '#f6f4ee';
+    g.fillRect(0, 0, c.width, c.height);
+    g.lineCap = g.lineJoin = 'round';
+    g.strokeStyle = '#3a3f45';
+    for (const [w, p] of D.strokes) {
+      g.lineWidth = Math.max(w * ppm, 1.2);
+      g.beginPath();
+      g.moveTo(p[0] * ppm, p[1] * ppm);
+      for (let i = 2; i < p.length; i += 2) g.lineTo(p[i] * ppm, p[i + 1] * ppm);
+      g.stroke();
+    }
+    g.fillStyle = '#1b1b1b';
+    for (const [s, x, y, a, h] of D.texts) {
+      g.save();
+      g.translate(x * ppm, y * ppm);
+      g.rotate(a);
+      g.font = `${h * ppm}px Arial, Helvetica, sans-serif`;
+      g.fillText(s, 0, 0);
+      g.restore();
+    }
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ map: texture(c), roughness: 1 }));
+    floor.position.set(SW / 2, 0, SH / 2);
+    floor.receiveShadow = true;
+    planView.add(floor);
+  }
+
+  // ---- building ----------------------------------------------------------------
+  const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  const M = new THREE.Matrix4();
+  // block: one textured box [x, z, w, d, y0, y1]; UVs in metres / tile so textures keep their real size
+  function block(parent, material, [x, z, w, d, y0, y1], tileSize = 1.2) {
+    const h = y1 - y0, geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv;
+    const face = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];           // +x -x +y -y +z -z
+    for (let f = 0; f < 6; f++) for (let i = f * 4; i < f * 4 + 4; i++) uv.setXY(i, uv.getX(i) * face[f][0] / tileSize, uv.getY(i) * face[f][1] / tileSize);
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(x + w / 2, (y0 + y1) / 2, z + d / 2);
+    m.castShadow = m.receiveShadow = true;
+    parent.add(m);
+  }
+  // boxes: many plain boxes [x, z, w, d, y0, y1, colour?] in one draw call
+  function boxes(parent, material, list, shadows = true) {
+    const m = new THREE.InstancedMesh(unitBox, material, list.length);
+    list.forEach(([x, z, w, d, y0, y1, colour], i) => {
+      M.makeScale(w, y1 - y0, d).setPosition(x + w / 2, (y0 + y1) / 2, z + d / 2);
+      m.setMatrixAt(i, M);
+      if (colour !== undefined) m.setColorAt(i, new THREE.Color(colour));
+    });
+    m.castShadow = m.receiveShadow = shadows;
+    m.frustumCulled = false;            // instances are spread far from the mesh origin
+    parent.add(m);
+  }
+  // card: a unit quad wound both ways with one fixed normal, so foliage is lit the same from either side
+  function card(normal, y0) {
+    const g = new THREE.BufferGeometry(), attr = (a, n) => new THREE.Float32BufferAttribute(a, n);
+    g.setAttribute('position', attr([-0.5, y0, 0, 0.5, y0, 0, -0.5, y0 + 1, 0, 0.5, y0 + 1, 0], 3));
+    g.setAttribute('normal', attr([...normal, ...normal, ...normal, ...normal], 3));
+    g.setAttribute('uv', attr([0, 0, 1, 0, 0, 1, 1, 1], 2));
+    g.setIndex([0, 1, 2, 2, 1, 3, 0, 2, 1, 2, 3, 1]);
+    return g;
+  }
+  // footprint [x, z, w, d] of a piece spanning s0..s1 along an opening's wall, `depth` thick, centred in the wall
+  function along([x, z, w, d], s0, s1, depth) {
+    return w > d ? [x + s0, z + (d - depth) / 2, s1 - s0, depth] : [x + (w - depth) / 2, z + s0, depth, s1 - s0];
+  }
+
+  const panes = [], frames = [], doors = [], ledges = [];
+  const FR = 0.05, FD = 0.09;           // window frame section / depth
+  for (const [x, z, w, d] of D.walls) block(world, capped, [x, z, w, d, 0, H]);
+  for (const o of D.openings) {
+    const [x, z, w, d, sill, head, glazed, type] = o, len = Math.max(w, d), thick = Math.min(w, d);
+    if (H - head > 0.01) block(world, capped, [x, z, w, d, head, H]);
+    if (glazed) {
+      if (sill > 0.01) block(world, wallMat, [x, z, w, d, 0, sill]);
+      panes.push([...along(o, 0, len, 0.02), sill, head]);
+      frames.push([...along(o, 0, FR, FD), sill, head], [...along(o, len - FR, len, FD), sill, head],
+                  [...along(o, 0, len, FD), head - FR, head], [...along(o, 0, len, FD), sill, sill + FR]);
+      if (/corrediza/i.test(D.types[type].name)) frames.push([...along(o, len / 2 - FR / 2, len / 2 + FR / 2, FD), sill, head]);
+      if (sill > 0.01) ledges.push([...along(o, -0.03, len + 0.03, thick + 0.08), sill - 0.04, sill, 0xd9d4c8]);
+    } else if (type) {
+      const metal = /met/i.test(D.types[type].name);
+      doors.push([...along(o, 0.02, len - 0.02, 0.045), 0, head - 0.02, metal ? 0x3d4247 : 0x8b6b4a],
+                 [...along(o, len - 0.16, len - 0.12, 0.13), 0.95, 1.07, 0xc9c9c4]);        // handle
+      frames.push([...along(o, 0, 0.03, thick + 0.02), 0, head], [...along(o, len - 0.03, len, thick + 0.02), 0, head],
+                  [...along(o, 0, len, thick + 0.02), head - 0.03, head]);
+    }
+  }
+  boxes(world, glassMat, panes, false);
+  boxes(realView, frameMat, frames);
+  boxes(realView, plainMat, doors.concat(ledges));
+  const coping = [];
+  for (const [x, z, w, d, y0, y1] of D.roof) {
+    const main = y1 > 3;                 // enclosed house: parapet in the wall finish; quincho/carport: concrete slab edge
+    const side = main ? wallMat : concMat;
+    block(roofView, [side, side, roofMat, ceilMat, side, side], [x, z, w, d, y0, y1], 1);
+    coping.push([x - 0.03, z - 0.03, w + 0.06, d + 0.06, y1 - 0.08, y1 - 0.02, 0x101112]);
+    block(realView, [concMat, concMat, floorMat, concMat, concMat, concMat], [x, z, w, d, -0.18, 0], 0.6);    // platea floor slab, 60 x 60 tiles
+  }
+  boxes(roofView, plainMat, coping);     // metal flashing: sits inside the roof block, only its 3 cm rim shows
+
+  // ---- opening tags: what each opening is, in words --------------------------
+  const num = v => v.toFixed(2).replace('.', ',');
+  for (const [x, z, w, d, , , , type] of D.openings) {
+    if (!type) continue;
+    const t = D.types[type];
+    const [c, g] = sheet(512, 128);
+    g.fillStyle = 'rgba(255,255,255,.94)';
+    g.fillRect(0, 0, 512, 128);
+    g.strokeStyle = '#2f6f8f'; g.lineWidth = 5;
+    g.strokeRect(2.5, 2.5, 507, 123);
+    g.fillStyle = '#16212a';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '600 32px system-ui, "Segoe UI", Arial, sans-serif';
+    g.fillText(t.name, 256, 42, 490);
+    g.font = '30px system-ui, "Segoe UI", Arial, sans-serif';
+    g.fillText(`${type} · ${num(t.w)} × ${num(t.h)} m`, 256, 90, 490);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture(c), depthTest: false, toneMapped: false }));
+    sp.scale.set(2.2, 0.55, 1);
+    sp.renderOrder = 10;
+    sp.position.set(x + w / 2, 0, z + d / 2);
+    tags.add(sp);
+  }
+
+  // ---- realistic view: ground --------------------------------------------------
+  const TW = (G.nx - 1) * G.step, TD = (G.ny - 1) * G.step, lot = S.lot, LN = lot.length;
+  function groundAt(x, z) {              // bilinear sample of the height grid
+    const fx = Math.min(Math.max((x - G.x0) / G.step, 0), G.nx - 1.001), fz = Math.min(Math.max((z - G.y0) / G.step, 0), G.ny - 1.001);
+    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, h = (a, b) => G.h[b * G.nx + a];
+    return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v;
+  }
+  const inLot = (x, z) => {
+    let c = false;
+    for (let i = 0, j = LN - 1; i < LN; j = i++) {
+      const [xi, zi] = lot[i], [xj, zj] = lot[j];
+      if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c;
+    }
+    return c;
+  };
+  const STREET = S.sidewalk * 2 + S.roadway;
+  const onStreet = (x, z, pad = 1) => S.streets.some(([ax, ay, , , nx, ny]) => { const o = (x - ax) * nx + (z - ay) * ny; return o > -pad && o < STREET + pad; });
+  // Driveway. The owner confirmed the carport side is the front and the way in; no document draws the access,
+  // so it is assumed: straight out of the "cochera doble" to the entrance street, as an even ramp from the
+  // platea up to the kerb (the surveyed street is ~3 m above the floor there).
+  const DRIVE = (() => {
+    const low = D.roof.filter(r => r[5] < 3), [ax, az, bx, bz, nx, nz] = S.streets[1];
+    const kerb = x => az + nz * S.sidewalk + (x - ax - nx * S.sidewalk) * (bz - az) / (bx - ax);     // z of the roadway edge at x
+    return { x0: Math.min(...low.map(r => r[0])), x1: Math.max(...low.map(r => r[0] + r[2])), z0: Math.max(...low.map(r => r[1] + r[3])), kerb };
+  })();
+  const inDrive = (x, z, pad = 0) => x > DRIVE.x0 - pad && x < DRIVE.x1 + pad && z > DRIVE.z0 && z < DRIVE.kerb(x);
+  {
+    const natural = G.h.slice(), FEATHER = 2;             // banks blend back to the natural ground over 2 m each side
+    const at = (x, z) => natural[Math.round((z - G.y0) / G.step) * G.nx + Math.round((x - G.x0) / G.step)];
+    for (let j = 0; j < G.ny; j++) for (let i = 0; i < G.nx; i++) {
+      const x = G.x0 + i * G.step, z = G.y0 + j * G.step;
+      if (!inDrive(x, z, FEATHER)) continue;
+      const xc = Math.min(Math.max(x, DRIVE.x0), DRIVE.x1), t = (z - DRIVE.z0) / (DRIVE.kerb(x) - DRIVE.z0);
+      const ramp = at(xc, DRIVE.z0) + (at(xc, DRIVE.kerb(xc)) - at(xc, DRIVE.z0)) * t;
+      G.h[j * G.nx + i] += (ramp - G.h[j * G.nx + i]) * (1 - Math.abs(x - xc) / FEATHER);
+    }
+  }
+  // Surroundings (optional, added by entorno.py): an aerial photo registered onto the sheet, photo pixel = a * (x + i z) + b,
+  // plus neighbouring houses and trees traced on it. With it, nothing around the lot is made up.
+  const A = S.around, photo = A && new Image(), photoTex = A && new THREE.Texture(photo);
+  if (A) { photoTex.encoding = THREE.sRGBEncoding; photoTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); }
+  {
+    const PPM = Math.min(4096, maxTex) / Math.max(TW, TD), [c, g] = sheet(TW * PPM, TD * PPM);
+    const px = (x, y) => [(x - G.x0) * PPM, (y - G.y0) * PPM];
+    const path = pts => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(...px(...p)) : g.moveTo(...px(...p))); g.closePath(); };
+    const BASE = A ? '#8a7d67' : '#8b8d5a';   // untended hillside: dry grass, bare patches (browner to meet the photo's edge)
+    g.fillStyle = BASE;
+    g.fillRect(0, 0, c.width, c.height);
+    mottle(g, 9000, ['#7c8750', '#9c9a68', '#a8a273', '#6e7c47', '#b3a97c', '#8a7f5c'], [PPM * 0.5, PPM * 3], [0.06, 0.2], true);
+    const overlays = () => {             // everything painted over the plain ground / the aerial photo
+    g.save();                            // the lot: lawn, greener and more even
+    path(lot); g.clip();
+    g.fillStyle = '#58863a';
+    g.fillRect(0, 0, c.width, c.height);
+    mottle(g, 2200, ['#4c7632', '#689a45', '#456e2e', '#74a04e', '#8a9f58', '#52803a'], [PPM * 0.6, PPM * 4], [0.14, 0.34], true);
+    g.restore();
+    if (!A) for (const [ax, ay, bx, by, nx, ny] of S.streets) {       // sidewalk / roadway / sidewalk, outwards from the lot line (the photo has the real streets)
+      const len = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / len, uy = (by - ay) / len, E = 400;
+      const band = (o0, o1, colour) => {
+        path([[ax - ux * E + nx * o0, ay - uy * E + ny * o0], [bx + ux * E + nx * o0, by + uy * E + ny * o0],
+              [bx + ux * E + nx * o1, by + uy * E + ny * o1], [ax - ux * E + nx * o1, ay - uy * E + ny * o1]]);
+        g.fillStyle = colour; g.fill();
+      };
+      const sw = S.sidewalk, rw = S.roadway;
+      band(0, sw, '#b3afa3'); band(sw, sw + rw, '#4d5054'); band(sw + rw, STREET, '#b3afa3');
+      band(sw - 0.09, sw + 0.09, '#d0cdc4'); band(sw + rw - 0.09, sw + rw + 0.09, '#d0cdc4');   // kerbs
+    }
+    path([[DRIVE.x0, DRIVE.z0], [DRIVE.x1, DRIVE.z0], [DRIVE.x1, DRIVE.kerb(DRIVE.x1)], [DRIVE.x0, DRIVE.kerb(DRIVE.x0)]]);
+    g.save(); g.clip();                                   // driveway: concrete, across the sidewalk (dropped kerb)
+    g.fillStyle = '#a7a296'; g.fillRect(0, 0, c.width, c.height);
+    for (let i = 0; i < 1500; i++) {
+      g.globalAlpha = 0.1 + rnd() * 0.15; g.fillStyle = pick(['#8f8a7d', '#bcb7aa', '#9d988b']);
+      g.fillRect(...px(DRIVE.x0 + rnd() * (DRIVE.x1 - DRIVE.x0), DRIVE.z0 + rnd() * 20), PPM * 0.4, PPM * (0.3 + rnd()));
+    }
+    g.restore();
+    g.shadowColor = 'rgba(20,28,12,.6)'; g.shadowBlur = 1.6 * PPM;            // soft contact shadow around the platea, deck and front planter
+    for (const [x, y, w, d] of D.roof) g.fillRect(...px(x, y), w * PPM, d * PPM);
+    if (D.fittings && D.fittings.deck) { const [x, y, w, d] = D.fittings.deck; g.fillRect(...px(x, y), w * PPM, d * PPM); }
+    g.fillRect(...px(8.28, 29.00), 3.77 * PPM, 1.01 * PPM);
+    g.shadowColor = 'transparent'; g.shadowBlur = 0;
+    };
+    overlays();
+    const geo = new THREE.PlaneGeometry(TW, TD, G.nx - 1, G.ny - 1).rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) pos.setY(i, G.h[i]);    // same row-major order as the grid
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ map: texture(c), roughness: 1, envMapIntensity: 0.4 });
+    mat.onBeforeCompile = sh => {        // multiply a fine repeating grain over the painted ground (every ~3 m)
+      sh.uniforms.detailMap = { value: detailTex };
+      sh.fragmentShader = 'uniform sampler2D detailMap;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+        `#include <map_fragment>\n\tdiffuseColor.rgb *= texture2D( detailMap, vUv * vec2( ${(TW / 2.2).toFixed(1)}, ${(TD / 2.2).toFixed(1)} ) ).rgb * 1.72;`);
+    };
+    const terrain = new THREE.Mesh(geo, mat);
+    terrain.position.set(G.x0 + TW / 2, 0, G.y0 + TD / 2);
+    terrain.receiveShadow = true;
+    realView.add(terrain);
+    if (A) {                             // the aerial photo becomes the ground once it has decoded; the overlays go back on top
+      photo.onload = () => {
+        const [ar, ai] = A.a, [br, bi] = A.b, n = ar * ar + ai * ai, ir = ar / n, ii = -ai / n;       // 1 / a: photo pixel -> sheet metres
+        g.save();
+        g.setTransform(PPM * ir, PPM * ii, -PPM * ii, PPM * ir, PPM * (-ir * br + ii * bi - G.x0), PPM * (-ii * br - ir * bi - G.y0));
+        g.drawImage(photo, 0, 0);
+        for (const [x, y] of A.marks) g.drawImage(photo, x - 34, y - 12, 24, 24, x - 12, y - 12, 24, 24);   // hide the owner's red corner marks under the ground beside them
+        g.strokeStyle = g.shadowColor = BASE; g.lineWidth = 8; g.shadowBlur = 3 * PPM;      // soften the photo's edge into the plain ground
+        g.strokeRect(0, 0, ...A.size);
+        g.restore();
+        overlays();
+        mat.map.needsUpdate = photoTex.needsUpdate = true;
+        render();
+      };
+      photo.src = A.src;
+    }
+    // beyond the surveyed area: plain land fading into the haze
+    const far = new THREE.Mesh(new THREE.CircleGeometry(2200, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8b8d5a, roughness: 1 }));
+    far.position.set(G.x0 + TW / 2, Math.min(...G.h) - 1.5, G.y0 + TD / 2);
+    realView.add(far);
+  }
+
+  // ---- realistic view: fences, trees, rocks, poles -----------------------------
+  const O = new THREE.Object3D(), UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1), V = new THREE.Vector3();
+  // instanced(parent, geometry, material, items, place(object3D, item) -> colour)
+  function instanced(parent, geometry, material, items, place) {
+    const m = new THREE.InstancedMesh(geometry, material, items.length);
+    items.forEach((it, i) => {
+      O.position.set(0, 0, 0); O.rotation.set(0, 0, 0); O.scale.set(1, 1, 1);
+      const colour = place(O, it);
+      O.updateMatrix();
+      m.setMatrixAt(i, O.matrix);
+      m.setColorAt(i, new THREE.Color(colour));
+    });
+    m.castShadow = m.receiveShadow = true;
+    m.frustumCulled = false;
+    parent.add(m);
+    return m;
+  }
+  // a lumpy sphere with smooth normals, darker underneath (cheap self-shadowing)
+  function lump(detail, amount) {
+    const geo = new THREE.IcosahedronGeometry(1, detail), p = geo.attributes.position, shade = [], normal = [];
+    for (let i = 0; i < p.count; i++) {
+      V.fromBufferAttribute(p, i);
+      normal.push(V.x, V.y, V.z);
+      const k = 1 + amount * (Math.sin(V.x * 5.1 + 1.3) * Math.sin(V.y * 4.3 + 0.7) * Math.sin(V.z * 4.7) + 0.45 * Math.sin(V.x * 11 + V.z * 9) * Math.sin(V.y * 8));
+      const s = 0.38 + 0.62 * (V.y * 0.5 + 0.5);
+      shade.push(s, s, s);
+      p.setXYZ(i, V.x * k, V.y * k, V.z * k);
+    }
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
+    geo.attributes.uv.array.forEach((v, i, a) => a[i] = v * 7);
+    return geo;
+  }
+  {
+    // Boundaries. Fronts: "verja 0.70 m, bloque". Sides ("eje medianero: tejido romboidal h 2.00 m con
+    // vegetación" on the sheet) are left open: the owner asked for no side fence in the model.
+    const wall = [];
+    for (const [a, b] of [[lot[0], lot[1]], [lot[LN - 1], lot[LN - 2]]]) {
+      const k = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]));               // ~1 m panels follow the slope
+      for (let i = 0; i < k; i++) wall.push({ p: [a[0] + (b[0] - a[0]) * i / k, a[1] + (b[1] - a[1]) * i / k], q: [a[0] + (b[0] - a[0]) * (i + 1) / k, a[1] + (b[1] - a[1]) * (i + 1) / k] });
+    }
+    instanced(realView, unitBox, plainMat, wall.filter(f => !inDrive((f.p[0] + f.q[0]) / 2, (f.p[1] + f.q[1]) / 2, 0.3)), (o, f) => {     // open at the driveway
+      const base = Math.min(groundAt(...f.p), groundAt(...f.q)) - 0.1, top = Math.max(groundAt(...f.p), groundAt(...f.q)) + 0.7;
+      o.position.set((f.p[0] + f.q[0]) / 2, (base + top) / 2, (f.p[1] + f.q[1]) / 2);
+      o.rotation.y = -Math.atan2(f.q[1] - f.p[1], f.q[0] - f.p[0]);
+      o.scale.set(Math.hypot(f.q[0] - f.p[0], f.q[1] - f.p[1]) + 0.04, top - base, 0.15);
+      return 0xa8a193;
+    });
+
+    // Trees: 0 "árbol" and 1 "espinillo" where the surveyor marked them, 2 arce = the street trees the sheet
+    // asks for, 3 shrub. Wild shrubs outside the lot are scattered at random (not surveyed).
+    const KIND = [{ trunk: 2.8, girth: 0.16, r: [1.55, 1.25, 1.55], blobs: 7, spread: 1.25, leaf: ['#2f6a1e', '#285c1a', '#387524', '#235217'] },
+                  { trunk: 1.3, girth: 0.10, r: [1.2, 0.55, 1.2], blobs: 7, spread: 1.25, leaf: ['#4a6a1f', '#415f1b', '#557524', '#3a5518'] },
+                  { trunk: 2.3, girth: 0.09, r: [0.95, 1.15, 0.95], blobs: 5, spread: 0.5, leaf: ['#3f8a26', '#4a962c', '#377c21'] },
+                  { trunk: 0.12, girth: 0.04, r: [0.6, 0.42, 0.6], blobs: 2, spread: 0.4, leaf: ['#4f6a26', '#5c7030', '#42581f', '#6a7438'] }];
+    const crowns = [], limbs = [], sprays = [];
+    function plant(x, z, kind, s) {
+      const y = groundAt(x, z) - 0.05, k = KIND[kind], th = k.trunk * s, tint = pick(k.leaf);
+      limbs.push({ a: [x, y, z], b: [x, y + th, z], r: k.girth * s, colour: '#93795c' });
+      for (let i = 0; i < k.blobs; i++) {
+        const ang = rnd() * 6.283, off = i ? k.spread * s * (0.55 + rnd() * 0.55) : 0, r = (i ? 0.6 + rnd() * 0.3 : 1) * s;
+        const c = [x + Math.cos(ang) * off, y + th + k.r[1] * s * (i ? 0.25 + rnd() * 0.6 : 0.7), z + Math.sin(ang) * off];
+        crowns.push({ c, r: [k.r[0] * r, k.r[1] * r, k.r[2] * r], tint, turn: [rnd() * 6.283, rnd() * 6.283] });
+        for (let j = kind < 3 ? 24 : 8; j--;) {            // leaf sprays standing off the blob: a ragged outline, darker underneath
+          const dy = Math.min(1, rnd() * 1.5 - 0.5), a = rnd() * 6.283, hr = Math.sqrt(1 - dy * dy), dir = [Math.cos(a) * hr, dy, Math.sin(a) * hr], out = 0.85 + rnd() * 0.25;
+          sprays.push({ p: c.map((v, n) => v + dir[n] * k.r[n] * r * out), dir, roll: rnd() * 6.283, size: (k.r[0] + k.r[1]) / 2 * r * (0.95 + rnd() * 0.5),
+                        colour: new THREE.Color(tint).multiplyScalar((0.6 + 0.2 * (dy + 1)) * (0.85 + rnd() * 0.3)) });
+        }
+        if (i && i < 4 && kind < 3) limbs.push({ a: [x, y + th * 0.75, z], b: c, r: k.girth * s * 0.42, colour: '#93795c' });
+      }
+    }
+    // 2.4 m = crown radius of a size-1 tree. Espinillos have no surveyed size: on the aerial photo they are ~1.5 m bushes.
+    for (const [x, z, kind, radius] of S.trees) if (!inDrive(x, z, 0.5)) plant(x, z, kind, radius ? radius / 2.4 : kind === 1 ? 0.35 + rnd() * 0.2 : 0.8 + rnd() * 0.45);
+    for (const [x, z, radius] of A ? A.trees : []) plant(x, z, 0, radius / 2.4);          // neighbours' trees, traced on the photo
+    for (let i = 0; i < (A ? 0 : 330); i++) {            // filler shrubs only when there is no photo of the surroundings
+      const x = G.x0 + 2 + rnd() * (TW - 4), z = G.y0 + 2 + rnd() * (TD - 4);
+      if (!inLot(x, z) && !onStreet(x, z)) plant(x, z, rnd() < 0.1 ? 1 : 3, 0.6 + rnd() * 0.8);
+    }
+    for (const [x, z] of S.poles) {      // "P luz" survey points: street-light poles
+      const y = groundAt(x, z);
+      limbs.push({ a: [x, y - 0.2, z], b: [x, y + 7.5, z], r: 0.11, colour: '#a3a29b' });
+      limbs.push({ a: [x, y + 7.3, z], b: [x + (x < (X0 + X1) / 2 ? 1.2 : -1.2), y + 7.6, z + 0.9], r: 0.05, colour: '#a3a29b' });
+    }
+    instanced(realView, new THREE.CylinderGeometry(0.7, 1, 1, 7).translate(0, 0.5, 0), barkMat, limbs, (o, l) => {
+      V.set(l.b[0] - l.a[0], l.b[1] - l.a[1], l.b[2] - l.a[2]);
+      const len = V.length();
+      o.position.set(...l.a);
+      o.quaternion.setFromUnitVectors(UP, V.normalize());
+      o.scale.set(l.r, len, l.r);
+      return l.colour;
+    });
+    instanced(realView, lump(2, 0.2), leafMat, crowns, (o, t) => {
+      o.position.set(...t.c);
+      o.rotation.set(0, t.turn[0], 0);
+      o.scale.set(...t.r).multiplyScalar(0.85);          // dark core; the sprays around it make the outline
+      return new THREE.Color(t.tint).multiplyScalar(0.8);
+    });
+    instanced(realView, card([0, 0, 1], -0.5), sprayMat, sprays, (o, s) => {
+      o.position.set(...s.p);
+      o.quaternion.setFromUnitVectors(FWD, V.set(...s.dir));
+      o.rotateZ(s.roll);
+      o.scale.setScalar(s.size);
+      return s.colour;
+    }).customDepthMaterial = sprayDepth;
+    instanced(realView, lump(1, 0.28), rockMat, S.rocks.filter(([x, z]) => !inDrive(x, z, 0.5)), (o, [x, z]) => {     // "piedra" survey points
+      o.position.set(x, groundAt(x, z) + 0.05, z);
+      o.rotation.set(rnd() * 0.5, rnd() * 6.283, rnd() * 0.5);
+      o.scale.set(0.5 + rnd() * 0.9, 0.3 + rnd() * 0.4, 0.5 + rnd() * 0.9);
+      return pick(['#8f8d86', '#7f7d77', '#9c998f', '#86837a']);
+    });
+
+    // Grass tufts (decoration, not surveyed): a short lawn inside the lot, taller dry clumps on the open hillside.
+    const footprints = D.roof.concat(D.fittings && D.fittings.deck ? [D.fittings.deck] : [], [[8.28, 29.00, 3.77, 1.01]]);
+    const built = (x, z) => footprints.some(([rx, rz, rw, rd]) => x > rx - 0.2 && x < rx + rw + 0.2 && z > rz - 0.2 && z < rz + rd + 0.2);
+    // instance tints are linear values (unlike the sRGB ground texture), hence much darker hex than the ground paint
+    const LAWN = ['#2a6412', '#347a1a', '#22540e', '#3c8220'], DRY = ['#8f8440', '#a39648', '#6f7436', '#5c6a2c', '#b3a556'];
+    const lx = lot.map(p => p[0]), lz = lot.map(p => p[1]), lx0 = Math.min(...lx), lz0 = Math.min(...lz), lw = Math.max(...lx) - lx0, ld = Math.max(...lz) - lz0;
+    const tufts = [];
+    for (let i = 0; i < (A ? 34000 : 64000); i++) {      // with the photo: lawn only, no clumps over the neighbours
+      const lawn = i < 34000, x = lawn ? lx0 + rnd() * lw : G.x0 + rnd() * TW, z = lawn ? lz0 + rnd() * ld : G.y0 + rnd() * TD;
+      if (inLot(x, z) !== lawn || built(x, z) || onStreet(x, z, 0.2) || inDrive(x, z, 0.2)) continue;
+      tufts.push(lawn ? [x, z, 0.45 + rnd() * 0.35, 0.1 + rnd() * 0.1, pick(LAWN)] : [x, z, 0.5 + rnd() * 0.6, 0.3 + rnd() * 0.45, pick(DRY)]);
+    }
+    instanced(realView, card([0, 1, 0], 0), grassMat, tufts, (o, [x, z, w, h, colour]) => {
+      o.position.set(x, groundAt(x, z) - 0.02, z);
+      o.rotation.y = rnd() * 6.283;
+      o.scale.set(w, h, 1);
+      return colour;
+    }).castShadow = false;
+  }
+
+  // ---- realistic view: fixed fittings the plan draws (footprints from the sheet; heights and finishes after the owner's renders) ----
+  if (D.fittings) {
+    const F = D.fittings, BLACK = 0x0c0d0e, SLAB = 0x1a1918, IRON = 0x050506;          // linear tints for instanced plainMat
+    const under = Math.min(...D.roof.map(r => r[4]));                                   // underside of the quincho roof
+    const [cx, cz, cw, cd] = F.counter, [gx, gz, gw, gd] = F.grill, [fx, fz, fr] = F.flue;
+    const grillParts = [
+      [cx, cz, cw, cd - 0.03, 0, 0.86, BLACK], [cx, cz, cw, cd, 0.86, 0.9, 0x161615],                 // counter and dark top
+      [gx, gz, gw, gd, 0, 0.08, BLACK], [gx, gz, gw, 0.08, 0.08, 0.85, BLACK],                        // grill lower bay: plinth + back,
+      [gx, gz, 0.12, gd, 0.08, 0.85, BLACK], [gx + gw - 0.12, gz, 0.12, gd, 0.08, 0.85, BLACK],       //   sides,
+      [gx + 0.12, gz + 0.08, gw - 0.24, gd - 0.14, 0.42, 0.46, SLAB],                                 //   mid storage shelf,
+      [gx, gz, gw, gd, 0.85, 0.9, SLAB],                                                              //   hearth slab,
+      [gx, gz, 0.12, gd, 0.9, 1.75, BLACK], [gx + gw - 0.12, gz, 0.12, gd, 0.9, 1.75, BLACK],         //   firebox cheeks,
+      [gx + 0.12, gz, gw - 0.24, 0.08, 0.9, 1.75, 0x1b1410],                                          //   fire-brick back,
+      [gx + 0.18, gz + 0.12, gw - 0.36, 0.03, 0.99, 1.01, IRON],                                      //   grate rear rail,
+      [gx + 0.18, gz + gd - 0.16, gw - 0.36, 0.03, 0.99, 1.01, IRON],                                 //   grate front rail,
+      [gx, gz, gw, gd, 1.75, under, BLACK]];                                                          //   hood up to the roof
+    for (let i = 0; i < 16; i++) {                                                                    // iron grate bars
+      const bx = gx + 0.22 + (gw - 0.44) * i / 15;
+      grillParts.push([bx - 0.01, gz + 0.12, 0.02, gd - 0.25, 1.0, 1.015, IRON]);
+    }
+    boxes(realView, plainMat, grillParts);
+    const metal = new THREE.MeshStandardMaterial({ color: BLACK, roughness: 0.5, metalness: 0.6 });
+    const piece = (geometry, material, x, y, z, parent = realView) => {
+      const m = new THREE.Mesh(geometry, material);
+      m.position.set(x, y, z);
+      m.castShadow = m.receiveShadow = true;
+      parent.add(m);
+    };
+    const pipe = (radius, y0, y1) => piece(new THREE.CylinderGeometry(radius, radius, y1 - y0, 24), metal, fx, (y0 + y1) / 2, fz);
+    pipe(fr, under, 4.1); pipe(fr * 0.4, 4.1, 4.17); pipe(fr * 1.5, 4.17, 4.21);        // flue through the roof (height above it assumed) and its rain cap
+    // Marble waterfall island (footprint from the sheet) with a recessed knee space and two bar stools on its south side.
+    const marbleMat = new THREE.MeshStandardMaterial({ map: marbleTex, roughness: 0.25 });
+    const [ix, iz, iw, id] = F.island;
+    block(realView, marbleMat, [ix, iz, iw, id, 0.84, 0.9], 0.8);                        // waterfall top
+    block(realView, marbleMat, [ix, iz, 0.06, id, 0, 0.84], 0.8);                        // west waterfall leg
+    block(realView, marbleMat, [ix + iw - 0.06, iz, 0.06, id, 0, 0.84], 0.8);            // east waterfall leg
+    block(realView, marbleMat, [ix + 0.06, iz, iw - 0.12, id - 0.24, 0, 0.84], 0.8);     // cabinet core (24 cm knee recess on +z)
+    const shell = new THREE.MeshStandardMaterial({ color: 0x101112, roughness: 0.7, side: THREE.DoubleSide });
+    const cushion = new THREE.MeshStandardMaterial({ color: 0x6e7175, roughness: 0.9 });
+    const wood = new THREE.MeshStandardMaterial({ color: 0xa48a66, roughness: 0.6 });
+    const set = (x, z, turn) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = turn; realView.add(g); return g; };
+    const legs = (parent, spread, height, n) => {
+      for (let i = 0; i < n; i++) piece(new THREE.CylinderGeometry(0.012, 0.012, height, 6), metal, Math.cos(i / n * 6.283 + 0.4) * spread, height / 2, Math.sin(i / n * 6.283 + 0.4) * spread, parent);
+    };
+    for (const sx of [ix + iw * 0.3, ix + iw * 0.7]) {                                  // two bar stools tucked at the island
+      const st = set(sx, iz + id + 0.06, Math.PI);
+      legs(st, 0.16, 0.64, 4);
+      piece(new THREE.BoxGeometry(0.32, 0.035, 0.3), shell, 0, 0.65, 0, st);
+      piece(new THREE.BoxGeometry(0.32, 0.18, 0.03), shell, 0, 0.75, -0.135, st);
+    }
+
+    // West side: the slab outside the corridor's sliding door, as a timber deck on a concrete basamento with a small table set.
+    const [dx, dz, dw, dd] = F.deck, door = D.openings.find(o => o[7] === 'PV2'), zc = door ? door[1] + door[3] / 2 : dz + dd / 2;
+    const base = Math.min(groundAt(dx, dz), groundAt(dx, dz + dd), groundAt(dx + dw, dz), groundAt(dx + dw, dz + dd)) - 0.5;
+    block(realView, new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.8 }), [dx, dz, dw, dd, -0.14, 0], 0.6);
+    if (base < -0.14) block(realView, basamentoMat, [dx + 0.02, dz + 0.02, dw - 0.04, dd - 0.04, base, -0.14], 1.4);
+    for (const [z, turn] of [[zc - 1.0, 0], [zc + 1.05, Math.PI]]) {              // two tub chairs facing each other
+      const c = set(dx + 0.8, z, turn);
+      legs(c, 0.2, 0.4, 4);
+      piece(new THREE.CylinderGeometry(0.27, 0.23, 0.07, 20), shell, 0, 0.42, 0, c);
+      piece(new THREE.CylinderGeometry(0.23, 0.22, 0.04, 20), cushion, 0, 0.47, 0, c);
+      piece(new THREE.CylinderGeometry(0.29, 0.26, 0.36, 20, 1, true, Math.PI * 0.55, Math.PI * 0.9), shell, 0, 0.62, 0, c);   // wrap-around back, open towards +z
+    }
+    for (const [x, z, radius, height] of [[dx + 0.95, zc - 0.1, 0.36, 0.45], [dx + 1.25, zc + 0.38, 0.26, 0.38]]) {   // nesting round tables
+      const t = set(x, z, 0);
+      legs(t, radius * 0.6, height, 3);
+      piece(new THREE.CylinderGeometry(radius, radius, 0.03, 28), wood, 0, height, 0, t);
+    }
+  }
+
+  // ---- realistic view: concrete basamento dropping into the untouched natural slope ----
+  for (const [x, z, w, d] of D.roof) {
+    let minG = -0.18;
+    const nx = Math.max(2, Math.ceil(w)), nz = Math.max(2, Math.ceil(d));
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+      minG = Math.min(minG, groundAt(x + w * i / nx, z + d * j / nz));
+    }
+    if (minG < -0.18) block(realView, basamentoMat, [x + 0.005, z + 0.005, w - 0.01, d - 0.01, minG - 0.65, -0.18], 1.4);
+  }
+
+  // ---- realistic view: exterior stone cladding, front planter ("cantero") & architectural lighting ----
+  const nightLights = new THREE.Group();
+  nightLights.visible = false;
+  realView.add(nightLights);
+  const dynLights = [];
+  {
+    const TOP = 3.22, LOW = 2.56, DARK = 0x161719;
+    // Stacked natural Córdoba stone accent volumes: front entrance + wing wall, lavadero volume by the deck, carport/quincho columns & grill end wall
+    const stonePanels = [
+      [8.28, 29.00, 3.77, 0.04, -0.18, TOP],                             // front (south) ESTAR wall behind the planter
+      [12.01, 29.00, 0.04, 1.04, -0.18, TOP],                            // entrance wing wall: west face,
+      [12.01, 30.00, 0.23, 0.04, -0.18, TOP],                            //   south end face,
+      [12.20, 29.00, 0.04, 1.04, -0.18, TOP],                            //   east face beside P1
+      [8.28, 17.63, 0.45, 0.04, -0.18, TOP],                             // lavadero north face (facing deck), split around V2:
+      [8.73, 17.63, 1.25, 0.04, -0.18, 1.25],                            //   below V2,
+      [8.73, 17.63, 1.25, 0.04, 2.05, TOP],                              //   above V2,
+      [9.98, 17.63, 2.27, 0.04, -0.18, TOP],                             //   right of V2
+      [8.275, 17.63, 0.04, 2.83, -0.18, TOP],                            // lavadero west face
+      [17.705, 20.34, 0.04, 0.96, -0.18, LOW],                           // quincho grill east end wall
+    ];
+    for (const [px, pz] of [[13.48, 31.98], [16.55, 32.01], [19.63, 32.01], [19.63, 29.16], [19.63, 26.17], [16.55, 26.17]]) {
+      stonePanels.push([px - 0.11, pz - 0.11, 0.22, 0.22, 0.0, LOW]);    // carport / quincho freestanding columns clad in stone
+    }
+    for (const r of stonePanels) block(realView, stoneMat, r, 0.95);
+
+    // Front planter ("cantero adelante", from the preliminary plan: right in front of the ESTAR south wall, flush with the entrance wing wall)
+    const [px0, pz0, pw, pd] = [8.28, 29.02, 3.74, 0.99], py1 = 0.56, t = 0.14;
+    const py0 = Math.min(-0.30, groundAt(px0, pz0), groundAt(px0 + pw, pz0), groundAt(px0, pz0 + pd), groundAt(px0 + pw, pz0 + pd)) - 0.5;
+    for (const r of [
+      [px0, pz0, t, pd, py0, py1], [px0 + pw - t, pz0, t, pd, py0, py1],
+      [px0, pz0 + pd - t, pw, t, py0, py1], [px0, pz0, pw, t, py0, py1]
+    ]) block(realView, stoneMat, r, 0.9);
+    boxes(realView, plainMat, [                                          // dark charcoal coping rim
+      [px0 - 0.02, pz0 - 0.02, t + 0.04, pd + 0.04, py1, py1 + 0.045, DARK],
+      [px0 + pw - t - 0.02, pz0 - 0.02, t + 0.04, pd + 0.04, py1, py1 + 0.045, DARK],
+      [px0 - 0.02, pz0 + pd - t - 0.02, pw + 0.04, t + 0.04, py1, py1 + 0.045, DARK],
+      [px0 - 0.02, pz0 - 0.02, pw + 0.04, t + 0.04, py1, py1 + 0.045, DARK]
+    ]);
+    block(realView, soilMat, [px0 + t, pz0 + t, pw - t * 2, pd - t * 2, py0, 0.48], 0.6);
+    // Ornamental evergreen shrubs, grasses and sierra stones inside the front planter
+    const pShrubs = [], pSprays = [], pGrass = [], pRocks = [];
+    const PTINT = ['#2c6222', '#3d7030', '#4f7a44', '#28561e', '#597d4d'];
+    for (let k = 0; k < 5; k++) {
+      const sx = px0 + 0.45 + k * 0.71, sz = pz0 + 0.50 + (k % 2 ? 0.08 : -0.06), r = 0.24 + (k % 2) * 0.06, col = PTINT[k % PTINT.length];
+      pShrubs.push({ c: [sx, 0.56 + r * 0.55, sz], r: [r * 1.15, r * 0.85, r * 1.05], col });
+      for (let j = 0; j < 18; j++) {
+        const a = rnd() * 6.283, dy = rnd() * 1.1 - 0.2, hr = Math.sqrt(Math.max(0.05, 1 - dy * dy));
+        pSprays.push({ p: [sx + Math.cos(a) * hr * r * 0.95, 0.56 + r * 0.55 + dy * r * 0.75, sz + Math.sin(a) * hr * r * 0.9],
+                       dir: [Math.cos(a) * hr, dy, Math.sin(a) * hr], roll: rnd() * 6.283, size: r * (1.2 + rnd() * 0.5),
+                       col: new THREE.Color(col).multiplyScalar(0.75 + rnd() * 0.4) });
+      }
+    }
+    for (let i = 0; i < 95; i++) {
+      pGrass.push([px0 + t + 0.08 + rnd() * (pw - t * 2 - 0.16), pz0 + t + 0.08 + rnd() * (pd - t * 2 - 0.16),
+                   0.28 + rnd() * 0.25, 0.22 + rnd() * 0.28, pick(['#2e6618', '#3c7822', '#4c8030', '#637a3c'])]);
+    }
+    for (let i = 0; i < 8; i++) pRocks.push([px0 + 0.35 + rnd() * (pw - 0.7), pz0 + 0.30 + rnd() * (pd - 0.55)]);
+    instanced(realView, lump(2, 0.22), leafMat, pShrubs, (o, s) => { o.position.set(...s.c); o.scale.set(...s.r); return new THREE.Color(s.col).multiplyScalar(0.75); });
+    instanced(realView, card([0, 0, 1], -0.5), sprayMat, pSprays, (o, s) => {
+      o.position.set(...s.p); o.quaternion.setFromUnitVectors(FWD, V.set(...s.dir)); o.rotateZ(s.roll); o.scale.setScalar(s.size); return s.col;
+    }).customDepthMaterial = sprayDepth;
+    instanced(realView, card([0, 1, 0], 0), grassMat, pGrass, (o, [x, z, w, h, c]) => { o.position.set(x, 0.46, z); o.rotation.y = rnd() * 6.283; o.scale.set(w, h, 1); return c; }).castShadow = false;
+    instanced(realView, lump(1, 0.25), rockMat, pRocks, (o, [x, z]) => { o.position.set(x, 0.49, z); o.rotation.set(rnd(), rnd() * 6, rnd()); o.scale.set(0.11 + rnd() * 0.08, 0.06 + rnd() * 0.04, 0.1 + rnd() * 0.07); return '#8e897f'; });
+
+    // ---- Exterior architectural lighting: sconces, soffit downlights, planter uplights, driveway bollards, deck LED ----
+    const fixMat = new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.45, metalness: 0.65 });
+    const sconceGeo = new THREE.BoxGeometry(0.08, 0.24, 0.085);
+    const sconceLensGeo = new THREE.BoxGeometry(0.068, 0.012, 0.072);
+    const washDownGeo = new THREE.PlaneGeometry(0.95, 1.48);
+    const washUpGeo = new THREE.PlaneGeometry(0.85, 1.15);
+    const poolGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+
+    function sconce(x, z, nx, nz, y = 1.88, upLen = 1.12) {
+      const ry = Math.atan2(nx, nz);
+      const body = new THREE.Mesh(sconceGeo, fixMat);
+      body.position.set(x + nx * 0.044, y, z + nz * 0.044); body.rotation.y = ry; body.castShadow = true;
+      realView.add(body);
+      for (const dy of [-0.122, 0.122]) {
+        const l = new THREE.Mesh(sconceLensGeo, lensMat);
+        l.position.set(x + nx * 0.044, y + dy, z + nz * 0.044); l.rotation.y = ry;
+        realView.add(l);
+      }
+      const dn = new THREE.Mesh(washDownGeo, washMat);
+      dn.position.set(x + nx * 0.025, y - 0.84, z + nz * 0.025); dn.rotation.y = ry;
+      const up = new THREE.Mesh(washUpGeo, washMat);
+      up.position.set(x + nx * 0.025, y + 0.12 + upLen / 2, z + nz * 0.025); up.scale.y = upLen / 1.15; up.rotation.set(0, ry, Math.PI);
+      nightLights.add(dn, up);
+    }
+    // Front stone wall & entrance
+    sconce(9.30, 29.04, 0, 1, 1.92);
+    sconce(11.05, 29.04, 0, 1, 1.92);
+    sconce(12.24, 29.52, 1, 0, 1.92);                 // wing wall illuminating entrance P1
+    sconce(13.56, 27.62, 1, 0, 1.85, 0.58);           // between V3 windows (under low roof)
+    // Carport / quincho stone columns
+    sconce(13.48, 32.09, 0, 1, 1.78, 0.65);
+    sconce(16.55, 32.12, 0, 1, 1.78, 0.65);
+    sconce(19.63, 32.12, 0, 1, 1.78, 0.65);
+    sconce(19.74, 29.16, 1, 0, 1.78, 0.65);
+    sconce(19.74, 26.17, 1, 0, 1.78, 0.65);
+    // Deck & west facade
+    sconce(12.25, 14.12, -1, 0, 1.92);                // flanking PV2 on deck
+    sconce(12.25, 17.02, -1, 0, 1.92);
+    sconce(10.85, 17.63, 0, -1, 1.92);                // stone lavadero wall facing deck
+    sconce(8.31, 21.80, -1, 0, 1.92);                 // flanking PV1 on west facade
+    sconce(8.31, 26.85, -1, 0, 1.92);
+    // East & north facades
+    sconce(16.76, 15.72, 1, 0, 1.92);                 // between V4 windows (offices)
+    sconce(17.21, 12.05, 1, 0, 1.92);                 // bedroom east wall
+    sconce(17.86, 7.10, 1, 0, 1.92);                  // main bath east wall
+    sconce(13.75, 5.93, 0, -1, 1.92);                 // north rear facade
+    sconce(16.50, 5.54, 0, -1, 1.92);
+
+    // Recessed soffit downlights (entrance porch, quincho & double carport)
+    const trimGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.015, 16);
+    const bulbGeo = new THREE.CylinderGeometry(0.048, 0.048, 0.018, 16);
+    function downlight(x, z, y) {
+      const tr = new THREE.Mesh(trimGeo, fixMat); tr.position.set(x, y, z); realView.add(tr);
+      const bl = new THREE.Mesh(bulbGeo, lensMat); bl.position.set(x, y - 0.004, z); realView.add(bl);
+      const pl = new THREE.Mesh(poolGeo, poolMat); pl.position.set(x, 0.018, z); pl.scale.setScalar(2.6);
+      const halo = new THREE.Mesh(poolGeo, poolMat); halo.position.set(x, y - 0.02, z); halo.scale.setScalar(0.65);
+      nightLights.add(pl, halo);
+    }
+    downlight(12.80, 29.45, 2.62);                    // over entrance door P1
+    for (const [x, z] of [[14.6, 21.7], [16.5, 21.7], [14.6, 24.4], [16.5, 24.4]]) downlight(x, z, 2.55);   // quincho
+    for (const [x, z] of [[15.0, 27.6], [18.1, 27.6], [15.0, 30.6], [18.1, 30.6]]) downlight(x, z, 2.55);   // carport
+
+    // Planter uplights (3 low warm spotlights hidden among the shrubs washing the stone wall behind)
+    for (const ux of [9.0, 10.18, 11.35]) {
+      const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.09, 10), fixMat);
+      sp.position.set(ux, 0.51, 29.42); realView.add(sp);
+      const gl = new THREE.Mesh(washUpGeo, washMat);
+      gl.position.set(ux, 1.15, 29.07); gl.scale.set(1.15, 1.15, 1); gl.rotation.z = Math.PI;
+      const pl = new THREE.Mesh(poolGeo, poolMat);
+      pl.position.set(ux, 0.56, 29.48); pl.scale.setScalar(1.05);
+      nightLights.add(gl, pl);
+    }
+
+    // Driveway bollards along both sides of the access ramp from carport up to the street
+    const bolPostGeo = new THREE.BoxGeometry(0.09, 0.55, 0.09);
+    const bolLensGeo = new THREE.BoxGeometry(0.094, 0.09, 0.094);
+    for (const bx of [DRIVE.x0 - 0.25, DRIVE.x1 + 0.25]) {
+      const zEnd = DRIVE.kerb(Math.min(Math.max(bx, DRIVE.x0), DRIVE.x1)) - 0.8;
+      for (let i = 0; i < 4; i++) {
+        const bz = DRIVE.z0 + 1.4 + (zEnd - DRIVE.z0 - 1.4) * i / 3;
+        const gy = groundAt(bx, bz);
+        const post = new THREE.Mesh(bolPostGeo, fixMat); post.position.set(bx, gy + 0.26, bz); post.castShadow = true; realView.add(post);
+        const lens = new THREE.Mesh(bolLensGeo, lensMat); lens.position.set(bx, gy + 0.44, bz); realView.add(lens);
+        const pl = new THREE.Mesh(poolGeo, poolMat);
+        pl.position.set(bx + (bx < (DRIVE.x0 + DRIVE.x1) / 2 ? 0.35 : -0.35), groundAt(bx, bz) + 0.08, bz);
+        pl.scale.setScalar(2.1);
+        nightLights.add(pl);
+      }
+    }
+
+    // Subtle warm LED accent strip tucked under the wooden deck rim
+    if (D.fittings && D.fittings.deck) {
+      const [dx, dz, dw, dd] = D.fittings.deck;
+      const ledMat = new THREE.MeshBasicMaterial({ color: 0xffd594 });
+      for (const [x, z, w, d] of [[dx - 0.01, dz, 0.02, dd], [dx, dz - 0.01, dw, 0.02], [dx, dz + dd - 0.01, dw, 0.02]]) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.022, d), ledMat);
+        m.position.set(x + w / 2, -0.145, z + d / 2);
+        nightLights.add(m);
+      }
+    }
+
+    // Real dynamic 3D PointLights (intensity = 0 during day so zero shader recompilation when toggling Day/Night)
+    const addLight = (x, y, z, power, dist = 11, color = 0xffb45c) => {
+      const l = new THREE.PointLight(color, 0, dist, 2.0);
+      l.position.set(x, y, z);
+      realView.add(l);
+      dynLights.push({ light: l, power });
+    };
+    addLight(10.2, 1.5, 29.8, 2.4, 11);                       // front stone facade & planter
+    addLight(12.8, 2.2, 29.6, 2.0, 9.5);                      // main entrance door P1
+    addLight(15.6, 2.2, 22.8, 2.6, 11);                       // quincho grill, island & dining
+    addLight(16.6, 2.2, 29.2, 2.4, 12);                       // double carport
+    addLight(11.1, 1.6, 15.6, 2.2, 10.5);                     // wooden deck & PV2
+    addLight(7.5, 1.8, 24.3, 2.0, 10.5);                      // west living/dining PV1
+    addLight(18.2, 1.8, 13.8, 1.8, 11);                       // east bedrooms/offices facade
+    addLight((DRIVE.x0 + DRIVE.x1) / 2, groundAt((DRIVE.x0 + DRIVE.x1) / 2, 38) + 1.5, 38, 2.0, 13);  // driveway ramp
+  }
+
+  // ---- realistic view: neighbouring houses traced on the aerial photo (footprints by eye, heights assumed) ----
+  if (A) {
+    const side = new THREE.MeshStandardMaterial({ color: 0xbfb8aa, roughness: 0.95, envMapIntensity: 0.5 });
+    const top = new THREE.MeshStandardMaterial({ map: photoTex, roughness: 0.9, envMapIntensity: 0.4 });
+    for (const [cx, cz, w, d, turn, height] of A.houses) {       // turn: angle of the width side on the sheet
+      const cos = Math.cos(turn), sin = Math.sin(turn), at = (lx, lz) => [cx + lx * cos - lz * sin, cz + lx * sin + lz * cos];
+      const levels = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(p => groundAt(...at(...p)));
+      const y0 = Math.min(...levels) - 0.5, y1 = Math.max(...levels) + height;
+      const geo = new THREE.BoxGeometry(w, y1 - y0, d), P = geo.attributes.position, uv = geo.attributes.uv;
+      for (let i = 8; i < 12; i++) {                      // the roof is the photo itself: map each top corner back to its pixel
+        const [x, z] = at(P.getX(i), P.getZ(i));
+        uv.setXY(i, (A.a[0] * x - A.a[1] * z + A.b[0]) / A.size[0], 1 - (A.a[1] * x + A.a[0] * z + A.b[1]) / A.size[1]);
+      }
+      const m = new THREE.Mesh(geo, [side, side, top, side, side, side]);
+      m.position.set(cx, (y0 + y1) / 2, cz);
+      m.rotation.y = -turn;
+      m.castShadow = m.receiveShadow = true;
+      realView.add(m);
+    }
+  }
+
+  // ---- realistic view: a parked car (decoration; not in any document) ----------
+  {
+    const low = D.roof.filter(r => r[5] < 3);              // quincho and "cochera doble" share the low roof; park in the east bay
+    const car = new THREE.Group(), L = 4.3;
+    car.position.set(Math.max(...low.map(r => r[0] + r[2])) - 1.6, 0, Math.max(...low.map(r => r[1] + r[3])) - 3);
+    car.rotation.y = Math.PI / 2;                         // nose towards the entrance street
+    const paint = new THREE.MeshPhysicalMaterial({ color: 0x5d6b78, metalness: 0.7, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.08 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x0f1317, roughness: 0.06, metalness: 0.3, envMapIntensity: 2 });
+    const rubber = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.9 });
+    const part = (geometry, material, x = 0, y = 0, z = 0) => {
+      const m = new THREE.Mesh(geometry, material);
+      m.position.set(x, y, z);
+      m.castShadow = m.receiveShadow = true;
+      car.add(m);
+    };
+    const slab = (shape, width, bevel) => new THREE.ExtrudeGeometry(shape, { depth: width - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 10 })
+      .translate(-L / 2, 0, -(width - bevel * 2) / 2);
+    const body = new THREE.Shape();                       // side profile, nose at x = 0, with the two wheel arches
+    body.moveTo(0, 0.3); body.lineTo(0, 0.62); body.quadraticCurveTo(0.06, 0.8, 1.05, 0.88);
+    body.lineTo(3.75, 0.92); body.quadraticCurveTo(4.28, 0.9, L, 0.66); body.lineTo(L, 0.3);
+    body.absarc(3.42, 0.3, 0.4, 0, Math.PI, false); body.absarc(0.9, 0.3, 0.4, 0, Math.PI, false);
+    part(slab(body, 1.76, 0.05), paint);
+    part(slab(new THREE.Shape([[1.12, 0.86], [1.78, 1.4], [3.02, 1.42], [3.7, 0.9]].map(p => new THREE.Vector2(...p))), 1.56, 0.04), dark);   // glasshouse
+    part(new THREE.BoxGeometry(1.3, 0.05, 1.5), paint, 0.25, 1.46);
+    for (const x of [0.9, 3.42]) for (const z of [-0.8, 0.8]) {
+      part(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 24).rotateX(Math.PI / 2), rubber, x - L / 2, 0.32, z);
+      part(new THREE.CylinderGeometry(0.19, 0.19, 0.24, 16).rotateX(Math.PI / 2), frameMat, x - L / 2, 0.32, z);
+    }
+    boxes(car, plainMat, [[-L / 2 - 0.06, -0.78, 0.05, 0.34, 0.6, 0.72, 0xf2f1e6], [-L / 2 - 0.06, 0.44, 0.05, 0.34, 0.6, 0.72, 0xf2f1e6],     // head lamps
+                          [L / 2 + 0.01, -0.78, 0.05, 0.3, 0.68, 0.8, 0x8f1d18], [L / 2 + 0.01, 0.48, 0.05, 0.3, 0.68, 0.8, 0x8f1d18]]);   // tail lamps
+    realView.add(car);
+  }
+
+  // ---- sky, light --------------------------------------------------------------
+  // True north comes from the surveyor's plan. Southern hemisphere, mid-afternoon: sun in the north-west, 42° up.
+  const [nx, nz] = S.north, wx = nz, wz = -nx, AZ = 50 * Math.PI / 180, EL = 42 * Math.PI / 180;   // west = north turned 90° on the sheet
+  const SUN = new THREE.Vector3((nx * Math.cos(AZ) + wx * Math.sin(AZ)) * Math.cos(EL), Math.sin(EL), (nz * Math.cos(AZ) + wz * Math.sin(AZ)) * Math.cos(EL));
+  const flat = new THREE.Color(0xdfe6ea);
+  let sky, env, skyNight, envNight;
+  {
+    const W = 2048, HH = 1024, [c, g] = sheet(W, HH), hz = HH / 2;
+    let grad = g.createLinearGradient(0, 0, 0, hz);
+    grad.addColorStop(0, '#2a62b5'); grad.addColorStop(0.5, '#4f8fd4'); grad.addColorStop(0.84, '#86b8e6'); grad.addColorStop(1, '#bcd9f0');
+    g.fillStyle = grad; g.fillRect(0, 0, W, hz);
+    grad = g.createLinearGradient(0, hz, 0, HH);
+    grad.addColorStop(0, '#8f9366'); grad.addColorStop(1, '#5d6642');
+    g.fillStyle = grad; g.fillRect(0, hz, W, hz);
+    const sx = (Math.atan2(SUN.z, SUN.x) / 6.2832 + 0.5) * W, sy = (0.5 - Math.asin(SUN.y) / Math.PI) * HH;
+    for (const [r, a] of [[420, 0.16], [150, 0.35], [34, 1]]) {              // sun: wide glow, halo, disc
+      grad = g.createRadialGradient(sx, sy, 0, sx, sy, r);
+      grad.addColorStop(0, `rgba(255,250,235,${a})`); grad.addColorStop(1, 'rgba(255,250,235,0)');
+      g.fillStyle = grad; g.fillRect(sx - r, sy - r, r * 2, r * 2);
+    }
+    for (let k = 0; k < 30; k++) {                                           // cumulus: clusters of soft puffs
+      const cx = rnd() * W, cy = hz * (0.42 + rnd() * 0.46), cw = 50 + rnd() * 130;
+      for (let i = 0; i < 16; i++) {
+        const x = cx + (rnd() - 0.5) * cw * 2, y = cy + (rnd() - 0.5) * cw * 0.35, r = cw * (0.25 + rnd() * 0.4);
+        grad = g.createRadialGradient(x, y, 0, x, y, r);
+        grad.addColorStop(0, 'rgba(255,255,255,.26)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = grad;
+        for (const dx of [-W, 0, W]) g.fillRect(x - r + dx, y - r, r * 2, r * 2);                 // wrap around the seam
+      }
+    }
+    const ridge = (ctx, base, colour, f) => {                                // the sierras on the horizon, two hazy layers
+      ctx.fillStyle = colour;
+      ctx.beginPath(); ctx.moveTo(0, hz + 2);
+      for (let x = 0; x <= W; x += 4) {
+        const a = x / W * 6.2832;
+        ctx.lineTo(x, hz - base - base * (0.55 * Math.sin(a * 3 + f) + 0.3 * Math.sin(a * 7 + f * 2.1) + 0.15 * Math.sin(a * 17 + f * 3.3)));
+      }
+      ctx.lineTo(W, hz + 2); ctx.closePath(); ctx.fill();
+    };
+    ridge(g, 26, '#9fb3c6', 1.3); ridge(g, 13, '#8d9f93', 4.1);
+    sky = texture(c);
+    sky.mapping = THREE.EquirectangularReflectionMapping;
+
+    // Night sky: deep blue-hour / moonlit sierra sky with subtle stars
+    const [cn, gn] = sheet(W, HH);
+    grad = gn.createLinearGradient(0, 0, 0, hz);
+    grad.addColorStop(0, '#040916'); grad.addColorStop(0.55, '#0b1830'); grad.addColorStop(0.86, '#162947'); grad.addColorStop(1, '#223859');
+    gn.fillStyle = grad; gn.fillRect(0, 0, W, hz);
+    grad = gn.createLinearGradient(0, hz, 0, HH);
+    grad.addColorStop(0, '#101822'); grad.addColorStop(1, '#070b10');
+    gn.fillStyle = grad; gn.fillRect(0, hz, W, hz);
+    for (let i = 0; i < 420; i++) {                                          // crisp stars in the upper dome
+      const x = rnd() * W, y = rnd() * hz * 0.82, r = 0.6 + rnd() * 1.1;
+      gn.fillStyle = `rgba(225,236,255,${(0.25 + rnd() * 0.65).toFixed(2)})`;
+      gn.beginPath(); gn.arc(x, y, r, 0, 6.283); gn.fill();
+    }
+    const mx = (sx + W * 0.42) % W, my = hz * 0.34;
+    for (const [r, a] of [[180, 0.12], [65, 0.28], [16, 0.92]]) {            // cool moon disc & halo
+      grad = gn.createRadialGradient(mx, my, 0, mx, my, r);
+      grad.addColorStop(0, `rgba(215,232,255,${a})`); grad.addColorStop(1, 'rgba(215,232,255,0)');
+      gn.fillStyle = grad; gn.fillRect(mx - r, my - r, r * 2, r * 2);
+    }
+    ridge(gn, 26, '#111e33', 1.3); ridge(gn, 13, '#0b1422', 4.1);
+    skyNight = texture(cn);
+    skyNight.mapping = THREE.EquirectangularReflectionMapping;
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    env = pmrem.fromEquirectangular(sky).texture;      // the same sky lights and reflects on everything
+    envNight = pmrem.fromEquirectangular(skyNight).texture;
+    pmrem.dispose();
+  }
+  const haze = new THREE.Fog(0xbcd9f0, 260, 2000);
+  const hazeNight = new THREE.Fog(0x132238, 180, 1400);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xb8b0a2, 0.62);
+  const sun = new THREE.DirectionalLight(0xfff3df, 0.5);
+  sun.position.copy(SUN).multiplyScalar(120).add(new THREE.Vector3(0, 0, -8));
+  sun.target.position.set(0, 0, -8);
+  sun.castShadow = true;
+  sun.shadow.mapSize.setScalar(Math.min(4096, maxTex));
+  Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 75, bottom: -75, near: 1, far: 300 });
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.05;
+  sun.shadow.radius = 2.5;
+  scene.add(hemi, sun, sun.target);
+
+  // ---- camera / interaction --------------------------------------------------
+  const controls = new THREE.OrbitControls(camera, canvas);
+  controls.screenSpacePanning = false;          // pan along the ground
+  controls.maxPolarAngle = Math.PI / 2 - 0.02;  // never go below the floor
+  controls.minDistance = 2;
+  controls.maxDistance = 320;
+  controls.listenToKeyEvents(window);
+  controls.addEventListener('change', render);
+
+  const span = Math.max(X1 - X0, Z1 - Z0);
+  function view(kind) {
+    controls.target.set(0, 0, 0);
+    if (kind === 'top') camera.position.set(0, span * 1.5, 0.01);
+    else if (kind === 'eye') {                  // standing on the entrance street at the driveway, eye height 1.65 m
+      const x = (DRIVE.x0 + DRIVE.x1) / 2, z = DRIVE.kerb(x) + 5;
+      controls.target.set(x + world.position.x, 1.2, DRIVE.z0 + world.position.z);
+      camera.position.set(x + world.position.x, groundAt(x, z) + 1.65, z + world.position.z);
+    } else camera.position.set(-span * 0.6, span * 0.55, span * 0.72);
+    controls.update();
+    render();
+  }
+
+  let queued = false;
+  function render() {                           // render on demand: no idle GPU use
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; renderer.render(scene, camera); });
+  }
+  function resize() {
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    camera.aspect = canvas.clientWidth / canvas.clientHeight;
+    camera.updateProjectionMatrix();
+    render();
+  }
+
+  function apply() {                            // the checkboxes are the whole state
+    const real = $('real').checked, roof = $('roof').checked, night = real && $('night').checked;
+    planView.visible = !real;
+    realView.visible = real;
+    roofView.visible = roof;
+    tags.visible = $('tags').checked;
+    nightLights.visible = night;
+    for (const d of dynLights) d.light.intensity = night ? d.power : 0;
+    for (const sp of tags.children) sp.position.y = (roof ? 3.3 : H) + 0.5;
+    scene.background = real ? (night ? skyNight : sky) : flat;
+    scene.environment = real ? (night ? envNight : env) : null;
+    scene.fog = real ? (night ? hazeNight : haze) : null;
+    renderer.toneMapping = real ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    renderer.toneMappingExposure = night ? 0.90 : 0.8;
+    wallMat.color.set(real ? 0xd8ccb2 : 0xf3f0e9);     // "terminación final color hueso"
+    wallMat.map = wallMat.bumpMap = real ? stuccoTex : null;
+    cutMat.color.set(real ? 0xc4b9a2 : 0x343a40);      // plan view: dark top reads as the section cut
+    glassMat.color.set(night ? 0xffd58a : 0x9cc3d8);
+    glassMat.emissive.set(night ? 0xffa63d : 0x000000);
+    glassMat.emissiveIntensity = night ? 0.36 : 0;
+    glassMat.opacity = night ? 0.56 : (real ? 0.5 : 0.38);
+    lensMat.color.set(night ? 0xfff0cc : 0x55524c);
+    lensMat.emissive.set(night ? 0xffc66e : 0x000000);
+    lensMat.emissiveIntensity = night ? 3.5 : 0;
+    hemi.color.set(night ? 0x2a4570 : 0xffffff);
+    hemi.groundColor.set(night ? 0x0a0e16 : 0xb8b0a2);
+    hemi.intensity = real ? (night ? 0.11 : 0.04) : 0.62;
+    sun.intensity = real ? (night ? 0.12 : 1.12) : 0.5;
+    sun.color.set(real ? (night ? 0x8fb0e6 : 0xfff0d6) : 0xfff3df);
+    scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+    render();
+    save();
+  }
+  // Remember what the user was looking at (checkboxes + camera) across reloads, in this browser only.
+  const KEY = 'casa-3d:view', BOXES = ['real', 'roof', 'tags', 'night'];
+  let saving = 0;
+  function save() {
+    clearTimeout(saving);                       // debounced: dragging fires many changes
+    saving = setTimeout(() => {
+      const s = { pos: camera.position.toArray(), target: controls.target.toArray() };
+      for (const id of BOXES) s[id] = $(id).checked;
+      try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* storage blocked: nothing is remembered */ }
+    }, 300);
+  }
+  function restore() {                          // false when nothing usable is stored
+    let s;
+    try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { return false; }
+    const point = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+    if (!s || !point(s.pos) || !point(s.target)) return false;
+    for (const id of BOXES) $(id).checked = s[id] === true;
+    apply();
+    camera.position.fromArray(s.pos);
+    controls.target.fromArray(s.target);
+    controls.update();
+    render();
+    return true;
+  }
+  function reset() {
+    $('real').checked = $('roof').checked = $('night').checked = false;
+    $('tags').checked = true;
+    apply();
+    view();
+  }
+  $('real').addEventListener('change', () => {  // sensible companions for each mode; both stay adjustable
+    $('roof').checked = $('real').checked;
+    $('tags').checked = !$('real').checked;
+    if (!$('real').checked) $('night').checked = false;
+    apply();
+  });
+  $('night').addEventListener('change', () => {
+    if ($('night').checked && !$('real').checked) {
+      $('real').checked = $('roof').checked = true;
+      $('tags').checked = false;
+    }
+    apply();
+  });
+  $('roof').addEventListener('change', apply);
+  $('tags').addEventListener('change', apply);
+  $('vPersp').addEventListener('click', () => view());
+  $('vTop').addEventListener('click', () => view('top'));
+  $('vEye').addEventListener('click', () => view('eye'));
+  $('reset').addEventListener('click', reset);
+  addEventListener('resize', resize);
+
+  controls.addEventListener('change', save);
+
+  resize();
+  if (!restore()) reset();
+})();
+</script>
+</body>
+</html>

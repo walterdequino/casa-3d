@@ -1,0 +1,14 @@
+# Fuentes privadas / documentación municipal y topográfica
+fuentes/
+*.pdf
+*.dwg
+*.dxf
+AUDITORIA*.md
+
+# Intermedios y temporales
+tools/out/
+tools/__pycache__/
+tools/viewer.prev.html
+*.pyc
+.DS_Store
+Thumbs.db
