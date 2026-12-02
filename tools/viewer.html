@@ -12,6 +12,14 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #dfe6ea; }
   #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
   #view:active { cursor: grabbing; }
+  #view.pan-mode { cursor: move; }
+  #navBadge {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); pointer-events: none; z-index: 25;
+    background: rgb(20 32 42 / .86); color: #eef5f9; border: 1px solid rgb(255 255 255 / .18);
+    border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 550; letter-spacing: .01em;
+    box-shadow: 0 4px 16px rgb(0 0 0 / .28); backdrop-filter: blur(6px); white-space: nowrap;
+  }
+  #navBadge[hidden] { display: none; }
   #panel {
     position: fixed; top: 12px; left: 12px; width: 262px; max-width: calc(100vw - 24px); box-sizing: border-box;
     max-height: calc(100dvh - 24px); overflow: auto;
@@ -37,6 +45,44 @@
     background: rgb(255 255 255 / .88); border: 1px solid #c9d1d6; border-radius: 50%;
     box-shadow: 0 3px 12px rgb(0 0 0 / .14);
   }
+  .lpanel { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: #f2f5f8; border: 1px solid #d7dfe5; }
+  .lpanel > summary { font-size: 13px; font-weight: 650; display: flex; justify-content: space-between; align-items: center; }
+  .lpanel .watt { font-size: 11px; font-weight: 600; color: #b5651d; font-variant-numeric: tabular-nums; }
+  .lbtnrow { display: flex; gap: 5px; margin-top: 8px; }
+  .lbtnrow button { flex: 1; font-size: 11.5px; padding: 5px 4px; border-radius: 6px; font-weight: 600; }
+  .lbtnrow button.primary { background: #d9822b; color: #fff; border-color: #c2701d; }
+  .lbtnrow button.primary:hover { background: #c47220; }
+  .lbtnrow button.off { background: #2c353d; color: #fff; border-color: #20272d; }
+  .lbtnrow button.off:hover { background: #3b4650; }
+  .tones { display: flex; gap: 4px; margin-top: 6px; }
+  .tones button { flex: 1; font-size: 11px; padding: 5px 4px; border-radius: 6px; font-weight: 600; }
+  .tones button.warm.on { background: #d9822b; color: #fff; border-color: #c2701d; }
+  .tones button.cool.on { background: #2f6f8f; color: #fff; border-color: #255b76; }
+  .zsec { margin-top: 8px; padding-top: 6px; border-top: 1px solid #d7dfe5; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #52606d; }
+  .zlist { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+  .zitem { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; padding: 2px 0; }
+  .zitem label { margin: 0; gap: 6px; font-weight: 500; flex: 1; min-width: 0; }
+  .zitem label input { width: 13.5px; height: 13.5px; }
+  .zitem .zmeta { font-size: 10.5px; color: #5a6875; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lfoot { margin-top: 8px; padding-top: 6px; border-top: 1px solid #d7dfe5; font-size: 10.5px; color: #52606d; line-height: 1.35; font-variant-numeric: tabular-nums; }
+  #inspector {
+    position: fixed; bottom: 14px; right: 14px; width: 310px; max-width: calc(100vw - 28px); box-sizing: border-box;
+    background: rgb(255 255 255 / .95); color: #1d2327; border: 1px solid #b8c6d0; border-radius: 11px;
+    padding: 12px 14px; box-shadow: 0 8px 28px rgb(0 0 0 / .22); z-index: 20; backdrop-filter: blur(8px);
+  }
+  #inspector[hidden] { display: none; }
+  .ins-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .ins-cat { display: inline-block; font-size: 10.5px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: #2f6f8f; background: #e6f1f6; padding: 2px 7px; border-radius: 99px; margin-bottom: 4px; }
+  .ins-title { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.25; color: #141c22; }
+  .ins-close { flex: none; width: 24px; height: 24px; padding: 0; line-height: 22px; font-size: 16px; border-radius: 6px; border: 1px solid #cfd8df; background: #f6f8fa; color: #43505a; }
+  .ins-dims { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+  .ins-dim { background: #f2f6f9; border: 1px solid #dce5ec; border-radius: 7px; padding: 6px 4px; text-align: center; }
+  .ins-dim small { display: block; font-size: 10px; color: #5b6a76; text-transform: uppercase; letter-spacing: .03em; }
+  .ins-dim strong { display: block; font-size: 13.5px; color: #14222c; font-variant-numeric: tabular-nums; margin-top: 1px; }
+  .ins-dim em { display: block; font-style: normal; font-size: 10.5px; color: #556674; font-variant-numeric: tabular-nums; }
+  .ins-meta { margin: 8px 0 0; padding: 7px 9px; background: #f8fafb; border-radius: 7px; border: 1px solid #e3eaef; font-size: 12px; color: #2d3942; line-height: 1.45; }
+  .ins-meta div + div { margin-top: 3px; }
+  .ins-elev { margin-top: 7px; font-size: 11.5px; color: #4b5b67; display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
   :focus-visible { outline: 2px solid #2f6f8f; outline-offset: 2px; }
   .hint { margin: 12px 0 0; font-size: 12px; color: #55606a; }
   #error { position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content; max-width: 80vw; padding: 16px 20px; background: #fff; border-radius: 10px; color: #8a1f11; }
@@ -49,7 +95,19 @@
   <summary>Planta baja · expediente aprobado</summary>
   <label><input id="real" type="checkbox"> Modo realista (terreno, pasto, árboles)</label>
   <label><input id="hq" type="checkbox"> Calidad alta (Texturas reales PBR, HDR)</label>
-  <label><input id="night" type="checkbox"> Modo noche (luces exteriores)</label>
+  <label><input id="night" type="checkbox"> Modo noche (cielo + luces)</label>
+  <details class="lpanel" id="lightPanel">
+    <summary><span>💡 Luces por espacio</span><span class="watt" id="wattTxt">0 W</span></summary>
+    <div class="lbtnrow">
+      <button id="btnAllLights" type="button" class="primary">Prender todas</button>
+    </div>
+    <div class="tones" role="group" aria-label="Tono de luz">
+      <button type="button" class="warm on" data-tone="warm">Cálido (3000 K)</button>
+      <button type="button" class="cool" data-tone="cool">Frío (5000 K)</button>
+    </div>
+    <div id="spaceList"></div>
+    <div class="lfoot" id="wattMeta">LED residencial estándar (~95 lm/W) calculado por superficie de cada ambiente.</div>
+  </details>
   <div class="sunbox">
     <div class="sunhead"><strong id="hourTxt">15:30</strong><span id="sunInfo">Sol · Villa Carlos Paz</span></div>
     <input id="hour" type="range" min="0" max="24" step="0.25" value="15.5" aria-label="Hora del día">
@@ -67,9 +125,26 @@
     <button id="vEye" type="button">Peatón</button>
     <button id="reset" type="button">Reset</button>
   </div>
-  <p class="hint">Arrastrar: rotar · Rueda o pellizco: zoom · Clic derecho o dos dedos: mover · Flechas: desplazar · La vista se guarda sola; Reset vuelve al inicio</p>
-  <p class="hint">Casa según el expediente aprobado (planta 1:100, planilla de aberturas, cortes y planta de techos). Cada etiqueta: tipo de abertura y ancho × alto. Lote 1.949,11 m²; relieve, curvas de nivel, norte y árboles según el plano topográfico del agrimensor. Entorno: foto aérea calzada con los cordones medidos; casas vecinas en volumen aproximado (altura supuesta). El auto, el equipamiento (asador, isla, deck, cantero), revestimientos en piedra, luces, césped y rampa son propuesta estética.</p>
+  <p class="hint"><strong>Clic en cualquier elemento</strong> para ver medidas y detalles · Arrastrar: rotar · Rueda: zoom · <strong>Ctrl + arrastrar</strong> (o clic derecho): moverse libremente · <strong>Ctrl + rueda</strong>: avanzar/retroceder · <strong>Shift + arrastrar</strong>: subir/bajar · <strong>Doble clic</strong>: centrar punto de giro · <strong>WASD / Flechas</strong> (Q/E altura): caminar</p>
+  <p class="hint">Casa según el expediente aprobado (planta 1:100, planilla de aberturas, cortes y planta de techos). Lote 1.949,11 m²; relieve, curvas de nivel, norte y árboles según relevamiento topográfico del agrimensor. Entorno: mosaico satelital calzado. Mobiliario, revestimientos, iluminación arquitectónica interior/exterior y paisajismo son propuesta de diseño.</p>
 </details>
+
+<aside id="inspector" hidden aria-live="polite">
+  <div class="ins-head">
+    <div>
+      <span class="ins-cat" id="insCat">Elemento</span>
+      <h3 class="ins-title" id="insTitle">—</h3>
+    </div>
+    <button id="insClose" class="ins-close" type="button" aria-label="Cerrar ficha">×</button>
+  </div>
+  <div class="ins-dims">
+    <div class="ins-dim"><small>Ancho</small><strong id="insW">—</strong><em id="insWcm"></em></div>
+    <div class="ins-dim"><small>Alto</small><strong id="insH">—</strong><em id="insHcm"></em></div>
+    <div class="ins-dim"><small>Prof.</small><strong id="insD">—</strong><em id="insDcm"></em></div>
+  </div>
+  <div class="ins-elev"><span id="insElev">Nivel: —</span><span id="insExtra"></span></div>
+  <div class="ins-meta" id="insMeta"></div>
+</aside>
 
 <svg id="compass" viewBox="-40 -40 80 80" aria-hidden="true">
   <g id="dial">
@@ -83,6 +158,8 @@
     <circle id="sunDot" cx="0" cy="-24" r="5" fill="#f5a623" stroke="#fff" stroke-width="1.5"/>
   </g>
 </svg>
+
+<div id="navBadge" hidden>Modo desplazamiento libre (Ctrl) · Arrastrá para moverte · Rueda para avanzar/retroceder</div>
 
 <p id="error" role="alert" hidden>No se pudo iniciar WebGL en este navegador. Probá con Chrome, Edge o Firefox actualizados.</p>
 
@@ -127,6 +204,8 @@
   scene.add(world);
   const planView = new THREE.Group(), realView = new THREE.Group(), roofView = new THREE.Group(), tags = new THREE.Group();
   world.add(planView, realView, roofView, tags);
+  const tagInfo = (obj, info) => { obj.userData.info = info; return obj; };
+  const noPick = obj => { obj.traverse(c => { c.userData.noPick = true; }); return obj; };
 
   let seed = 20261130;                          // fixed seed: the scene looks the same on every load
   const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
@@ -339,28 +418,50 @@
     mottle(g, 1400, ['#2c241d', '#493e33', '#56493d', '#312922'], [1, 4], [0.35, 0.75], true);
     mottle(g, 90, ['#7f786e', '#666058', '#928a7d'], [2, 5], [0.45, 0.85], true);
   });
-  const washTex = (() => {                                 // parabolic architectural light cone (crisp warm beam, realistic falloff)
+  const washTex = (() => {                                 // parabolic architectural light cone (pure white alpha, tinted warm/cool per tone)
     const [c, g] = sheet(128, 256);
     for (let y = 0; y < 256; y++) {
-      const t = y / 255, half = 9 + Math.pow(t, 0.78) * 38, a = Math.pow(1 - t, 1.85) * 0.82;
+      const t = y / 255, half = 9 + Math.pow(t, 0.78) * 38, a = Math.pow(1 - t, 1.85) * 0.84;
       const grad = g.createLinearGradient(64 - half, y, 64 + half, y);
-      grad.addColorStop(0, 'rgba(255,168,78,0)');
-      grad.addColorStop(0.28, `rgba(255,192,110,${(a * 0.62).toFixed(3)})`);
-      grad.addColorStop(0.5, `rgba(255,224,168,${a.toFixed(3)})`);
-      grad.addColorStop(0.72, `rgba(255,192,110,${(a * 0.62).toFixed(3)})`);
-      grad.addColorStop(1, 'rgba(255,168,78,0)');
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(0.28, `rgba(255,255,255,${(a * 0.62).toFixed(3)})`);
+      grad.addColorStop(0.5, `rgba(255,255,255,${a.toFixed(3)})`);
+      grad.addColorStop(0.72, `rgba(255,255,255,${(a * 0.62).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = grad; g.fillRect(0, y, 128, 1);
     }
     return texture(c);
   })();
-  const glowTex = (() => {                                 // soft radial warm pool / halo for downlights & bollards
+  const glowTex = (() => {                                 // soft radial light pool / halo (pure white alpha for warm/cool tinting)
     const [c, g] = sheet(128, 128);
     const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    grad.addColorStop(0, 'rgba(255,226,172,.88)');
-    grad.addColorStop(0.30, 'rgba(255,188,104,.44)');
-    grad.addColorStop(0.64, 'rgba(255,156,66,.12)');
-    grad.addColorStop(1, 'rgba(255,140,50,0)');
+    grad.addColorStop(0, 'rgba(255,255,255,.88)');
+    grad.addColorStop(0.30, 'rgba(255,255,255,.44)');
+    grad.addColorStop(0.64, 'rgba(255,255,255,.12)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+    return texture(c);
+  })();
+  const bollardPoolTex = (() => {                          // physically-based 360° downward louver bollard ground pool (soft post shadow core + smooth inverse-square falloff)
+    const [c, g] = sheet(128, 128);
+    const grad = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255,255,255,.22)');         // subtle base occlusion right under the cylindrical post
+    grad.addColorStop(0.11, 'rgba(255,255,255,.92)');      // peak louver ring around the bollard foot
+    grad.addColorStop(0.28, 'rgba(255,255,255,.56)');      // smooth 360° inverse-square spill onto walkway & grass
+    grad.addColorStop(0.54, 'rgba(255,255,255,.22)');
+    grad.addColorStop(0.80, 'rgba(255,255,255,.06)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+    return texture(c);
+  })();
+  const bollardConeTex = (() => {                          // soft downward 360° volumetric light skirt emerging from bollard louvers
+    const [c, g] = sheet(32, 128);
+    const gr = g.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0, 'rgba(255,255,255,.68)');
+    gr.addColorStop(0.22, 'rgba(255,255,255,.32)');
+    gr.addColorStop(0.65, 'rgba(255,255,255,.08)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 128);
     return texture(c);
   })();
 
@@ -647,21 +748,23 @@
       new THREE.MeshStandardMaterial({ map: texture(c), roughness: 1 }));
     floor.position.set(SW / 2, 0, SH / 2);
     floor.receiveShadow = true;
-    planView.add(floor);
+    planView.add(noPick(floor));
   }
 
   // ---- building ----------------------------------------------------------------
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
   const M = new THREE.Matrix4();
   // block: one textured box [x, z, w, d, y0, y1]; UVs in metres / tile so textures keep their real size
-  function block(parent, material, [x, z, w, d, y0, y1], tileSize = 1.2) {
+  function block(parent, material, [x, z, w, d, y0, y1], tileSize = 1.2, info = null) {
     const h = y1 - y0, geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv;
     const face = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];           // +x -x +y -y +z -z
     for (let f = 0; f < 6; f++) for (let i = f * 4; i < f * 4 + 4; i++) uv.setXY(i, uv.getX(i) * face[f][0] / tileSize, uv.getY(i) * face[f][1] / tileSize);
     const m = new THREE.Mesh(geo, material);
     m.position.set(x + w / 2, (y0 + y1) / 2, z + d / 2);
     m.castShadow = m.receiveShadow = true;
+    if (info) m.userData.info = info;
     parent.add(m);
+    return m;
   }
   // boxes: many plain boxes [x, z, w, d, y0, y1, colour?] in one draw call
   function boxes(parent, material, list, shadows = true) {
@@ -692,16 +795,38 @@
 
   const panes = [], frames = [], doors = [], ledges = [];
   const FR = 0.05, FD = 0.09;           // window frame section / depth
+  const pickMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false });
   for (const [x, z, w, d] of D.walls) {
-    if (x > 16.2 && x < 16.9 && z > 31.6 && z < 32.4 && w < 0.45 && d < 0.45) continue;  // central carport column removed per owner (steel-frame clear span)
-    block(world, capped, [x, z, w, d, 0, H]);
+    if (x > 16.2 && x < 16.9 && z > 31.6 && z < 32.4 && w < 0.45 && d < 0.45) continue;  // central front carport column removed (steel-frame clear span)
+    if (x > 16.2 && x < 16.9 && z > 25.9 && z < 26.4 && w < 0.45 && d < 0.45) continue;  // central dividing column absorbed into full-width carport/quincho wall
+    const isCarportCol = z > 25.9 && w < 0.45 && d < 0.45;
+    const wh = isCarportCol ? 2.56 : H;
+    const len = Math.max(w, d), thk = Math.min(w, d);
+    block(world, capped, [x, z, w, d, 0, wh], 1.2, {
+      name: isCarportCol ? 'Columna de Cochera' : (len < 0.45 ? 'Pilar / Mocheta' : 'Muro Steel Frame'),
+      cat: 'Estructura · Planta Baja',
+      w: len, h: wh, d: thk, y0: 0, y1: wh,
+      notes: [isCarportCol ? 'Columna perimetral revestida en piedra serrana (bajo losa +2,56 m)' : `Espesor de muro: ${(thk * 100).toFixed(0)} cm · Altura interior libre: ${wh.toFixed(2).replace('.', ',')} m`, 'Terminación exterior revoque color hueso']
+    });
   }
-  block(world, capped, [16.473, 26.087, 3.233, 0.165, 0, H]);          // carport-to-quincho dividing wall (between columns x=16.55..19.63 at z=26.17)
+  // Complete full-width dividing wall between Cochera (south) and Quincho (north), flush under low roof (+2.56 m)
+  block(world, capped, [13.554, 26.087, 6.152, 0.165, 0, 2.56], 1.2, {
+    name: 'Pared Divisoria Cochera / Quincho (Completa)',
+    cat: 'Estructura · Cochera / Quincho',
+    w: 6.152, h: 2.56, d: 0.165, y0: 0, y1: 2.56,
+    notes: ['Muro completo de lado a lado entre vivienda y columna Este de cochera', 'Cara Sur (cochera): panel varillado de madera + 3 apliques bidireccionales + LED superior', 'Cara Norte (quincho): 2 apliques bidireccionales + bañador LED superior + piedra en extremo Este']
+  });
   for (const o of D.openings) {
     const [x, z, w, d, sill, head, glazed, type] = o, len = Math.max(w, d), thick = Math.min(w, d);
-    if (H - head > 0.01) block(world, capped, [x, z, w, d, head, H]);
+    if (H - head > 0.01) block(world, capped, [x, z, w, d, head, H], 1.2, {
+      name: `Dintel sobre ${type || 'vano'}`, cat: 'Estructura', w: len, h: H - head, d: thick, y0: head, y1: H,
+      notes: [`Dintel desde +${head.toFixed(2).replace('.', ',')} m hasta +${H.toFixed(2).replace('.', ',')} m`]
+    });
     if (glazed) {
-      if (sill > 0.01) block(world, wallMat, [x, z, w, d, 0, sill]);
+      if (sill > 0.01) block(world, wallMat, [x, z, w, d, 0, sill], 1.2, {
+        name: `Antepecho de ${type}`, cat: 'Estructura', w: len, h: sill, d: thick, y0: 0, y1: sill,
+        notes: [`Altura de antepecho: ${sill.toFixed(2).replace('.', ',')} m`]
+      });
       panes.push([...along(o, 0, len, 0.02), sill, head]);
       frames.push([...along(o, 0, FR, FD), sill, head], [...along(o, len - FR, len, FD), sill, head],
                   [...along(o, 0, len, FD), head - FR, head], [...along(o, 0, len, FD), sill, sill + FR]);
@@ -714,19 +839,42 @@
       frames.push([...along(o, 0, 0.03, thick + 0.02), 0, head], [...along(o, len - 0.03, len, thick + 0.02), 0, head],
                   [...along(o, 0, len, thick + 0.02), head - 0.03, head]);
     }
+    if (type) {
+      const t = D.types[type], hOp = head - sill;
+      const pm = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 0.14), hOp, Math.max(d, 0.14)), pickMat);
+      pm.position.set(x + w / 2, (sill + head) / 2, z + d / 2);
+      tagInfo(pm, {
+        name: `${type} · ${t.name}`,
+        cat: glazed ? 'Abertura · Carpintería Aluminio' : 'Abertura · Puerta',
+        w: t.w, h: t.h, d: thick, y0: sill, y1: head,
+        notes: [
+          `Planilla oficial: ${t.w.toFixed(2).replace('.', ',')} × ${t.h.toFixed(2).replace('.', ',')} m (sup. ${(t.w * t.h).toFixed(2).replace('.', ',')} m²)`,
+          sill > 0.01 ? `Antepecho: +${sill.toFixed(2).replace('.', ',')} m · Dintel: +${head.toFixed(2).replace('.', ',')} m` : `Nivel piso 0,00 m · Dintel: +${head.toFixed(2).replace('.', ',')} m`,
+          `Cantidad en proyecto: ${t.qty} u.`
+        ]
+      });
+      world.add(pm);
+    }
   }
-  boxes(world, glassMat, panes, false);
-  boxes(realView, frameMat, frames);
-  boxes(realView, plainMat, doors.concat(ledges));
+  noPick(boxes(world, glassMat, panes, false));
+  noPick(boxes(realView, frameMat, frames));
+  noPick(boxes(realView, plainMat, doors.concat(ledges)));
   const coping = [];
   for (const [x, z, w, d, y0, y1] of D.roof) {
     const main = y1 > 3;                 // enclosed house: parapet in the wall finish; quincho/carport: concrete slab edge
     const side = main ? wallMat : concMat;
-    block(roofView, [side, side, roofMat, ceilMat, side, side], [x, z, w, d, y0, y1], 1);
+    block(roofView, [side, side, roofMat, ceilMat, side, side], [x, z, w, d, y0, y1], 1, {
+      name: main ? 'Cubierta Principal (Chapa Negra)' : 'Cubierta Quincho / Cochera',
+      cat: 'Techos', w, h: y1 - y0, d, y0, y1,
+      notes: [`Cielorraso a +${y0.toFixed(2).replace('.', ',')} m · Borde superior +${y1.toFixed(2).replace('.', ',')} m`, `Área de paño: ${(w * d).toFixed(2).replace('.', ',')} m²`]
+    });
     coping.push([x - 0.03, z - 0.03, w + 0.06, d + 0.06, y1 - 0.08, y1 - 0.02, 0x101112]);
-    block(realView, [concMat, concMat, floorMat, concMat, concMat, concMat], [x, z, w, d, -0.18, 0], 0.6);    // platea floor slab, 60 x 60 tiles
+    block(realView, [concMat, concMat, floorMat, concMat, concMat, concMat], [x, z, w, d, -0.18, 0], 0.6, {
+      name: 'Platea y Piso Porcelanato 60×60', cat: 'Estructura · Piso', w, h: 0.18, d, y0: -0.18, y1: 0,
+      notes: [`Nivel de Piso Terminado (NPT ±0,00 m = cota ${S.floor} m)`, `Superficie del paño: ${(w * d).toFixed(2).replace('.', ',')} m²`]
+    });
   }
-  boxes(roofView, plainMat, coping);     // metal flashing: sits inside the roof block, only its 3 cm rim shows
+  noPick(boxes(roofView, plainMat, coping));     // metal flashing: sits inside the roof block, only its 3 cm rim shows
 
   // ---- opening tags: what each opening is, in words --------------------------
   const num = v => v.toFixed(2).replace('.', ',');
@@ -848,7 +996,7 @@
     const terrain = new THREE.Mesh(geo, mat);
     terrain.position.set(G.x0 + TW / 2, 0, G.y0 + TD / 2);
     terrain.receiveShadow = true;
-    realView.add(terrain);
+    realView.add(noPick(terrain));
     if (A) {                             // the aerial photo becomes the ground once it has decoded; the overlays go back on top
       photo.onload = () => {
         const [ar, ai] = A.a, [br, bi] = A.b, n = ar * ar + ai * ai, ir = ar / n, ii = -ai / n;       // 1 / a: photo pixel -> sheet metres
@@ -878,6 +1026,12 @@
       dGeo.computeVertexNormals();
       const dMesh = new THREE.Mesh(dGeo, cobbleMat);
       dMesh.receiveShadow = true;
+      const dLen = DRIVE.kerb((DRIVE.x0 + DRIVE.x1) / 2) - DRIVE.z0;
+      const dy = groundAt((DRIVE.x0 + DRIVE.x1) / 2, DRIVE.kerb((DRIVE.x0 + DRIVE.x1) / 2)) - groundAt((DRIVE.x0 + DRIVE.x1) / 2, DRIVE.z0);
+      tagInfo(dMesh, {
+        name: 'Rampa Vehicular de Adoquines', cat: 'Exterior · Acceso', w: dw, h: Math.abs(dy), d: dLen, y0: Math.min(0, dy), y1: Math.max(0, dy),
+        notes: [`Largo en planta: ${dLen.toFixed(2).replace('.', ',')} m · Desnivel: ${dy.toFixed(2).replace('.', ',')} m (pendiente ~${Math.round(Math.abs(dy) / dLen * 100)}%)`, 'Adoquinado intertrabado con cordones de hormigón y 8 balizas LED laterales']
+      });
       realView.add(dMesh);
       // Concrete containment curbs ("cordones") along both sides of the cobblestone ramp
       for (const side of [0, 1]) {
@@ -890,14 +1044,14 @@
           m.position.set(cx, (ya + yb) / 2 + 0.035, (za + zb) / 2);
           m.rotation.x = -Math.atan2(yb - ya, zb - za);
           m.castShadow = m.receiveShadow = true;
-          realView.add(m);
+          realView.add(noPick(m));
         }
       }
     }
     // beyond the surveyed area: plain land fading into the haze
     const far = new THREE.Mesh(new THREE.CircleGeometry(2200, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8b8d5a, roughness: 1 }));
     far.position.set(G.x0 + TW / 2, Math.min(...G.h) - 1.5, G.y0 + TD / 2);
-    realView.add(far);
+    realView.add(noPick(far));
   }
 
   // ---- realistic view: fences, trees, rocks, poles -----------------------------
@@ -1019,12 +1173,14 @@
       if (inLot(x, z) !== lawn || built(x, z) || onStreet(x, z, 0.2) || inDrive(x, z, 0.2)) continue;
       tufts.push(lawn ? [x, z, 0.45 + rnd() * 0.35, 0.1 + rnd() * 0.1, pick(LAWN)] : [x, z, 0.5 + rnd() * 0.6, 0.3 + rnd() * 0.45, pick(DRY)]);
     }
-    instanced(realView, card([0, 1, 0], 0), grassMat, tufts, (o, [x, z, w, h, colour]) => {
+    const tuftsMesh = instanced(realView, card([0, 1, 0], 0), grassMat, tufts, (o, [x, z, w, h, colour]) => {
       o.position.set(x, groundAt(x, z) - 0.02, z);
       o.rotation.y = rnd() * 6.283;
       o.scale.set(w, h, 1);
       return colour;
-    }).castShadow = false;
+    });
+    tuftsMesh.castShadow = false;
+    noPick(tuftsMesh);
   }
 
   // ---- realistic view: fixed fittings the plan draws (footprints from the sheet; heights and finishes after the owner's renders) ----
@@ -1047,23 +1203,46 @@
       const bx = gx + 0.22 + (gw - 0.44) * i / 15;
       grillParts.push([bx - 0.01, gz + 0.12, 0.02, gd - 0.25, 1.0, 1.015, IRON]);
     }
-    boxes(realView, plainMat, grillParts);
+    noPick(boxes(realView, plainMat, grillParts));
+    const addPickBox = (x, z, w, d, y0, y1, info) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, y1 - y0, d), pickMat);
+      m.position.set(x + w / 2, (y0 + y1) / 2, z + d / 2);
+      tagInfo(m, info); realView.add(m); return m;
+    };
+    addPickBox(cx, cz, cw, cd, 0, 0.90, {
+      name: 'Mesada de Apoyo Quincho', cat: 'Equipamiento · Quincho', w: cw, h: 0.90, d: cd, y0: 0, y1: 0.90,
+      notes: ['Mesada continua junto al asador (altura estándar 90 cm)', 'Bajo mesada negro mate con tapa oscura']
+    });
+    addPickBox(gx, gz, gw, gd, 0, under, {
+      name: 'Asador / Parrilla con Campana', cat: 'Equipamiento · Quincho', w: gw, h: under, d: gd, y0: 0, y1: under,
+      notes: [`Boca útil: ${(gw - 0.24).toFixed(2).replace('.', ',')} × 0,85 m · Losa fogón a +0,90 m`, `Tiraje circular Ø ${(fr * 2 * 100).toFixed(0)} cm hasta +4,21 m`, 'Incluye luz LED de trabajo integrada bajo campana']
+    });
     const metal = new THREE.MeshStandardMaterial({ color: BLACK, roughness: 0.5, metalness: 0.6 });
     const piece = (geometry, material, x, y, z, parent = realView) => {
       const m = new THREE.Mesh(geometry, material);
       m.position.set(x, y, z);
       m.castShadow = m.receiveShadow = true;
       parent.add(m);
+      return m;
     };
-    const pipe = (radius, y0, y1) => piece(new THREE.CylinderGeometry(radius, radius, y1 - y0, 24), metal, fx, (y0 + y1) / 2, fz);
+    const flueG = new THREE.Group();
+    tagInfo(flueG, { name: 'Conducto / Tiraje Asador', cat: 'Equipamiento · Quincho', w: fr * 2, h: 4.21 - under, d: fr * 2, y0: under, y1: 4.21, notes: [`Diámetro de conducto: ${(fr * 200).toFixed(0)} mm`, 'Sombrerete metálico anti-lluvia a +4,21 m'] });
+    const pipe = (radius, y0, y1) => piece(new THREE.CylinderGeometry(radius, radius, y1 - y0, 24), metal, fx, (y0 + y1) / 2, fz, flueG);
     pipe(fr, under, 4.1); pipe(fr * 0.4, 4.1, 4.17); pipe(fr * 1.5, 4.17, 4.21);        // flue through the roof (height above it assumed) and its rain cap
+    realView.add(flueG);
     // Marble waterfall island (footprint from the sheet) with a recessed knee space and two bar stools on its south side.
     const marbleMat = new THREE.MeshStandardMaterial({ map: marbleTex, roughness: 0.25 });
     const [ix, iz, iw, id] = F.island;
-    block(realView, marbleMat, [ix, iz, iw, id, 0.84, 0.9], 0.8);                        // waterfall top
-    block(realView, marbleMat, [ix, iz, 0.06, id, 0, 0.84], 0.8);                        // west waterfall leg
-    block(realView, marbleMat, [ix + iw - 0.06, iz, 0.06, id, 0, 0.84], 0.8);            // east waterfall leg
-    block(realView, marbleMat, [ix + 0.06, iz, iw - 0.12, id - 0.24, 0, 0.84], 0.8);     // cabinet core (24 cm knee recess on +z)
+    const islandG = new THREE.Group();
+    tagInfo(islandG, {
+      name: 'Isla de Mármol (Estilo Waterfall)', cat: 'Equipamiento · Quincho', w: iw, h: 0.90, d: id, y0: 0, y1: 0.90,
+      notes: ['Tapa y laterales en mármol blanco veteado (espesor 6 cm)', 'Retranqueo de 24 cm para piernas en cara Sur (2 plazas)', 'Iluminada con 2 colgantes LED dedicados arriba']
+    });
+    block(islandG, marbleMat, [ix, iz, iw, id, 0.84, 0.9], 0.8);                        // waterfall top
+    block(islandG, marbleMat, [ix, iz, 0.06, id, 0, 0.84], 0.8);                        // west waterfall leg
+    block(islandG, marbleMat, [ix + iw - 0.06, iz, 0.06, id, 0, 0.84], 0.8);            // east waterfall leg
+    block(islandG, marbleMat, [ix + 0.06, iz, iw - 0.12, id - 0.24, 0, 0.84], 0.8);     // cabinet core (24 cm knee recess on +z)
+    realView.add(islandG);
     const shell = new THREE.MeshStandardMaterial({ color: 0x101112, roughness: 0.7, side: THREE.DoubleSide });
     const cushion = new THREE.MeshStandardMaterial({ color: 0x6e7175, roughness: 0.9 });
     const wood = new THREE.MeshStandardMaterial({ color: 0xa48a66, roughness: 0.6 });
@@ -1073,6 +1252,7 @@
     };
     for (const sx of [ix + iw * 0.3, ix + iw * 0.7]) {                                  // two bar stools tucked at the island
       const st = set(sx, iz + id + 0.06, Math.PI);
+      tagInfo(st, { name: 'Banqueta Alta de Isla', cat: 'Mobiliario · Quincho', w: 0.32, h: 0.84, d: 0.30, y0: 0, y1: 0.84, notes: ['Altura de asiento: 65 cm (ideal para isla de 90 cm)', 'Estructura hierro negro mate + carcasa ergonómica'] });
       legs(st, 0.16, 0.64, 4);
       piece(new THREE.BoxGeometry(0.32, 0.035, 0.3), shell, 0, 0.65, 0, st);
       piece(new THREE.BoxGeometry(0.32, 0.18, 0.03), shell, 0, 0.75, -0.135, st);
@@ -1081,17 +1261,25 @@
     // West side: the slab outside the corridor's sliding door, as a timber deck on a concrete basamento with a small table set.
     const [dx, dz, dw, dd] = F.deck, door = D.openings.find(o => o[7] === 'PV2'), zc = door ? door[1] + door[3] / 2 : dz + dd / 2;
     const base = Math.min(groundAt(dx, dz), groundAt(dx, dz + dd), groundAt(dx + dw, dz), groundAt(dx + dw, dz + dd)) - 0.5;
-    block(realView, deckMat, [dx, dz, dw, dd, -0.14, 0], 1.35);
-    if (base < -0.14) block(realView, basamentoMat, [dx + 0.02, dz + 0.02, dw - 0.04, dd - 0.04, base, -0.14], 1.45);
+    block(realView, deckMat, [dx, dz, dw, dd, -0.14, 0], 1.35, {
+      name: 'Deck Exterior de Madera (Lapacho)', cat: 'Exterior · Deck Oeste', w: dw, h: 0.14, d: dd, y0: -0.14, y1: 0,
+      notes: [`Superficie: ${(dw * dd).toFixed(2).replace('.', ',')} m² · Acceso directo por PV2 desde pasillo`, 'Tablas de madera dura exterior + tira LED de corte perimetral']
+    });
+    if (base < -0.14) block(realView, basamentoMat, [dx + 0.02, dz + 0.02, dw - 0.04, dd - 0.04, base, -0.14], 1.45, {
+      name: 'Basamento de Piedra bajo Deck', cat: 'Estructura · Exterior', w: dw - 0.04, h: -0.14 - base, d: dd - 0.04, y0: base, y1: -0.14,
+      notes: ['Muro portante revestido en piedra serrana acompañando el desnivel natural']
+    });
     for (const [z, turn] of [[zc - 1.0, 0], [zc + 1.05, Math.PI]]) {              // two tub chairs facing each other
       const c = set(dx + 0.8, z, turn);
+      tagInfo(c, { name: 'Sillón Exterior Tipo Tub', cat: 'Mobiliario · Deck', w: 0.58, h: 0.80, d: 0.58, y0: 0, y1: 0.80, notes: ['Altura de asiento: 49 cm con almohadón tapizado', 'Respaldo envolvente apto intemperie'] });
       legs(c, 0.2, 0.4, 4);
       piece(new THREE.CylinderGeometry(0.27, 0.23, 0.07, 20), shell, 0, 0.42, 0, c);
       piece(new THREE.CylinderGeometry(0.23, 0.22, 0.04, 20), cushion, 0, 0.47, 0, c);
       piece(new THREE.CylinderGeometry(0.29, 0.26, 0.36, 20, 1, true, Math.PI * 0.55, Math.PI * 0.9), shell, 0, 0.62, 0, c);   // wrap-around back, open towards +z
     }
-    for (const [x, z, radius, height] of [[dx + 0.95, zc - 0.1, 0.36, 0.45], [dx + 1.25, zc + 0.38, 0.26, 0.38]]) {   // nesting round tables
+    for (const [x, z, radius, height, lbl] of [[dx + 0.95, zc - 0.1, 0.36, 0.45, 'Mesa Ratona Grande (Deck)'], [dx + 1.25, zc + 0.38, 0.26, 0.38, 'Mesa Ratona Auxiliar (Deck)']]) {   // nesting round tables
       const t = set(x, z, 0);
+      tagInfo(t, { name: lbl, cat: 'Mobiliario · Deck', w: radius * 2, h: height, d: radius * 2, y0: 0, y1: height, notes: [`Tapa circular Ø ${(radius * 200).toFixed(0)} cm en madera maciza`, 'Base trípode metálica negra'] });
       legs(t, radius * 0.6, height, 3);
       piece(new THREE.CylinderGeometry(radius, radius, 0.03, 28), wood, 0, height, 0, t);
     }
@@ -1107,49 +1295,125 @@
     const oledGlassMat = new THREE.MeshStandardMaterial({ color: 0x050608, roughness: 0.05, metalness: 0.25, envMapIntensity: 1.8 });
     // Headboard (2.16 x 1.15 x 0.08 m) + King sommier & mattress (exact 2.000 x 2.000 m, total height 0.60 m)
     const bedZ0 = nzWall + 0.08;
-    block(realView, fabricMat, [bx - 1.08, nzWall, 2.16, 0.08, 0, 1.15], 1);            // upholstered headboard
-    boxes(realView, plainMat, [                                                         // recessed dark sommier feet
-      [bx - 0.92, bedZ0 + 0.08, 0.06, 0.06, 0, 0.08, 0x0a0a0a], [bx + 0.86, bedZ0 + 0.08, 0.06, 0.06, 0, 0.08, 0x0a0a0a],
-      [bx - 0.92, bedZ0 + 1.86, 0.06, 0.06, 0, 0.08, 0x0a0a0a], [bx + 0.86, bedZ0 + 1.86, 0.06, 0.06, 0, 0.08, 0x0a0a0a]
-    ]);
-    block(realView, fabricMat, [bx - 1.00, bedZ0, 2.00, 2.00, 0.08, 0.32], 1);          // sommier base (exact 2.00 x 2.00 m)
-    block(realView, sheetMat,  [bx - 1.00, bedZ0, 2.00, 2.00, 0.32, 0.60], 1);          // King mattress (exact 2.00 x 2.00 x 0.28 m)
-    block(realView, duvetMat,  [bx - 1.03, bedZ0 + 0.56, 2.06, 1.47, 0.38, 0.635], 1);  // folded duvet
-    block(realView, throwMat,  [bx - 1.04, bedZ0 + 1.54, 2.08, 0.48, 0.36, 0.648], 1);  // foot throw blanket
-    for (const px of [bx - 0.49, bx + 0.49]) {                                          // two King pillows (0.90 x 0.48 m) + accent cushions
-      piece(new THREE.BoxGeometry(0.88, 0.14, 0.46), sheetMat, px, 0.67, bedZ0 + 0.28);
-      piece(new THREE.BoxGeometry(0.54, 0.26, 0.12), throwMat, px, 0.75, bedZ0 + 0.12);
+    const bedG = new THREE.Group();
+    tagInfo(bedG, {
+      name: 'Cama King Size (2,00 × 2,00 m)', cat: 'Mobiliario · Dormitorio Principal', w: 2.16, h: 1.15, d: 2.08, y0: 0, y1: 1.15,
+      notes: ['Colchón y sommier King exacto: 2,00 × 2,00 m · Alto cama: 0,60 m', 'Respaldo tapizado: 2,16 × 1,15 × 0,08 m con tira LED indirecta 2700K', 'Distancia libre a pared de TV: ~1,89 m (circulación cómoda)']
+    });
+    const footMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.7 });
+    block(bedG, fabricMat, [bx - 1.08, nzWall, 2.16, 0.08, 0, 1.15], 1);            // upholstered headboard
+    for (const [fxBed, fzBed] of [                                                  // recessed dark sommier feet
+      [bx - 0.92, bedZ0 + 0.08], [bx + 0.86, bedZ0 + 0.08],
+      [bx - 0.92, bedZ0 + 1.86], [bx + 0.86, bedZ0 + 1.86]
+    ]) block(bedG, footMat, [fxBed, fzBed, 0.06, 0.06, 0, 0.08], 1);
+    block(bedG, fabricMat, [bx - 1.00, bedZ0, 2.00, 2.00, 0.08, 0.32], 1);          // sommier base (exact 2.00 x 2.00 m)
+    block(bedG, sheetMat,  [bx - 1.00, bedZ0, 2.00, 2.00, 0.32, 0.60], 1);          // King mattress (exact 2.00 x 2.00 x 0.28 m)
+    block(bedG, duvetMat,  [bx - 1.03, bedZ0 + 0.56, 2.06, 1.47, 0.38, 0.635], 1);  // folded duvet
+    block(bedG, throwMat,  [bx - 1.04, bedZ0 + 1.54, 2.08, 0.48, 0.36, 0.648], 1);  // foot throw blanket
+    for (const px of [bx - 0.49, bx + 0.49]) {                                      // two King pillows (0.90 x 0.48 m) + accent cushions
+      piece(new THREE.BoxGeometry(0.88, 0.14, 0.46), sheetMat, px, 0.67, bedZ0 + 0.28, bedG);
+      piece(new THREE.BoxGeometry(0.54, 0.26, 0.12), throwMat, px, 0.75, bedZ0 + 0.12, bedG);
     }
-    for (const nxBed of [bx - 1.58, bx + 1.08]) {                                       // two floating nightstands (0.50 x 0.40 m)
-      block(realView, walnutMat, [nxBed, nzWall, 0.50, 0.40, 0.32, 0.50], 0.8);
+    realView.add(bedG);
+    for (const [nxBed, sideLbl] of [[bx - 1.58, 'Oeste'], [bx + 1.08, 'Este']]) {   // two floating nightstands (0.50 x 0.40 m)
+      block(realView, walnutMat, [nxBed, nzWall, 0.50, 0.40, 0.32, 0.50], 0.8, {
+        name: `Mesa de Luz Flotante (${sideLbl})`, cat: 'Mobiliario · Dormitorio Principal', w: 0.50, h: 0.18, d: 0.40, y0: 0.32, y1: 0.50,
+        notes: ['Madera nogal · Montaje suspendido a +32 cm del piso', 'Colgante velador LED suspendido exactamente arriba']
+      });
     }
     // 55" OLED TV (LG C4 exact without stand: 1.222 m wide x 0.703 m tall x 0.045 m deep) on south wall facing bed (-z)
-    const tvW = 1.222, tvH = 0.703, tvCy = 1.25, tvBack = szWall - 0.025;               // 2.5 cm wall-mount bracket clearance
-    block(realView, oledBodyMat,  [bx - 0.22, szWall - 0.025, 0.44, 0.025, tvCy - 0.16, tvCy + 0.16], 1);               // VESA mount
-    block(realView, oledBodyMat,  [bx - tvW * 0.42, tvBack - 0.037, tvW * 0.84, 0.037, tvCy - tvH / 2 + 0.02, tvCy - 0.02], 1); // lower electronics housing (4.5 cm total)
-    block(realView, oledBodyMat,  [bx - tvW / 2, tvBack - 0.045, tvW, 0.008, tvCy - tvH / 2, tvCy + tvH / 2], 1);       // ultra-thin OLED panel + bezel
-    block(realView, oledGlassMat, [bx - (tvW - 0.014) / 2, tvBack - 0.047, tvW - 0.014, 0.003, tvCy - (tvH - 0.014) / 2, tvCy + (tvH - 0.014) / 2], 1); // OLED screen
-    block(realView, walnutMat,    [bx - 0.90, szWall - 0.34, 1.80, 0.34, 0.38, 0.56], 0.8);                             // low floating media rack below TV
+    const tvW = 1.222, tvH = 0.703, tvCy = 1.25, tvBack = szWall - 0.025;           // 2.5 cm wall-mount bracket clearance
+    const tvG = new THREE.Group();
+    tagInfo(tvG, {
+      name: 'Televisor OLED 55" (LG C4)', cat: 'Electrónica · Dormitorio Principal', w: tvW, h: tvH, d: 0.045, y0: tvCy - tvH / 2, y1: tvCy + tvH / 2,
+      notes: ['Diagonal: 55 pulgadas (139,7 cm) · Panel ultra-delgado 4,5 cm (sin base)', 'Soporte VESA mural a 2,5 cm de pared Sur · Centro de pantalla a +1,25 m', 'Distancia visual desde cabecera de cama: ~3,40 m (óptima para 55" 4K)', 'Incluye luz LED ambiental trasera (bias lighting) anti-fatiga visual']
+    });
+    block(tvG, oledBodyMat,  [bx - 0.22, szWall - 0.025, 0.44, 0.025, tvCy - 0.16, tvCy + 0.16], 1);               // VESA mount
+    block(tvG, oledBodyMat,  [bx - tvW * 0.42, tvBack - 0.037, tvW * 0.84, 0.037, tvCy - tvH / 2 + 0.02, tvCy - 0.02], 1); // lower electronics housing (4.5 cm total)
+    block(tvG, oledBodyMat,  [bx - tvW / 2, tvBack - 0.045, tvW, 0.008, tvCy - tvH / 2, tvCy + tvH / 2], 1);       // ultra-thin OLED panel + bezel
+    block(tvG, oledGlassMat, [bx - (tvW - 0.014) / 2, tvBack - 0.047, tvW - 0.014, 0.003, tvCy - (tvH - 0.014) / 2, tvCy + (tvH - 0.014) / 2], 1); // OLED screen
+    realView.add(tvG);
+    block(realView, walnutMat, [bx - 0.90, szWall - 0.34, 1.80, 0.34, 0.38, 0.56], 0.8, {
+      name: 'Rack Flotante TV (Nogal)', cat: 'Mobiliario · Dormitorio Principal', w: 1.80, h: 0.18, d: 0.34, y0: 0.38, y1: 0.56,
+      notes: ['Mueble suspendido bajo TV OLED 55" · Despeje inferior de 38 cm', 'Acabado madera nogal a juego con mesas de luz']
+    });
   }
 
-  // ---- realistic view: concrete basamento dropping into the untouched natural slope ----
+  // ---- realistic view: stone basamento dropping into the untouched natural slope ----
   for (const [x, z, w, d] of D.roof) {
     let minG = -0.18;
     const nx = Math.max(2, Math.ceil(w)), nz = Math.max(2, Math.ceil(d));
     for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
       minG = Math.min(minG, groundAt(x + w * i / nx, z + d * j / nz));
     }
-    if (minG < -0.18) block(realView, basamentoMat, [x + 0.005, z + 0.005, w - 0.01, d - 0.01, minG - 0.65, -0.18], 1.4);
+    if (minG < -0.18) noPick(block(realView, basamentoMat, [x + 0.005, z + 0.005, w - 0.01, d - 0.01, minG - 0.65, -0.18], 1.4));
   }
 
-  // ---- realistic view: exterior stone cladding, front planter ("cantero") & architectural lighting ----
-  const nightLights = new THREE.Group(), roofFixtures = new THREE.Group(), roofNightLights = new THREE.Group();
-  nightLights.visible = roofNightLights.visible = false;
-  realView.add(nightLights, roofFixtures, roofNightLights);
-  const dynLights = [];
+  // ---- realistic view: exterior stone cladding, front planter, carport feature wall & per-space interior/exterior lighting ----
+  const roofFixtures = new THREE.Group();
+  realView.add(roofFixtures);
+  const SPACE_DEFS = [
+    // Interior (individual rooms with exact approved-plan m² and standard residential lux)
+    { key: 'estar',      name: 'Estar',                sec: 'Interior',           area: 14.0, interior: true,  house: true,  tintable: true  },
+    { key: 'comedor',    name: 'Comedor',              sec: 'Interior',           area: 18.0, interior: true,  house: true,  tintable: true  },
+    { key: 'cocina',     name: 'Cocina',               sec: 'Interior',           area: 9.5,  interior: true,  house: true,  tintable: true  },
+    { key: 'lavadero',   name: 'Lavadero',             sec: 'Interior',           area: 9.4,  interior: true,  house: true,  tintable: true  },
+    { key: 'pasillo',    name: 'Pasillo',              sec: 'Interior',           area: 7.6,  interior: true,  house: true,  tintable: true  },
+    { key: 'bano_serv',  name: 'Baño Servicio',        sec: 'Interior',           area: 3.7,  interior: true,  house: true,  tintable: true  },
+    { key: 'oficina1',   name: 'Oficina 1',            sec: 'Interior',           area: 9.2,  interior: true,  house: true,  tintable: true  },
+    { key: 'oficina2',   name: 'Oficina 2',            sec: 'Interior',           area: 9.3,  interior: true,  house: true,  tintable: true  },
+    { key: 'dormitorio', name: 'Dormitorio Principal', sec: 'Interior',           area: 18.3, interior: true,  house: true,  tintable: true  },
+    { key: 'vestidor',   name: 'Vestidor',             sec: 'Interior',           area: 6.0,  interior: true,  house: true,  tintable: true  },
+    { key: 'bano_ppal',  name: 'Baño Principal',       sec: 'Interior',           area: 6.2,  interior: true,  house: true,  tintable: true  },
+    // Semi-cubierto y exterior (each space independently controlled)
+    { key: 'quincho',    name: 'Quincho',              sec: 'Galería y Exterior', area: 22.3, interior: false, house: true,  tintable: true  },
+    { key: 'cochera',    name: 'Cochera Doble',        sec: 'Galería y Exterior', area: 34.2, interior: false, house: true,  tintable: true  },
+    { key: 'deck',       name: 'Deck Oeste',           sec: 'Galería y Exterior', area: 8.1,  interior: false, house: true,  tintable: true  },
+    { key: 'fachada',    name: 'Fachada y Basamento',  sec: 'Galería y Exterior', area: null, interior: false, house: true,  tintable: true  },
+    { key: 'rampa',      name: 'Rampa Vehicular',      sec: 'Galería y Exterior', area: null, interior: false, house: true,  tintable: true  },
+    { key: 'jardin',     name: 'Senderos y Jardín',    sec: 'Galería y Exterior', area: null, interior: false, house: true,  tintable: true  },
+    { key: 'barrio',     name: 'Calle y Barrio',       sec: 'Galería y Exterior', area: null, interior: false, house: false, tintable: false },
+  ];
+  const ZONE_KEYS = SPACE_DEFS.map(s => s.key);
+  const cutWashTex = (() => {
+    const [c, g] = sheet(32, 128);
+    const gr = g.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0, 'rgba(255,255,255,.76)');
+    gr.addColorStop(0.24, 'rgba(255,255,255,.38)');
+    gr.addColorStop(0.62, 'rgba(255,255,255,.10)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 128);
+    return texture(c);
+  })();
+  const ZONES = {};
+  for (const def of SPACE_DEFS) {
+    const group = new THREE.Group(), roofGroup = new THREE.Group();
+    group.visible = roofGroup.visible = false;
+    realView.add(group, roofGroup);
+    ZONES[def.key] = {
+      ...def, watts: 0, group, roofGroup, lights: [],
+      lensMat: new THREE.MeshStandardMaterial({ color: 0x55524c, roughness: 0.22 }),
+      washMat: new THREE.MeshBasicMaterial({ map: washTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.46, side: THREE.DoubleSide }),
+      poolMat: new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.28, side: THREE.DoubleSide }),
+      bolPoolMat: new THREE.MeshBasicMaterial({ map: bollardPoolTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.46, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }),
+      bolConeMat: new THREE.MeshBasicMaterial({ map: bollardConeTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.17, side: THREE.DoubleSide }),
+      cutWashMat: new THREE.MeshBasicMaterial({ map: cutWashTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.36, side: THREE.DoubleSide }),
+      ledMat: new THREE.MeshBasicMaterial({ color: 0xf2bf74 }),
+      haloMat: new THREE.SpriteMaterial({ map: glowTex, color: 0xffd28a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.66 }),
+    };
+  }
+  const addZoneLight = (zoneKey, x, y, z, power, dist = 8.0, tintable = null) => {
+    const Z = ZONES[zoneKey];
+    const useTint = tintable === null ? Z.tintable : tintable;
+    const l = new THREE.PointLight(useTint ? 0xffcb88 : 0xffbe6b, 0, dist, 2.0);
+    l.position.set(x, y, z);
+    realView.add(l);
+    Z.lights.push({ light: l, power, tintable: useTint });
+    return l;
+  };
   {
     const TOP = 3.22, LOW = 2.56, DARK = 0x161719;
-    // Stacked natural Córdoba stone accent volumes: front entrance + wing wall, lavadero volume by the deck, carport/quincho columns & grill end wall
+    // Stacked natural Córdoba stone accent volumes: front entrance + wing wall, lavadero volume by the deck, carport/quincho columns, grill end wall & east-north carport wall face
     const stonePanels = [
       [8.28, 29.00, 3.77, 0.04, -0.18, TOP],                             // front (south) ESTAR wall behind the planter
       [12.01, 29.00, 0.04, 1.04, -0.18, TOP],                            // entrance wing wall: west face,
@@ -1161,27 +1425,53 @@
       [9.98, 17.63, 2.27, 0.04, -0.18, TOP],                             //   right of V2
       [8.275, 17.63, 0.04, 2.83, -0.18, TOP],                            // lavadero west face
       [17.705, 20.34, 0.04, 0.96, -0.18, LOW],                           // quincho grill east end wall
+      [17.70, 26.047, 1.85, 0.04, -0.18, LOW],                           // exterior east-north face of full carport wall
     ];
-    for (const [px, pz] of [[13.48, 31.98], [19.63, 32.01], [19.63, 29.16], [19.63, 26.17], [16.55, 26.17]]) {
-      stonePanels.push([px - 0.11, pz - 0.11, 0.22, 0.22, 0.0, LOW]);    // carport / quincho freestanding columns clad in stone (front center column removed)
+    for (const [px, pz] of [[13.48, 31.98], [19.63, 32.01], [19.63, 29.16], [19.63, 26.17]]) {
+      stonePanels.push([px - 0.11, pz - 0.11, 0.22, 0.22, 0.0, LOW]);    // carport / quincho freestanding columns clad in stone
     }
-    for (const r of stonePanels) block(realView, stoneMat, r, 1.45);
+    for (const r of stonePanels) block(realView, stoneMat, r, 1.45, {
+      name: r[2] <= 0.25 && r[3] <= 0.25 ? 'Columna Revestida en Piedra Serrana' : 'Revestimiento Piedra Serrana',
+      cat: 'Revestimiento · Exterior', w: Math.max(r[2], r[3]), h: r[5] - r[4], d: Math.min(r[2], r[3]), y0: r[4], y1: r[5],
+      notes: ['Piedra natural irregular de las sierras de Córdoba']
+    });
 
-    // Front planter ("cantero adelante", from the preliminary plan: right in front of the ESTAR south wall, flush with the entrance wing wall)
+    // Architectural slatted timber feature panel ("Varillado de Lapacho") centered on south (cochera) face of the full dividing wall
+    {
+      const slG = new THREE.Group();
+      const sx0 = 15.25, sw = 2.60, sy0 = 0.06, sy1 = 2.50, szBack = 26.252;
+      tagInfo(slG, {
+        name: 'Panel Varillado de Madera (Pared Cochera)', cat: 'Diseño · Cochera', w: sw, h: sy1 - sy0, d: 0.055, y0: sy0, y1: sy1,
+        notes: ['23 listones verticales de madera oscura sobre fondo negro mate fonoabsorbente', 'Retroiluminado con doble perfil LED vertical cálido 2700K (2 × 14 W)', 'Centrado sobre el muro divisorio completo de 6,15 m']
+      });
+      const backMat = new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.85 });
+      block(slG, backMat, [sx0, szBack, sw, 0.015, sy0, sy1], 1);
+      const nSlats = 23;
+      for (let i = 0; i < nSlats; i++) {
+        const lx = sx0 + 0.03 + (sw - 0.11) * i / (nSlats - 1);
+        block(slG, pergMat, [lx, szBack + 0.015, 0.052, 0.038, sy0, sy1], 1.2);
+      }
+      realView.add(slG);
+    }
+
+    // Front planter ("cantero adelante", right in front of the ESTAR south wall, flush with the entrance wing wall)
     const [px0, pz0, pw, pd] = [8.28, 29.02, 3.74, 0.99], py1 = 0.56, t = 0.14;
     const py0 = Math.min(-0.30, groundAt(px0, pz0), groundAt(px0 + pw, pz0), groundAt(px0, pz0 + pd), groundAt(px0 + pw, pz0 + pd)) - 0.5;
+    const planterG = new THREE.Group();
+    tagInfo(planterG, { name: 'Cantero Delantero de Piedra', cat: 'Paisajismo · Fachada Sur', w: pw, h: py1 + 0.045, d: pd, y0: 0, y1: py1 + 0.045, notes: ['Muros de piedra serrana + borde de hormigón visto', 'Plantación serrana: formios borravino, lavandas, cortaderas y salvia azul'] });
     for (const r of [
       [px0, pz0, t, pd, py0, py1], [px0 + pw - t, pz0, t, pd, py0, py1],
       [px0, pz0 + pd - t, pw, t, py0, py1], [px0, pz0, pw, t, py0, py1]
-    ]) block(realView, stoneMat, r, 1.45);
+    ]) block(planterG, stoneMat, r, 1.45);
     for (const r of [                                                    // poured concrete architectural coping rim
       [px0 - 0.02, pz0 - 0.02, t + 0.04, pd + 0.04, py1, py1 + 0.045],
       [px0 + pw - t - 0.02, pz0 - 0.02, t + 0.04, pd + 0.04, py1, py1 + 0.045],
       [px0 - 0.02, pz0 + pd - t - 0.02, pw + 0.04, t + 0.04, py1, py1 + 0.045],
       [px0 - 0.02, pz0 - 0.02, pw + 0.04, t + 0.04, py1, py1 + 0.045]
-    ]) block(realView, concMat, r, 1.2);
-    block(realView, soilMat, [px0 + t, pz0 + t, pw - t * 2, pd - t * 2, py0, 0.48], 0.6);
-    // Ornamental sierra plants in front planter: sculptural Formios at ends, Lavandas, Cortaderas & Salvia azul
+    ]) block(planterG, concMat, r, 1.2);
+    block(planterG, soilMat, [px0 + t, pz0 + t, pw - t * 2, pd - t * 2, py0, 0.48], 0.6);
+    realView.add(planterG);
+    // Ornamental sierra plants in front planter
     const pOrn = [], pLav = [], pPhor = [], pCort = [], pSalv = [], pRocks = [];
     for (let k = 0; k < 15; k++) {
       const sx = px0 + 0.32 + (pw - 0.64) * (k + 0.25 + rnd() * 0.5) / 15, sz = pz0 + 0.28 + rnd() * (pd - 0.56);
@@ -1190,130 +1480,482 @@
       for (let c = 0; c < 3; c++) target.push([sx, 0.45, sz, w, target === pPhor ? h * 1.25 : h, c * Math.PI / 3 + rnd() * 0.4]);
     }
     for (let i = 0; i < 8; i++) pRocks.push([px0 + 0.35 + rnd() * (pw - 0.7), pz0 + 0.30 + rnd() * (pd - 0.55)]);
-    instanced(realView, card([0, 1, 0], 0), ornGrassMat, pOrn, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
-    instanced(realView, card([0, 1, 0], 0), lavMat, pLav, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
-    instanced(realView, card([0, 1, 0], 0), phormiumMat, pPhor, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
-    instanced(realView, card([0, 1, 0], 0), cortaderaMat, pCort, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
-    instanced(realView, card([0, 1, 0], 0), salviaMat, pSalv, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
-    instanced(realView, lump(1, 0.25), rockMat, pRocks, (o, [x, z]) => { o.position.set(x, 0.49, z); o.rotation.set(rnd(), rnd() * 6, rnd()); o.scale.set(0.11 + rnd() * 0.08, 0.06 + rnd() * 0.04, 0.1 + rnd() * 0.07); return '#8e897f'; });
+    noPick(instanced(realView, card([0, 1, 0], 0), ornGrassMat, pOrn, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; }));
+    noPick(instanced(realView, card([0, 1, 0], 0), lavMat, pLav, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; }));
+    noPick(instanced(realView, card([0, 1, 0], 0), phormiumMat, pPhor, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; }));
+    noPick(instanced(realView, card([0, 1, 0], 0), cortaderaMat, pCort, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; }));
+    noPick(instanced(realView, card([0, 1, 0], 0), salviaMat, pSalv, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; }));
+    noPick(instanced(realView, lump(1, 0.25), rockMat, pRocks, (o, [x, z]) => { o.position.set(x, 0.49, z); o.rotation.set(rnd(), rnd() * 6, rnd()); o.scale.set(0.11 + rnd() * 0.08, 0.06 + rnd() * 0.04, 0.1 + rnd() * 0.07); return '#8e897f'; }));
 
-    // ---- Exterior architectural lighting: sconces, soffit downlights, planter uplights, driveway bollards, deck LED ----
-    const fixMat = new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.45, metalness: 0.65 });
+    // ---- Shared fixture materials & builders ----
+    const fixMat = new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.42, metalness: 0.68 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xc9a058, roughness: 0.28, metalness: 0.85, envMapIntensity: 1.5 });
+    const wireMat = new THREE.MeshStandardMaterial({ color: 0x202226, roughness: 0.6, metalness: 0.4 });
+    const mirrorGlassMat = new THREE.MeshStandardMaterial({ color: 0xc8dce6, roughness: 0.03, metalness: 0.88, envMapIntensity: 2.2 });
     const sconceGeo = new THREE.BoxGeometry(0.08, 0.24, 0.085);
     const sconceLensGeo = new THREE.BoxGeometry(0.068, 0.012, 0.072);
     const washDownGeo = new THREE.PlaneGeometry(1, 1.42);
     const washUpGeo = new THREE.PlaneGeometry(1, 1);
     const poolGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-
-    function sconce(x, z, nx, nz, y = 1.80, upLen = 0.70, washW = 0.88) {
-      const ry = Math.atan2(nx, nz);
-      const body = new THREE.Mesh(sconceGeo, fixMat);
-      body.position.set(x + nx * 0.044, y, z + nz * 0.044); body.rotation.y = ry; body.castShadow = true;
-      realView.add(body);
-      for (const dy of [-0.122, 0.122]) {
-        const l = new THREE.Mesh(sconceLensGeo, lensMat);
-        l.position.set(x + nx * 0.044, y + dy, z + nz * 0.044); l.rotation.y = ry;
-        realView.add(l);
-      }
-      const dn = new THREE.Mesh(washDownGeo, washMat);
-      dn.position.set(x + nx * 0.025, y - 0.81, z + nz * 0.025); dn.scale.x = washW; dn.rotation.y = ry;
-      const up = new THREE.Mesh(washUpGeo, washMat);
-      up.position.set(x + nx * 0.025, y + 0.12 + upLen / 2, z + nz * 0.025); up.scale.set(washW * 0.92, upLen, 1); up.rotation.set(0, ry, Math.PI);
-      nightLights.add(dn, up);
-    }
-    // Front stone wall & entrance
-    sconce(9.30, 29.04, 0, 1, 1.82);
-    sconce(11.05, 29.04, 0, 1, 1.82);
-    sconce(12.24, 29.52, 1, 0, 1.82, 0.70, 0.76);     // wing wall illuminating entrance P1
-    sconce(13.56, 27.62, 1, 0, 1.80, 0.62, 0.46);     // narrow pier between V3 windows (under low roof)
-    // Carport / quincho stone columns (narrow wash matches 22 cm column width; front center column removed)
-    sconce(13.48, 32.09, 0, 1, 1.76, 0.66, 0.21);
-    sconce(19.63, 32.12, 0, 1, 1.76, 0.66, 0.21);
-    sconce(19.74, 29.16, 1, 0, 1.76, 0.66, 0.21);
-    sconce(19.74, 26.17, 1, 0, 1.76, 0.66, 0.21);
-    // Deck & west facade
-    sconce(12.25, 10.20, -1, 0, 1.82);                // bedroom/vestidor west wall (well clear of V5)
-    sconce(12.25, 14.12, -1, 0, 1.82, 0.70, 0.72);    // flanking PV2 on deck
-    sconce(12.25, 17.02, -1, 0, 1.82, 0.70, 0.72);
-    sconce(11.10, 17.63, 0, -1, 1.82);                // stone lavadero wall facing deck (clear of V2)
-    sconce(8.31, 21.80, -1, 0, 1.82, 0.70, 0.78);     // flanking PV1 on west facade
-    sconce(8.31, 26.85, -1, 0, 1.82, 0.70, 0.78);
-    // East & north facades (clear of V1, V4 and V6)
-    sconce(16.76, 15.73, 1, 0, 1.82, 0.70, 0.80);     // between V4 windows (offices)
-    sconce(17.21, 12.07, 1, 0, 1.82, 0.70, 0.80);     // bedroom east wall
-    sconce(17.86, 7.00, 1, 0, 1.82);                  // main bath east wall
-    sconce(13.70, 5.93, 0, -1, 1.82);                 // vestidor north facade (V1 bath wall left clean)
-
-    // Recessed soffit downlights (mounted to roof underside: hidden automatically when roof is toggled off)
+    const cutWashGeo = new THREE.PlaneGeometry(1, 1);
     const trimGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.015, 16);
     const bulbGeo = new THREE.CylinderGeometry(0.048, 0.048, 0.018, 16);
-    function downlight(x, z, y) {
-      const tr = new THREE.Mesh(trimGeo, fixMat); tr.position.set(x, y, z); roofFixtures.add(tr);
-      const bl = new THREE.Mesh(bulbGeo, lensMat); bl.position.set(x, y - 0.004, z); roofFixtures.add(bl);
-      const pl = new THREE.Mesh(poolGeo, poolMat); pl.position.set(x, 0.018, z); pl.scale.setScalar(2.0);
-      const halo = new THREE.Mesh(poolGeo, poolMat); halo.position.set(x, y - 0.02, z); halo.scale.setScalar(0.50);
-      roofNightLights.add(pl, halo);
-    }
-    downlight(12.80, 29.45, 2.62);                    // over entrance door P1
-    for (const [x, z] of [[14.6, 21.7], [16.5, 21.7], [14.6, 24.4], [16.5, 24.4]]) downlight(x, z, 2.55);   // quincho
-    for (const [x, z] of [[15.0, 27.6], [18.1, 27.6], [15.0, 30.6], [18.1, 30.6]]) downlight(x, z, 2.55);   // carport
 
-    // Driveway bollards along both sides of the access ramp from carport up to the street
-    const bolPostGeo = new THREE.BoxGeometry(0.09, 0.55, 0.09);
-    const bolLensGeo = new THREE.BoxGeometry(0.094, 0.09, 0.094);
-    for (const bx of [DRIVE.x0 - 0.25, DRIVE.x1 + 0.25]) {
-      const zEnd = DRIVE.kerb(Math.min(Math.max(bx, DRIVE.x0), DRIVE.x1)) - 0.8;
+    function sconce(x, z, nx, nz, y = 1.80, upLen = 0.70, washW = 0.88, zoneKey = 'fachada', label = 'Aplique Bidireccional LED', watts = 5) {
+      const Z = ZONES[zoneKey], ry = Math.atan2(nx, nz);
+      Z.watts += watts;
+      const g = new THREE.Group();
+      g.position.set(x + nx * 0.044, y, z + nz * 0.044); g.rotation.y = ry;
+      tagInfo(g, {
+        name: label, cat: `Iluminación · ${Z.name}`,
+        w: 0.08, h: 0.24, d: 0.085, y0: y - 0.12, y1: y + 0.12,
+        notes: ['Artefacto bidireccional aluminio negro mate IP65', `Potencia: ${watts} W LED (~${watts * 95} lm · doble haz vertical)`, `Altura eje montaje: +${y.toFixed(2).replace('.', ',')} m`]
+      });
+      const body = new THREE.Mesh(sconceGeo, fixMat); body.castShadow = true; g.add(body);
+      for (const dy of [-0.122, 0.122]) { const l = new THREE.Mesh(sconceLensGeo, Z.lensMat); l.position.y = dy; g.add(l); }
+      realView.add(g);
+      const dn = new THREE.Mesh(washDownGeo, Z.washMat);
+      dn.position.set(x + nx * 0.025, y - 0.81, z + nz * 0.025); dn.scale.x = washW; dn.rotation.y = ry;
+      const up = new THREE.Mesh(washUpGeo, Z.washMat);
+      up.position.set(x + nx * 0.025, y + 0.12 + upLen / 2, z + nz * 0.025); up.scale.set(washW * 0.92, upLen, 1); up.rotation.set(0, ry, Math.PI);
+      Z.group.add(noPick(dn), noPick(up));
+    }
+    function downlight(x, z, y, zoneKey = 'quincho', roofBound = true, watts = 6, poolScale = 2.0, label = 'Spot Empotrado LED Trimless') {
+      const Z = ZONES[zoneKey];
+      Z.watts += watts;
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      tagInfo(g, {
+        name: label, cat: `Iluminación · ${Z.name}`, w: 0.13, h: 0.025, d: 0.13, y0: y - 0.015, y1: y + 0.01,
+        notes: [`Potencia: ${watts} W LED COB · Antideslumbrante (UGR < 19) · ~${watts * 95} lm`, `Montaje en cielorraso a +${y.toFixed(2).replace('.', ',')} m`]
+      });
+      g.add(new THREE.Mesh(trimGeo, fixMat));
+      const bl = new THREE.Mesh(bulbGeo, Z.lensMat); bl.position.y = -0.004; g.add(bl);
+      (roofBound ? roofFixtures : realView).add(g);
+      const pl = new THREE.Mesh(poolGeo, Z.poolMat); pl.position.set(x, 0.018, z); pl.scale.setScalar(poolScale);
+      const halo = new THREE.Mesh(poolGeo, Z.poolMat); halo.position.set(x, y - 0.025, z); halo.scale.setScalar(0.50);
+      (roofBound ? Z.roofGroup : Z.group).add(noPick(pl), noPick(halo));
+    }
+    function cutLed(x0, z0, x1, z1, y, nx, nz, washH = 0.48, zoneKey = 'fachada', wattsPerM = 2, upWash = false) {
+      const Z = ZONES[zoneKey], len = Math.hypot(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, ry = Math.atan2(nx, nz);
+      Z.watts += Math.max(1, Math.round(len * wattsPerM));
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.018, 0.018), Z.ledMat);
+      bar.position.set(mx + nx * 0.014, y, mz + nz * 0.014); bar.rotation.y = ry;
+      const ws = new THREE.Mesh(cutWashGeo, Z.cutWashMat);
+      ws.position.set(mx + nx * 0.028, y + (upWash ? washH / 2 : -washH / 2), mz + nz * 0.028);
+      ws.scale.set(len, washH, 1); ws.rotation.set(0, ry, upWash ? Math.PI : 0);
+      Z.group.add(noPick(bar), noPick(ws));
+    }
+    // 360° Louvered Cylindrical Architectural Bollard with terrain-conforming 360° light pool & downward volumetric louver cone
+    const bolFlangeGeo = new THREE.CylinderGeometry(0.068, 0.072, 0.032, 20);
+    const bolLensCylGeo = new THREE.CylinderGeometry(0.034, 0.034, 0.092, 20);
+    const bolLouverGeo = new THREE.CylinderGeometry(0.046, 0.052, 0.008, 20, 1, true);
+    const bolCapGeo = new THREE.CylinderGeometry(0.054, 0.054, 0.022, 20);
+    const bolStrutGeo = new THREE.CylinderGeometry(0.004, 0.004, 0.105, 6);
+    function addBollard(bx, bz, zoneKey, label, opts = {}) {
+      const Z = ZONES[zoneKey];
+      const watts = opts.watts || 5;
+      const radius = opts.poolRadius || 2.25;
+      const gy = groundAt(bx, bz);
+      const topY = Math.max(gy + 0.62, opts.minTopY !== undefined ? opts.minTopY : gy + 0.62);
+      const botY = gy - 0.08;
+      const totalH = topY - botY;
+      const optBot = topY - 0.135;
+      const optMid = topY - 0.078;
+      const shaftH = Math.max(0.18, optBot - botY);
+      Z.watts += watts;
+
+      const bg = new THREE.Group();
+      tagInfo(bg, {
+        name: label, cat: `Iluminación · ${Z.name}`, w: 0.108, h: topY - gy, d: 0.108, y0: gy, y1: topY,
+        notes: [
+          `Bolardo cilíndrico aluminio negro mate IP65 · Ø 10,8 cm · h = ${Math.round((topY - gy) * 100)} cm`,
+          `Óptica 360° con 3 lamas anti-deslumbramiento y sombrerete superior (haz descendente 360°)`,
+          `Potencia: ${watts} W LED (~${watts * 90} lm) · Radio útil de iluminación: ${radius.toFixed(1).replace('.', ',')} m`
+        ]
+      });
+      const flange = new THREE.Mesh(bolFlangeGeo, fixMat); flange.position.set(bx, gy + 0.008, bz); flange.castShadow = true; bg.add(flange);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.048, shaftH, 20), fixMat);
+      shaft.position.set(bx, botY + shaftH / 2, bz); shaft.castShadow = true; shaft.receiveShadow = true; bg.add(shaft);
+      const lens = new THREE.Mesh(bolLensCylGeo, Z.lensMat); lens.position.set(bx, optMid, bz); bg.add(lens);
+      for (const ly of [optBot + 0.022, optBot + 0.050, optBot + 0.078]) {
+        const ring = new THREE.Mesh(bolLouverGeo, fixMat);
+        ring.position.set(bx, ly, bz); bg.add(ring);
+      }
+      for (let k = 0; k < 3; k++) {
+        const a = k * (Math.PI * 2 / 3);
+        const st = new THREE.Mesh(bolStrutGeo, fixMat);
+        st.position.set(bx + Math.cos(a) * 0.044, optMid, bz + Math.sin(a) * 0.044); bg.add(st);
+      }
+      const cap = new THREE.Mesh(bolCapGeo, fixMat); cap.position.set(bx, topY - 0.011, bz); cap.castShadow = true; bg.add(cap);
+      realView.add(bg);
+
+      // 1) Terrain-conforming 360° radial ground pool centered strictly on the bollard (hugs slopes, ramps, steps & lawn)
+      const segs = 14;
+      const pGeo = new THREE.PlaneGeometry(radius * 2, radius * 2, segs, segs).rotateX(-Math.PI / 2);
+      const pos = pGeo.attributes.position;
+      const surfYFn = opts.surfYFn || null;
+      for (let vi = 0; vi < pos.count; vi++) {
+        const vx = bx + pos.getX(vi), vz = bz + pos.getZ(vi);
+        const gSurf = groundAt(vx, vz);
+        const sSurf = surfYFn ? surfYFn(vx, vz) : -1e9;
+        pos.setY(vi, Math.max(gSurf, sSurf) + 0.028);
+      }
+      pGeo.computeVertexNormals();
+      const poolMesh = new THREE.Mesh(pGeo, Z.bolPoolMat);
+      poolMesh.position.set(bx, 0, bz);
+      poolMesh.renderOrder = 1;
+
+      // 2) Soft 360° downward volumetric cone emerging from the louvered optical head toward the ground
+      const coneH = Math.max(0.32, (optBot + 0.05) - (gy + 0.03));
+      const coneGeo = new THREE.CylinderGeometry(0.052, 0.54, coneH, 24, 1, true);
+      const coneMesh = new THREE.Mesh(coneGeo, Z.bolConeMat);
+      coneMesh.position.set(bx, (optBot + 0.05) - coneH / 2, bz);
+
+      // 3) Subtle optical chamber glow halo (centered at louvers, never blinding)
+      const hl = new THREE.Sprite(Z.haloMat);
+      hl.position.set(bx, optMid, bz);
+      hl.scale.set(0.30, 0.24, 1);
+      Z.group.add(noPick(poolMesh), noPick(coneMesh), noPick(hl));
+    }
+
+    // ---- 1. Exterior Facade & Deck Sconces ----
+    sconce(9.30, 29.04, 0, 1, 1.82, 0.70, 0.88, 'fachada', 'Aplique Fachada Sur Oeste');
+    sconce(11.05, 29.04, 0, 1, 1.82, 0.70, 0.88, 'fachada', 'Aplique Fachada Sur Este');
+    sconce(12.24, 29.52, 1, 0, 1.82, 0.70, 0.76, 'fachada', 'Aplique Acceso Principal P1');
+    sconce(13.56, 27.62, 1, 0, 1.80, 0.62, 0.46, 'cochera', 'Aplique Bidireccional Acceso Cochera');
+    // Carport exterior stone perimeter columns (facing street/garden -> fachada)
+    sconce(13.48, 32.09, 0, 1, 1.76, 0.66, 0.21, 'fachada', 'Aplique Columna Cochera SO');
+    sconce(19.63, 32.12, 0, 1, 1.76, 0.66, 0.21, 'fachada', 'Aplique Columna Cochera SE');
+    sconce(19.74, 29.16, 1, 0, 1.76, 0.66, 0.21, 'fachada', 'Aplique Columna Cochera Este');
+    sconce(19.74, 26.17, 1, 0, 1.76, 0.66, 0.21, 'fachada', 'Aplique Columna Cochera NE');
+    // Deck Oeste sconces (zone: deck) & west perimeter facade (zone: fachada)
+    sconce(12.25, 10.20, -1, 0, 1.82, 0.70, 0.88, 'fachada', 'Aplique Fachada Oeste Dormitorio');
+    sconce(12.25, 14.12, -1, 0, 1.82, 0.70, 0.72, 'deck', 'Aplique Deck Oeste Norte');
+    sconce(12.25, 17.02, -1, 0, 1.82, 0.70, 0.72, 'deck', 'Aplique Deck Oeste Sur');
+    sconce(11.10, 17.63, 0, -1, 1.82, 0.70, 0.84, 'deck', 'Aplique Muro Piedra Deck');
+    sconce(8.31, 21.80, -1, 0, 1.82, 0.70, 0.78, 'fachada', 'Aplique Fachada Oeste Cocina');
+    sconce(8.31, 26.85, -1, 0, 1.82, 0.70, 0.78, 'fachada', 'Aplique Fachada Oeste Estar');
+    // East & north facades
+    sconce(16.76, 15.73, 1, 0, 1.82, 0.70, 0.80, 'fachada', 'Aplique Fachada Este Oficinas');
+    sconce(17.21, 12.07, 1, 0, 1.82, 0.70, 0.80, 'fachada', 'Aplique Fachada Este Dormitorio');
+    sconce(17.86, 7.00, 1, 0, 1.82, 0.70, 0.84, 'fachada', 'Aplique Fachada Este Baño');
+    sconce(13.70, 5.93, 0, -1, 1.82, 0.70, 0.84, 'fachada', 'Aplique Contrafrente Norte');
+
+    // ---- 2. Carport / Quincho Dividing Wall Architectural Lighting ----
+    // South face -> zone: cochera
+    sconce(14.35, 26.255, 0, 1, 1.76, 0.68, 0.85, 'cochera', 'Aplique Pared Cochera Oeste');
+    sconce(16.55, 26.305, 0, 1, 1.76, 0.68, 0.85, 'cochera', 'Aplique Central Varillado Cochera');
+    sconce(18.70, 26.255, 0, 1, 1.76, 0.68, 0.85, 'cochera', 'Aplique Pared Cochera Este');
+    // Vertical LED grazing bars flanking the timber slat panel (x = 15.23 & 17.87)
+    for (const [vx, dirX] of [[15.23, -1], [17.87, 1]]) {
+      ZONES.cochera.watts += 6;
+      const vbar = new THREE.Mesh(new THREE.BoxGeometry(0.016, 2.38, 0.018), ZONES.cochera.ledMat);
+      vbar.position.set(vx, 1.28, 26.272);
+      const vws = new THREE.Mesh(cutWashGeo, ZONES.cochera.cutWashMat);
+      vws.position.set(vx + dirX * 0.14, 1.28, 26.268); vws.scale.set(2.38, 0.30, 1); vws.rotation.z = dirX > 0 ? Math.PI / 2 : -Math.PI / 2;
+      ZONES.cochera.group.add(noPick(vbar), noPick(vws));
+    }
+    cutLed(13.65, 26.258, 19.45, 26.258, 2.53, 0, 1, 0.62, 'cochera', 2);       // South top soffit grazing LED
+    // North face -> zone: quincho (interior) + fachada (east stone accent)
+    sconce(14.65, 26.085, 0, -1, 1.78, 0.65, 0.82, 'quincho', 'Aplique Pared Sur Quincho Oeste');
+    sconce(16.55, 26.085, 0, -1, 1.78, 0.65, 0.82, 'quincho', 'Aplique Pared Sur Quincho Este');
+    sconce(18.60, 26.045, 0, -1, 1.76, 0.65, 0.72, 'fachada', 'Aplique Muro Piedra Cochera NE');
+    cutLed(13.65, 26.082, 17.58, 26.082, 2.53, 0, -1, 0.56, 'quincho', 2);      // North quincho top grazing LED
+
+    // ---- 3. Entrance Spot + Quincho & Cochera Downlights + Island Pendants + Grill Light ----
+    downlight(12.80, 29.45, 2.62, 'fachada', true, 6, 2.0, 'Spot Acceso Principal P1');
+    for (const [x, z] of [[14.6, 21.7], [16.5, 21.7], [14.6, 24.4], [16.5, 24.4]]) downlight(x, z, 2.55, 'quincho', true, 6, 2.1, 'Spot Embutido Quincho');
+    for (const [x, z] of [[15.0, 27.6], [18.1, 27.6], [15.0, 30.6], [18.1, 30.6]]) downlight(x, z, 2.55, 'cochera', true, 7, 2.2, 'Spot Embutido Cochera');
+    // Two modern matte-black & brushed-brass dome/cylinder pendants over the marble island (zone: quincho)
+    if (D.fittings && D.fittings.island) {
+      const [ix, iz, iw, id] = D.fittings.island;
+      for (const [px, lbl] of [[ix + iw * 0.28, 'Colgante Isla Quincho (Oeste)'], [ix + iw * 0.72, 'Colgante Isla Quincho (Este)']]) {
+        const pz = iz + id / 2, yHang = 1.88, yCeil = 2.56;
+        ZONES.quincho.watts += 7;
+        const g = new THREE.Group();
+        tagInfo(g, {
+          name: lbl, cat: 'Iluminación · Quincho', w: 0.22, h: 0.24, d: 0.22, y0: yHang - 0.12, y1: yHang + 0.12,
+          notes: ['Campana cilíndrica moderna aluminio negro mate + interior bronce', '7 W LED E27 · ~665 lm · Altura base +1,76 m (86 cm sobre isla)', 'Apto galería semi-cubierta IP44']
+        });
+        const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.025, 16), fixMat); rose.position.set(px, yCeil - 0.012, pz); g.add(rose);
+        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, yCeil - yHang - 0.10, 8), wireMat); cord.position.set(px, (yCeil + yHang + 0.10) / 2, pz); g.add(cord);
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 0.07, 16), brassMat); neck.position.set(px, yHang + 0.11, pz); g.add(neck);
+        const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, 0.18, 22, 1, true), fixMat); shade.material = fixMat.clone(); shade.material.side = THREE.DoubleSide; shade.position.set(px, yHang, pz); shade.castShadow = true; g.add(shade);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.015, 22), fixMat); cap.position.set(px, yHang + 0.09, pz); g.add(cap);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), ZONES.quincho.lensMat); bulb.position.set(px, yHang - 0.04, pz); g.add(bulb);
+        realView.add(g);
+        const pl = new THREE.Mesh(poolGeo, ZONES.quincho.poolMat); pl.position.set(px, 0.912, pz); pl.scale.setScalar(1.15);
+        const hl = new THREE.Sprite(ZONES.quincho.haloMat); hl.position.set(px, yHang - 0.06, pz); hl.scale.set(0.42, 0.42, 1);
+        ZONES.quincho.group.add(noPick(pl), noPick(hl));
+      }
+      // Grill under-hood LED task light
+      const [gx, gz, gw, gd] = D.fittings.grill;
+      ZONES.quincho.watts += 10;
+      const gBar = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.025, 0.04), fixMat);
+      gBar.position.set(gx + gw / 2, 1.735, gz + gd * 0.5);
+      const gLens = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.012, 0.028), ZONES.quincho.lensMat);
+      gLens.position.set(gx + gw / 2, 1.720, gz + gd * 0.5);
+      const gGrp = new THREE.Group(); gGrp.add(gBar, gLens);
+      tagInfo(gGrp, { name: 'Luminaria LED Bajo Campana Asador', cat: 'Iluminación · Quincho', w: 1.45, h: 0.03, d: 0.04, y0: 1.71, y1: 1.75, notes: ['Perfil aluminio estanco alta temperatura IP65', '10 W LED · ~1000 lm CRI > 90 directo sobre parrilla'] });
+      realView.add(gGrp);
+      const gPool = new THREE.Mesh(poolGeo, ZONES.quincho.poolMat); gPool.position.set(gx + gw / 2, 1.02, gz + gd * 0.5); gPool.scale.set(1.8, 1, 0.72);
+      ZONES.quincho.group.add(noPick(gPool));
+    }
+
+    // ---- 4. REALISTIC PER-ROOM INTERIOR LIGHTING (sized by m² × standard residential lux ÷ ~95 lm/W) ----
+    // 4A. COMEDOR (18,0 m² · ~200 lx · 38 W LED)
+    {
+      const Z = ZONES.comedor;
+      Z.watts += 18;
+      const linG = new THREE.Group();
+      const lx = 10.90, lz = 23.95, ly = 1.98, lLen = 1.40;
+      tagInfo(linG, {
+        name: 'Colgante Lineal Escultural LED (Comedor)', cat: 'Iluminación · Comedor', w: 0.055, h: 0.065, d: lLen, y0: ly - 0.032, y1: ly + 0.032,
+        notes: ['Perfil aluminio extruido negro mate · Difusor microprismático UGR < 19', '18 W LED SMD (~1750 lm · CRI ≥ 90)', 'Suspendido por tensores de acero desde cielorraso (+2,63 m) a +1,98 m']
+      });
+      const lBody = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, lLen), fixMat); lBody.position.set(lx, ly, lz); lBody.castShadow = true; linG.add(lBody);
+      const lDiff = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.014, lLen - 0.04), Z.lensMat); lDiff.position.set(lx, ly - 0.030, lz); linG.add(lDiff);
+      const lTop = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.008, lLen - 0.12), Z.lensMat); lTop.position.set(lx, ly + 0.030, lz); linG.add(lTop);
+      const lCan = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.025, 0.90), fixMat); lCan.position.set(lx, H - 0.012, lz); linG.add(lCan);
+      for (const dz of [-0.42, 0.42]) {
+        const wMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, H - ly - 0.03, 6), wireMat);
+        wMesh.position.set(lx, (H + ly + 0.03) / 2, lz + dz); linG.add(wMesh);
+      }
+      realView.add(linG);
+      const lPool = new THREE.Mesh(poolGeo, Z.poolMat); lPool.position.set(lx, 0.02, lz); lPool.scale.set(2.2, 1, 2.8);
+      const lHalo = new THREE.Sprite(Z.haloMat); lHalo.position.set(lx, ly - 0.04, lz); lHalo.scale.set(1.4, 0.55, 1);
+      Z.group.add(noPick(lPool), noPick(lHalo));
+      for (const [sx, sz] of [[9.30, 22.85], [12.35, 22.85], [9.30, 25.05], [12.35, 25.05]]) downlight(sx, sz, H - 0.01, 'comedor', false, 5, 1.8, 'Spot Trimless Comedor');
+      addZoneLight('comedor', 10.90, 2.05, 23.95, 1.45, 7.4);
+    }
+
+    // 4B. COCINA (9,5 m² · ~350–400 lx · 38 W LED)
+    {
+      const Z = ZONES.cocina;
+      Z.watts += 27;
+      const trG = new THREE.Group();
+      const tx = 10.35, tz = 21.35, tLen = 2.40;
+      tagInfo(trG, {
+        name: 'Riel Magnético 48V Negro Mate (Cocina)', cat: 'Iluminación · Cocina', w: tLen, h: 0.12, d: 0.045, y0: H - 0.13, y1: H - 0.01,
+        notes: ['Sistema riel magnético baja tensión 48V · Longitud 2,40 m', '1 módulo lineal difuso (12 W) + 3 spots orientables (3 × 5 W) = 27 W LED (~2600 lm)', 'Iluminación general + mesada (350–400 lx en cocina de 9,5 m²)']
+      });
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(tLen, 0.036, 0.038), fixMat); rail.position.set(tx, H - 0.02, tz); trG.add(rail);
+      const modBar = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.018, 0.028), Z.lensMat); modBar.position.set(tx, H - 0.042, tz); trG.add(modBar);
+      for (const ox of [-0.90, -0.45, 0.72]) {
+        const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.085, 14), fixMat); sp.position.set(tx + ox, H - 0.075, tz); sp.rotation.x = 0.22; trG.add(sp);
+        const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.01, 14), Z.lensMat); sl.position.set(tx + ox, H - 0.115, tz - 0.01); sl.rotation.x = 0.22; trG.add(sl);
+      }
+      realView.add(trG);
+      const kPool = new THREE.Mesh(poolGeo, Z.poolMat); kPool.position.set(tx, 0.02, tz); kPool.scale.set(3.2, 1, 1.9);
+      Z.group.add(noPick(kPool));
+      cutLed(8.62, 20.47, 12.15, 20.47, 1.48, 0, 1, 0.58, 'cocina', 3);       // Under-cabinet linear LED (11 W)
+      addZoneLight('cocina', 10.35, 2.35, 21.35, 1.35, 6.2);
+    }
+
+    // 4C. ESTAR (14,0 m² · ~180–200 lx · 34 W LED)
+    {
+      const Z = ZONES.estar;
+      Z.watts += 18;
+      const ringG = new THREE.Group();
+      const ex = 10.65, ez = 27.25;
+      tagInfo(ringG, {
+        name: 'Colgante Doble Aro LED Moderno (Estar)', cat: 'Iluminación · Estar', w: 0.68, h: 0.48, d: 0.68, y0: 2.10, y1: 2.58,
+        notes: ['Dos anillos concéntricos aluminio negro mate (Ø 68 cm y Ø 42 cm)', 'Difusor acrílico opalino perimetral · 18 W LED (~1700 lm · CRI ≥ 90)', 'Altura inferior +2,12 m · Libre circulación en Estar (14,0 m²)']
+      });
+      const rRose = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.028, 20), fixMat); rRose.position.set(ex, H - 0.014, ez); ringG.add(rRose);
+      for (const [rad, ry, tilt] of [[0.34, 2.27, 0.05], [0.21, 2.13, -0.07]]) {
+        const ringOuter = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.017, 12, 40), fixMat);
+        ringOuter.rotation.x = Math.PI / 2 + tilt; ringOuter.position.set(ex, ry, ez); ringOuter.castShadow = true; ringG.add(ringOuter);
+        const ringGlow = new THREE.Mesh(new THREE.TorusGeometry(rad - 0.012, 0.009, 10, 40), Z.lensMat);
+        ringGlow.rotation.x = Math.PI / 2 + tilt; ringGlow.position.set(ex, ry - 0.006, ez); ringG.add(ringGlow);
+        for (let k = 0; k < 3; k++) {
+          const a = k * 2.094 + rad * 4, wx = ex + Math.cos(a) * rad, wz = ez + Math.sin(a) * rad;
+          const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, H - ry, 6), wireMat);
+          wire.position.set(wx, (H + ry) / 2, wz); ringG.add(wire);
+        }
+      }
+      realView.add(ringG);
+      const ePool = new THREE.Mesh(poolGeo, Z.poolMat); ePool.position.set(ex, 0.02, ez); ePool.scale.setScalar(3.2);
+      const eHalo = new THREE.Sprite(Z.haloMat); eHalo.position.set(ex, 2.20, ez); eHalo.scale.set(1.3, 0.9, 1);
+      Z.group.add(noPick(ePool), noPick(eHalo));
+      // Perimeter ceiling cove indirect LED around Estar (y = 2.57, ~9 W total)
+      cutLed(8.51, 26.25, 8.51, 28.80, 2.57, 1, 0, 0.42, 'estar', 1.5);
+      cutLed(8.55, 28.82, 12.10, 28.82, 2.57, 0, -1, 0.42, 'estar', 1.5);
+      // Minimalist reading floor lamp in SW corner of Estar (7 W)
+      Z.watts += 7;
+      const flG = new THREE.Group();
+      const flx = 8.92, flz = 28.32;
+      tagInfo(flG, {
+        name: 'Lámpara de Pie Minimalista (Estar)', cat: 'Iluminación · Estar', w: 0.36, h: 1.86, d: 0.52, y0: 0, y1: 1.86,
+        notes: ['Base mármol/acero negro mate Ø 30 cm · Brazo estilizado h = 1,86 m', 'Cúpula negro mate con interior bronce · 7 W LED (~670 lm)', 'Iluminación puntual de lectura en rincón SO']
+      });
+      const flBase = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.035, 20), fixMat); flBase.position.set(flx, 0.018, flz); flG.add(flBase);
+      const flStem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 1.72, 10), fixMat); flStem.position.set(flx, 0.88, flz); flG.add(flStem);
+      const flArm = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.012, 0.42, 10), brassMat); flArm.position.set(flx + 0.14, 1.79, flz - 0.10); flArm.rotation.z = -1.1; flArm.rotation.y = 0.6; flG.add(flArm);
+      const flDome = new THREE.Mesh(new THREE.SphereGeometry(0.14, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), fixMat); flDome.position.set(flx + 0.28, 1.73, flz - 0.20); flG.add(flDome);
+      const flBulb = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 10), Z.lensMat); flBulb.position.set(flx + 0.28, 1.66, flz - 0.20); flG.add(flBulb);
+      realView.add(flG);
+      const flPool = new THREE.Mesh(poolGeo, Z.poolMat); flPool.position.set(flx + 0.28, 0.02, flz - 0.20); flPool.scale.setScalar(1.65);
+      Z.group.add(noPick(flPool));
+      addZoneLight('estar', 10.65, 2.15, 27.25, 1.35, 7.2);
+    }
+
+    // 4D. DORMITORIO PRINCIPAL (18,3 m² · ~150 lx · 32 W LED)
+    {
+      const Z = ZONES.dormitorio;
+      for (const [px, lbl] of [[13.77, 'Colgante Velador Oeste (Dormitorio)'], [16.43, 'Colgante Velador Este (Dormitorio)']]) {
+        const pz = 8.68, yHang = 1.18;
+        Z.watts += 4;
+        const g = new THREE.Group();
+        tagInfo(g, {
+          name: lbl, cat: 'Iluminación · Dormitorio Principal', w: 0.13, h: 0.24, d: 0.13, y0: yHang - 0.12, y1: yHang + 0.12,
+          notes: ['Colgante velador vidrio opalino satinado + casquillo bronce cepillado', '4 W LED (~380 lm) · Luz suave de lectura sin deslumbramiento', 'Suspendido a +1,18 m sobre mesa de luz flotante']
+        });
+        const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.02, 14), fixMat); rose.position.set(px, H - 0.01, pz); g.add(rose);
+        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, H - yHang - 0.11, 8), wireMat); cord.position.set(px, (H + yHang + 0.11) / 2, pz); g.add(cord);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.040, 0.075, 16), brassMat); cap.position.set(px, yHang + 0.08, pz); g.add(cap);
+        const globe = new THREE.Mesh(new THREE.SphereGeometry(0.065, 18, 14), Z.lensMat); globe.position.set(px, yHang - 0.01, pz); g.add(globe);
+        realView.add(g);
+        const hl = new THREE.Sprite(Z.haloMat); hl.position.set(px, yHang - 0.01, pz); hl.scale.set(0.45, 0.45, 1);
+        const pl = new THREE.Mesh(poolGeo, Z.poolMat); pl.position.set(px, 0.508, pz); pl.scale.setScalar(0.68);
+        Z.group.add(noPick(hl), noPick(pl));
+      }
+      cutLed(14.02, 8.515, 16.18, 8.515, 1.155, 0, 1, 0.55, 'dormitorio', 2.3, true); // Headboard indirect LED (~5 W)
+      Z.watts += 3;
+      const tvBias = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.05), Z.poolMat);
+      tvBias.position.set(15.10, 1.25, 12.425); tvBias.rotation.y = Math.PI;
+      Z.group.add(noPick(tvBias));
+      for (const [sx, sz] of [[13.15, 9.45], [16.35, 9.45], [13.15, 11.55], [16.35, 11.55]]) downlight(sx, sz, H - 0.01, 'dormitorio', false, 4, 1.7, 'Spot Trimless Dormitorio');
+      addZoneLight('dormitorio', 15.10, 2.15, 10.45, 1.25, 7.2);
+    }
+
+    // 4E. VESTIDOR (6,0 m² · ~290 lx · 18 W LED)
+    {
+      const Z = ZONES.vestidor;
+      Z.watts += 18;
+      const vestG = new THREE.Group();
+      tagInfo(vestG, { name: 'Perfil Lineal LED Empotrado (Vestidor)', cat: 'Iluminación · Vestidor', w: 1.60, h: 0.03, d: 0.055, y0: H - 0.03, y1: H, notes: ['Perfil aluminio empotrado 1,60 m · 18 W LED · ~1750 lm · CRI 95', 'Cubre 6,0 m² con ~290 lx para distinguir colores reales de prendas'] });
+      const vFrame = new THREE.Mesh(new THREE.BoxGeometry(1.60, 0.025, 0.055), fixMat); vFrame.position.set(13.78, H - 0.012, 7.20); vestG.add(vFrame);
+      const vLens = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.012, 0.042), Z.lensMat); vLens.position.set(13.78, H - 0.025, 7.20); vestG.add(vLens);
+      realView.add(vestG);
+      const vPool = new THREE.Mesh(poolGeo, Z.poolMat); vPool.position.set(13.78, 0.02, 7.20); vPool.scale.set(2.2, 1, 1.6);
+      Z.group.add(noPick(vPool));
+      addZoneLight('vestidor', 13.78, 2.30, 7.20, 0.85, 4.8);
+    }
+
+    // 4F. BAÑO PRINCIPAL (6,2 m² · ~300–350 lx · 24 W LED)
+    // Interior: x 15.317..17.691, z 5.708..8.307 · Door P2 on West wall (z 6.89..7.59) · Shower North (z 5.71..6.50) · Vanity on East wall (x 17.691, z 6.52..8.30, sink z 7.01)
+    {
+      const Z = ZONES.bano_ppal;
+      Z.watts += 12;
+      const bmG = new THREE.Group();
+      tagInfo(bmG, { name: 'Espejo Retroiluminado LED IP44 (Baño Principal)', cat: 'Iluminación · Baño Principal', w: 1.30, h: 0.80, d: 0.04, y0: 1.08, y1: 1.88, notes: ['Espejo flotante 1,30 × 0,80 m sobre vanitory en pared Este con halo LED perimetral (12 W · ~1140 lm · IP44)', 'Sistema desempañador integrado y encendido táctil'] });
+      const bmGlass = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.80, 1.30), mirrorGlassMat); bmGlass.position.set(17.648, 1.48, 7.40); bmG.add(bmGlass);
+      const bmRim = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.84, 1.34), Z.lensMat); bmRim.position.set(17.673, 1.48, 7.40); bmG.add(bmRim);
+      realView.add(bmG);
+      const bmHalo = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.05), Z.poolMat); bmHalo.position.set(17.685, 1.48, 7.40); bmHalo.rotation.y = -Math.PI / 2;
+      Z.group.add(noPick(bmHalo));
+      downlight(16.40, 7.40, H - 0.01, 'bano_ppal', false, 6, 1.5, 'Spot IP65 Baño Principal');
+      downlight(16.75, 6.10, H - 0.01, 'bano_ppal', false, 6, 1.5, 'Spot IP65 Ducha Baño Principal');
+      addZoneLight('bano_ppal', 16.50, 2.25, 7.00, 0.98, 5.2);
+    }
+
+    // 4G. BAÑO SERVICIO (3,7 m² · ~300 lx · 15 W LED)
+    // Interior: x 13.555..16.152, z 18.926..20.344 · Sink centered at x 13.95 on North wall (z 18.926)
+    {
+      const Z = ZONES.bano_serv;
+      Z.watts += 8;
+      const smG = new THREE.Group();
+      tagInfo(smG, { name: 'Espejo Circular Retroiluminado LED (Baño Servicio)', cat: 'Iluminación · Baño Servicio', w: 0.70, h: 0.70, d: 0.035, y0: 1.13, y1: 1.83, notes: ['Espejo redondo Ø 70 cm sobre bacha en pared Norte con luz indirecta perimetral (8 W · ~760 lm · IP44)'] });
+      const smGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.02, 28).rotateX(Math.PI / 2), mirrorGlassMat); smGlass.position.set(13.95, 1.48, 18.96); smG.add(smGlass);
+      const smRim = new THREE.Mesh(new THREE.TorusGeometry(0.355, 0.012, 10, 32), Z.lensMat); smRim.position.set(13.95, 1.48, 18.945); smG.add(smRim);
+      realView.add(smG);
+      downlight(14.85, 19.65, H - 0.01, 'bano_serv', false, 7, 1.5, 'Spot IP65 Baño Servicio');
+      addZoneLight('bano_serv', 14.85, 2.25, 19.65, 0.78, 4.5);
+    }
+
+    // 4H. PASILLO (7,6 m² · ~180 lx · 15 W LED)
+    {
+      const Z = ZONES.pasillo;
+      for (const pz of [13.45, 15.55, 17.65, 19.55]) downlight(12.91, pz, H - 0.01, 'pasillo', false, 3, 1.4, 'Spot Trimless Pasillo');
+      for (const pz of [13.90, 16.50, 19.00]) {
+        Z.watts += 1;
+        const stG = new THREE.Group();
+        tagInfo(stG, { name: 'Baliza Embutida de Zócalo (Pasillo)', cat: 'Iluminación · Pasillo', w: 0.02, h: 0.07, d: 0.11, y0: 0.245, y1: 0.315, notes: ['Luz rasante de cortesía 1 W LED a +28 cm de piso'] });
+        const sb = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.068, 0.105), fixMat); sb.position.set(13.39, 0.28, pz); stG.add(sb);
+        const sl = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.024, 0.085), Z.lensMat); sl.position.set(13.388, 0.265, pz); stG.add(sl);
+        realView.add(stG);
+        const sp = new THREE.Mesh(poolGeo, Z.poolMat); sp.position.set(13.05, 0.015, pz); sp.scale.setScalar(0.85);
+        Z.group.add(noPick(sp));
+      }
+      addZoneLight('pasillo', 12.91, 2.25, 16.50, 0.85, 6.8);
+    }
+
+    // 4I. OFICINA 1 (9,2 m² · ~390 lx · 36 W LED) & OFICINA 2 (9,3 m² · ~385 lx · 36 W LED)
+    for (const [zKey, oz, lbl] of [['oficina1', 14.08, 'Oficina 1'], ['oficina2', 17.26, 'Oficina 2']]) {
+      const Z = ZONES[zKey];
+      const ox = 15.08, oy = 2.22, oLen = 1.20;
+      Z.watts += 26;
+      const g = new THREE.Group();
+      tagInfo(g, {
+        name: `Colgante Lineal Up/Down UGR<19 (${lbl})`, cat: `Iluminación · ${lbl}`, w: oLen, h: 0.065, d: 0.05, y0: oy - 0.032, y1: oy + 0.032,
+        notes: ['Luminaria de oficina directa + indirecta (70%/30%) anti-reflejo en monitores', '26 W LED alta eficiencia (~2600 lm · UGR < 19) · Ideal 400 lx en 9,2 m²', 'Suspendida a +2,22 m centrada en el ambiente']
+      });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(oLen, 0.055, 0.05), fixMat); body.position.set(ox, oy, oz); body.castShadow = true; g.add(body);
+      const dnL = new THREE.Mesh(new THREE.BoxGeometry(oLen - 0.04, 0.012, 0.04), Z.lensMat); dnL.position.set(ox, oy - 0.030, oz); g.add(dnL);
+      const upL = new THREE.Mesh(new THREE.BoxGeometry(oLen - 0.08, 0.008, 0.034), Z.lensMat); upL.position.set(ox, oy + 0.030, oz); g.add(upL);
+      for (const dx of [-0.42, 0.42]) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, H - oy - 0.03, 6), wireMat); w.position.set(ox + dx, (H + oy + 0.03) / 2, oz); g.add(w);
+      }
+      realView.add(g);
+      const pl = new THREE.Mesh(poolGeo, Z.poolMat); pl.position.set(ox, 0.02, oz); pl.scale.set(2.4, 1, 2.0);
+      Z.group.add(noPick(pl));
+      downlight(ox - 0.85, oz - 0.85, H - 0.01, zKey, false, 5, 1.4, `Spot Apoyo ${lbl}`);
+      downlight(ox + 0.85, oz + 0.85, H - 0.01, zKey, false, 5, 1.4, `Spot Apoyo ${lbl}`);
+      addZoneLight(zKey, ox, 2.20, oz, 1.30, 5.8);
+    }
+
+    // 4J. LAVADERO (9,4 m² · ~245 lx · 24 W LED)
+    {
+      const Z = ZONES.lavadero;
+      Z.watts += 24;
+      const lvG = new THREE.Group();
+      tagInfo(lvG, { name: 'Plafón Lineal LED Estanco IP44 (Lavadero)', cat: 'Iluminación · Lavadero', w: 1.20, h: 0.045, d: 0.10, y0: H - 0.05, y1: H - 0.005, notes: ['Luminaria hermética IP44 · 24 W LED (~2300 lm · ~245 lx en 9,4 m²)', 'Iluminación uniforme sin sombras sobre mesada y lavarropas'] });
+      const lvB = new THREE.Mesh(new THREE.BoxGeometry(1.20, 0.035, 0.10), fixMat); lvB.position.set(10.35, H - 0.022, 19.05); lvG.add(lvB);
+      const lvL = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.016, 0.082), Z.lensMat); lvL.position.set(10.35, H - 0.042, 19.05); lvG.add(lvL);
+      realView.add(lvG);
+      const lvPool = new THREE.Mesh(poolGeo, Z.poolMat); lvPool.position.set(10.35, 0.02, 19.05); lvPool.scale.set(2.5, 1, 1.8);
+      Z.group.add(noPick(lvPool));
+      addZoneLight('lavadero', 10.35, 2.25, 19.05, 1.10, 5.8);
+    }
+
+    // ---- 5. Driveway 360° Louvered Bollards along access ramp (zone: rampa) ----
+    const driveSurfY = (vx, vz) => (inDrive(vx, vz, 0.12) ? groundAt(vx, vz) + 0.042 : -1e9);
+    for (const bx of [DRIVE.x0 - 0.28, DRIVE.x1 + 0.28]) {
+      const zEnd = DRIVE.kerb(Math.min(Math.max(bx, DRIVE.x0), DRIVE.x1)) - 0.9;
       for (let i = 0; i < 4; i++) {
-        const bz = DRIVE.z0 + 1.4 + (zEnd - DRIVE.z0 - 1.4) * i / 3;
-        const gy = groundAt(bx, bz);
-        const post = new THREE.Mesh(bolPostGeo, fixMat); post.position.set(bx, gy + 0.26, bz); post.castShadow = true; realView.add(post);
-        const lens = new THREE.Mesh(bolLensGeo, lensMat); lens.position.set(bx, gy + 0.44, bz); realView.add(lens);
-        const pl = new THREE.Mesh(poolGeo, poolMat);
-        pl.position.set(bx + (bx < (DRIVE.x0 + DRIVE.x1) / 2 ? 0.35 : -0.35), groundAt(bx, bz) + 0.08, bz);
-        pl.scale.setScalar(1.45);
-        nightLights.add(pl);
+        const bz = DRIVE.z0 + 1.5 + (zEnd - DRIVE.z0 - 1.5) * i / 3;
+        addBollard(bx, bz, 'rampa', 'Bolardo LED 360° Rampa Vehicular', { watts: 5, poolRadius: 2.35, surfYFn: driveSurfY });
       }
     }
 
-    // Subtle warm LED "luces de corte" along the house stucco-to-stone basamento joint & deck rim (planters & steps left dark/natural)
-    const ledMat = new THREE.MeshBasicMaterial({ color: 0xf2bf74 });
-    const cutWashTex = (() => {
-      const [c, g] = sheet(32, 128);
-      const gr = g.createLinearGradient(0, 0, 0, 128);
-      gr.addColorStop(0, 'rgba(255,204,118,.76)');
-      gr.addColorStop(0.24, 'rgba(255,176,82,.38)');
-      gr.addColorStop(0.62, 'rgba(255,148,54,.10)');
-      gr.addColorStop(1, 'rgba(255,134,42,0)');
-      g.fillStyle = gr; g.fillRect(0, 0, 32, 128);
-      return texture(c);
-    })();
-    const cutWashMat = new THREE.MeshBasicMaterial({ map: cutWashTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.40, side: THREE.DoubleSide });
-    const cutWashGeo = new THREE.PlaneGeometry(1, 1);
-    function cutLed(x0, z0, x1, z1, y, nx, nz, washH = 0.48) {
-      const len = Math.hypot(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, ry = Math.atan2(nx, nz);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.018, 0.018), ledMat);
-      bar.position.set(mx + nx * 0.014, y, mz + nz * 0.014); bar.rotation.y = ry;
-      const ws = new THREE.Mesh(cutWashGeo, cutWashMat);
-      ws.position.set(mx + nx * 0.026, y - washH / 2, mz + nz * 0.026); ws.scale.set(len, washH, 1); ws.rotation.y = ry;
-      nightLights.add(bar, ws);
-    }
-
-    // Subtle LED cut-line along the stucco-to-stone basamento joint (y = -0.185) around visible sloped facades
-    cutLed(12.25, 5.93, 15.15, 5.93, -0.185, 0, -1, 0.48);             // North vestidor
-    cutLed(15.15, 5.54, 17.86, 5.54, -0.185, 0, -1, 0.48);             // North main bathroom
-    cutLed(12.25, 5.93, 12.25, 13.60, -0.185, -1, 0, 0.48);            // West vestidor / bedroom / corridor
-    cutLed(8.31, 20.46, 8.31, 26.80, -0.185, -1, 0, 0.42);             // West comedor / estar (where slope drops)
-    cutLed(17.86, 5.54, 17.86, 8.47, -0.185, 1, 0, 0.48);              // East bathroom
-    cutLed(17.21, 8.47, 17.21, 12.57, -0.185, 1, 0, 0.48);             // East bedroom
-    cutLed(16.76, 12.57, 16.76, 18.92, -0.185, 1, 0, 0.48);            // East offices
-    cutLed(16.31, 18.92, 16.31, 20.34, -0.185, 1, 0, 0.46);            // East service bath
-    cutLed(17.71, 20.34, 17.71, 26.10, -0.185, 1, 0, 0.44);            // East quincho
+    // Subtle LED cut-line along the stucco-to-stone basamento joint (y = -0.185) around visible sloped facades (zone: fachada)
+    cutLed(12.25, 5.93, 15.15, 5.93, -0.185, 0, -1, 0.48, 'fachada', 1.5);
+    cutLed(15.15, 5.54, 17.86, 5.54, -0.185, 0, -1, 0.48, 'fachada', 1.5);
+    cutLed(12.25, 5.93, 12.25, 13.60, -0.185, -1, 0, 0.48, 'fachada', 1.5);
+    cutLed(8.31, 20.46, 8.31, 26.80, -0.185, -1, 0, 0.42, 'fachada', 1.5);
+    cutLed(17.86, 5.54, 17.86, 8.47, -0.185, 1, 0, 0.48, 'fachada', 1.5);
+    cutLed(17.21, 8.47, 17.21, 12.57, -0.185, 1, 0, 0.48, 'fachada', 1.5);
+    cutLed(16.76, 12.57, 16.76, 18.92, -0.185, 1, 0, 0.48, 'fachada', 1.5);
+    cutLed(16.31, 18.92, 16.31, 20.34, -0.185, 1, 0, 0.46, 'fachada', 1.5);
+    cutLed(17.71, 20.34, 17.71, 26.10, -0.185, 1, 0, 0.44, 'fachada', 1.5);
 
     // Deck upgrades: low-profile tempered glass railings with matte-black metallic separator posts, cantilevered dark timber pergola & LED rim
     const railMetalMat = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.36, metalness: 0.76, envMapIntensity: 1.25 });
     const railGlassMat = new THREE.MeshStandardMaterial({ color: 0xbddce3, roughness: 0.04, metalness: 0.14, transparent: true, opacity: 0.34, depthWrite: false, envMapIntensity: 2.4 });
     const railGlassEdgeMat = new THREE.MeshStandardMaterial({ color: 0x6ea3ab, roughness: 0.06, metalness: 0.18, transparent: true, opacity: 0.62, depthWrite: false, envMapIntensity: 2.0 });
-    function addGlassRailing(segments) {
+    function addGlassRailing(segments, lbl = 'Baranda de Vidrio Templado') {
       const RH = 0.78, GY0 = 0.055, GY1 = 0.78, GT = 0.014, PW = 0.036, BP = 0.076, BH = 0.014, GAP = 0.016, CL = 0.044, CT = 0.028, CH = 0.044;
       const metal = [], glass = [], edge = [];
       const pushSeg = (arr, axis, fixed, a, b, thick, y0, y1) => {
@@ -1323,82 +1965,84 @@
       };
       for (const seg of segments) {
         const { axis, fixed, s0, s1, bays, skipStartPost } = seg;
+        const len = Math.abs(s1 - s0);
+        const pm = new THREE.Mesh(new THREE.BoxGeometry(axis === 'z' ? 0.08 : len, RH, axis === 'z' ? len : 0.08), pickMat);
+        pm.position.set(axis === 'z' ? fixed : (s0 + s1) / 2, RH / 2, axis === 'z' ? (s0 + s1) / 2 : fixed);
+        tagInfo(pm, { name: lbl, cat: 'Carpintería · Seguridad', w: len, h: RH, d: 0.036, y0: 0, y1: RH, notes: ['Vidrio templado laminado 10 mm + parantes y pinzas metálicas negro mate', `${bays} paños · Altura libre ${Math.round(RH * 100)} cm`] });
+        realView.add(pm);
         for (let i = 0; i <= bays; i++) {
           if (i === 0 && skipStartPost) continue;
           const s = s0 + (s1 - s0) * i / bays;
           const px = axis === 'z' ? fixed : s, pz = axis === 'z' ? s : fixed;
-          metal.push([px - PW / 2, pz - PW / 2, PW, PW, 0, RH + 0.004]);              // matte-black vertical separator post
-          metal.push([px - BP / 2, pz - BP / 2, BP, BP, 0, BH]);                       // base anchor plate
+          metal.push([px - PW / 2, pz - PW / 2, PW, PW, 0, RH + 0.004]);
+          metal.push([px - BP / 2, pz - BP / 2, BP, BP, 0, BH]);
         }
         for (let i = 0; i < bays; i++) {
           const a = s0 + (s1 - s0) * i / bays, b = s0 + (s1 - s0) * (i + 1) / bays;
           const g0 = a + PW / 2 + GAP, g1 = b - PW / 2 - GAP;
           if (g1 <= g0 + 0.05) continue;
-          pushSeg(glass, axis, fixed, g0, g1, GT, GY0, GY1);                           // tempered glass panel
-          pushSeg(edge, axis, fixed, g0, g1, GT + 0.002, GY1 - 0.008, GY1 + 0.002);    // polished laminated glass top edge
-          for (const cy of [0.17, 0.64]) {                                             // matte-black metallic glass clamps (pinzas)
+          pushSeg(glass, axis, fixed, g0, g1, GT, GY0, GY1);
+          pushSeg(edge, axis, fixed, g0, g1, GT + 0.002, GY1 - 0.008, GY1 + 0.002);
+          for (const cy of [0.17, 0.64]) {
             pushSeg(metal, axis, fixed, a + PW / 2, a + PW / 2 + CL, CT, cy - CH / 2, cy + CH / 2);
             pushSeg(metal, axis, fixed, b - PW / 2 - CL, b - PW / 2, CT, cy - CH / 2, cy + CH / 2);
           }
         }
       }
-      boxes(realView, railMetalMat, metal, true);
-      boxes(realView, railGlassMat, glass, false).renderOrder = 2;
-      boxes(realView, railGlassEdgeMat, edge, false).renderOrder = 3;
+      noPick(boxes(realView, railMetalMat, metal, true));
+      const gMesh = noPick(boxes(realView, railGlassMat, glass, false)); gMesh.renderOrder = 2;
+      const eMesh = noPick(boxes(realView, railGlassEdgeMat, edge, false)); eMesh.renderOrder = 3;
     }
 
     if (D.fittings && D.fittings.deck) {
       const [dx, dz, dw, dd] = D.fittings.deck;
-      cutLed(dx, dz, dx, dz + dd, -0.145, -1, 0, 0.45);                // deck west LED cut-line
-      cutLed(dx, dz, dx + dw, dz, -0.145, 0, -1, 0.45);                // deck north LED cut-line
-      // Low-profile tempered glass railing with matte-black metallic separators along deck drop-off edges (west + north)
+      cutLed(dx, dz, dx, dz + dd, -0.145, -1, 0, 0.45, 'deck', 2);
+      cutLed(dx, dz, dx + dw, dz, -0.145, 0, -1, 0.45, 'deck', 2);
       addGlassRailing([
         { axis: 'z', fixed: dx + 0.04, s0: dz + 0.04, s1: 17.59, bays: 3 },
         { axis: 'x', fixed: dz + 0.04, s0: dx + 0.04, s1: dx + dw - 0.045, bays: 2, skipStartPost: true },
-      ]);
+      ], 'Baranda de Vidrio (Deck Oeste)');
       // Cantilevered dark-timber pergola strictly over the wooden deck (y = 2.52..2.66 m)
+      const pergG = new THREE.Group();
+      tagInfo(pergG, { name: 'Pérgola Voladiza de Madera (Deck)', cat: 'Exterior · Deck Oeste', w: dw, h: 0.14, d: dd, y0: 2.52, y1: 2.66, notes: ['Estructura de vigas y 11 tirantes de madera oscura tratada', `Cubre exactamente los ${dw.toFixed(2).replace('.', ',')} × ${dd.toFixed(2).replace('.', ',')} m del deck`] });
       const pzStart = dz, pzEnd = dz + dd;
-      block(realView, pergMat, [dx, pzStart, 0.08, pzEnd - pzStart, 2.52, 2.66], 1.2);           // outer west fascia beam
-      block(realView, pergMat, [dx + dw - 0.08, pzStart, 0.08, pzEnd - pzStart, 2.52, 2.66], 1.2); // wall ledger beam
+      block(pergG, pergMat, [dx, pzStart, 0.08, pzEnd - pzStart, 2.52, 2.66], 1.2);
+      block(pergG, pergMat, [dx + dw - 0.08, pzStart, 0.08, pzEnd - pzStart, 2.52, 2.66], 1.2);
       const nRaft = 10;
       for (let i = 0; i <= nRaft; i++) {
         const rz = pzStart + (pzEnd - pzStart - 0.06) * i / nRaft;
-        block(realView, pergMat, [dx + 0.06, rz, dw - 0.12, 0.06, 2.53, 2.65], 1.2);
+        block(pergG, pergMat, [dx + 0.06, rz, dw - 0.12, 0.06, 2.53, 2.65], 1.2);
       }
-      // Stepped rustic Córdoba stone garden terraces ("canteros escalonados") on West, East & North facades following real DXF slope
-      // Includes seamless West Terrace 2 extension (x=10.18..12.25, z=11.50..13.58) closing the gap between deck and bedroom wall!
+      realView.add(pergG);
+      // Stepped rustic Córdoba stone garden terraces ("canteros escalonados")
       const terraces = [
-        // West terraces (descending north along -z)
-        { x0: 7.80,  z0: 14.50, w: 2.45, d: 3.15, top: -0.82, ledW: true, ledN: true },                 // West 1 (below deck south-west)
-        { x0: 7.50,  z0: 11.50, w: 2.75, d: 3.00, top: -1.28, ledW: true, ledN: true },                 // West 2 (middle)
-        { x0: 10.18, z0: 11.50, w: 2.07, d: 2.08, top: -1.28, ledW: false, ledN: true },                // West 2 east infill (closes gap to house & deck!)
-        { x0: 7.80,  z0: 8.60,  w: 4.45, d: 2.90, top: -1.74, ledW: true, ledN: true },                 // West 3 (lower, wrapping to bedroom wall)
-        // East cascading terraces (descending north from quincho past offices & bedroom to main bath)
-        { x0: 17.65, z0: 20.35, w: 1.95, d: 5.75, top: -0.40, ledE: true, ledN: true },                 // East 1 (along quincho gallery)
-        { x0: 16.30, z0: 14.50, w: 2.95, d: 5.85, top: -1.18, ledE: true, ledN: true },                 // East 2 (service bath + office 1)
-        { x0: 16.75, z0: 9.00,  w: 2.80, d: 5.50, top: -1.96, ledE: true, ledN: true },                 // East 3 (office 2 + master bedroom)
-        { x0: 17.20, z0: 4.30,  w: 2.65, d: 4.70, top: -2.68, ledE: true, ledN: true },                 // East 4 (main bath + NE corner)
-        // North garden planter wrap (softening the tall north stone basamento)
-        { x0: 12.25, z0: 4.30,  w: 5.05, d: 1.65, top: -2.68, ledW: true, ledN: true },                 // North wrap along vestidor/bath
+        { x0: 7.80,  z0: 14.50, w: 2.45, d: 3.15, top: -0.82, ledW: true, ledN: true, nm: 'Cantero Escalonado Oeste 1' },
+        { x0: 7.50,  z0: 11.50, w: 2.75, d: 3.00, top: -1.28, ledW: true, ledN: true, nm: 'Cantero Escalonado Oeste 2' },
+        { x0: 10.18, z0: 11.50, w: 2.07, d: 2.08, top: -1.28, ledW: false, ledN: true, nm: 'Cantero Escalonado Oeste 2 (Norte Deck)' },
+        { x0: 7.80,  z0: 8.60,  w: 4.45, d: 2.90, top: -1.74, ledW: true, ledN: true, nm: 'Cantero Escalonado Oeste 3' },
+        { x0: 17.65, z0: 20.35, w: 1.95, d: 5.75, top: -0.40, ledE: true, ledN: true, nm: 'Cantero Escalonado Este 1 (Quincho)' },
+        { x0: 16.30, z0: 14.50, w: 2.95, d: 5.85, top: -1.18, ledE: true, ledN: true, nm: 'Cantero Escalonado Este 2 (Oficinas)' },
+        { x0: 16.75, z0: 9.00,  w: 2.80, d: 5.50, top: -1.96, ledE: true, ledN: true, nm: 'Cantero Escalonado Este 3 (Dormitorio)' },
+        { x0: 17.20, z0: 4.30,  w: 2.65, d: 4.70, top: -2.68, ledE: true, ledN: true, nm: 'Cantero Escalonado Este 4 (Baño NE)' },
+        { x0: 12.25, z0: 4.30,  w: 5.05, d: 1.65, top: -2.68, ledW: true, ledN: true, nm: 'Cantero Contrafrente Norte' },
       ];
       const tLav = [], tOrn = [], tPhor = [], tCort = [], tSalv = [], tSprays = [];
       for (const tr of terraces) {
         const yBot = Math.min(groundAt(tr.x0, tr.z0), groundAt(tr.x0 + tr.w, tr.z0), groundAt(tr.x0, tr.z0 + tr.d), groundAt(tr.x0 + tr.w, tr.z0 + tr.d)) - 0.55;
-        const wt = 0.18;
-        if (tr.ledW) block(realView, stoneMat, [tr.x0, tr.z0, wt, tr.d, yBot, tr.top], 1.45);
-        if (tr.ledE) block(realView, stoneMat, [tr.x0 + tr.w - wt, tr.z0, wt, tr.d, yBot, tr.top], 1.45);
-        if (tr.ledN) block(realView, stoneMat, [tr.x0, tr.z0, tr.w, wt, yBot, tr.top], 1.45);
-        block(realView, stoneMat, [tr.x0, tr.z0 + tr.d - wt, tr.w, wt, yBot, tr.top], 1.45);
+        const wt = 0.18, trG = new THREE.Group();
+        tagInfo(trG, { name: tr.nm, cat: 'Paisajismo · Contención', w: tr.w, h: tr.top - yBot, d: tr.d, y0: yBot, y1: tr.top + 0.045, notes: [`Cota coronamiento: ${tr.top.toFixed(2).replace('.', ',')} m respecto a NPT`, 'Muros de piedra serrana + borde hormigón visto + flora autóctona'] });
+        if (tr.ledW) block(trG, stoneMat, [tr.x0, tr.z0, wt, tr.d, yBot, tr.top], 1.45);
+        if (tr.ledE) block(trG, stoneMat, [tr.x0 + tr.w - wt, tr.z0, wt, tr.d, yBot, tr.top], 1.45);
+        if (tr.ledN) block(trG, stoneMat, [tr.x0, tr.z0, tr.w, wt, yBot, tr.top], 1.45);
+        block(trG, stoneMat, [tr.x0, tr.z0 + tr.d - wt, tr.w, wt, yBot, tr.top], 1.45);
         const ix0 = tr.x0 + (tr.ledW ? wt : 0), iw = tr.w - (tr.ledW ? wt : 0) - (tr.ledE ? wt : 0);
-        block(realView, soilMat, [ix0, tr.z0 + (tr.ledN ? wt : 0), iw, tr.d - (tr.ledN ? wt : 0) - wt, yBot, tr.top - 0.06], 0.8);
-        // Natural poured-concrete coping cap (no planter lighting)
-        if (tr.ledW) block(realView, concMat, [tr.x0 - 0.03, tr.z0 - 0.03, wt + 0.06, tr.d + 0.06, tr.top, tr.top + 0.045], 1.4);
-        if (tr.ledE) block(realView, concMat, [tr.x0 + tr.w - wt - 0.03, tr.z0 - 0.03, wt + 0.06, tr.d + 0.06, tr.top, tr.top + 0.045], 1.4);
-        if (tr.ledN) block(realView, concMat, [tr.x0 - 0.03, tr.z0 - 0.03, tr.w + 0.06, wt + 0.06, tr.top, tr.top + 0.045], 1.4);
-        // Córdoba modern sierra landscaping: Formios borravino at focal corners, feathery Cortaderas, Lavandas, Salvia azul & Gramíneas
+        block(trG, soilMat, [ix0, tr.z0 + (tr.ledN ? wt : 0), iw, tr.d - (tr.ledN ? wt : 0) - wt, yBot, tr.top - 0.06], 0.8);
+        if (tr.ledW) block(trG, concMat, [tr.x0 - 0.03, tr.z0 - 0.03, wt + 0.06, tr.d + 0.06, tr.top, tr.top + 0.045], 1.4);
+        if (tr.ledE) block(trG, concMat, [tr.x0 + tr.w - wt - 0.03, tr.z0 - 0.03, wt + 0.06, tr.d + 0.06, tr.top, tr.top + 0.045], 1.4);
+        if (tr.ledN) block(trG, concMat, [tr.x0 - 0.03, tr.z0 - 0.03, tr.w + 0.06, wt + 0.06, tr.top, tr.top + 0.045], 1.4);
+        realView.add(trG);
         const xMin = ix0 + 0.25, xSpan = Math.max(0.4, iw - 0.50);
         const zMin = tr.z0 + (tr.ledN ? wt : 0) + 0.25, zSpan = Math.max(0.4, tr.d - wt * 2 - 0.50);
-        // Architectural Formio focal points
         const nFocal = Math.max(1, Math.round((tr.w + tr.d) * 0.28));
         for (let f = 0; f < nFocal; f++) {
           const fx = xMin + xSpan * (0.18 + 0.64 * ((f + 0.3) / nFocal)), fz = zMin + zSpan * (f % 2 ? 0.72 : 0.28);
@@ -1422,94 +2066,98 @@
           }
         }
       }
-      instanced(realView, card([0, 1, 0], 0), lavMat, tLav, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
-      instanced(realView, card([0, 1, 0], 0), ornGrassMat, tOrn, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
-      instanced(realView, card([0, 1, 0], 0), phormiumMat, tPhor, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
-      instanced(realView, card([0, 1, 0], 0), cortaderaMat, tCort, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
-      instanced(realView, card([0, 1, 0], 0), salviaMat, tSalv, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; });
-      instanced(realView, card([0, 0, 1], -0.5), sprayMat, tSprays, (o, s) => {
+      noPick(instanced(realView, card([0, 1, 0], 0), lavMat, tLav, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; }));
+      noPick(instanced(realView, card([0, 1, 0], 0), ornGrassMat, tOrn, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; }));
+      noPick(instanced(realView, card([0, 1, 0], 0), phormiumMat, tPhor, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; }));
+      noPick(instanced(realView, card([0, 1, 0], 0), cortaderaMat, tCort, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; }));
+      noPick(instanced(realView, card([0, 1, 0], 0), salviaMat, tSalv, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; }));
+      const tSpM = noPick(instanced(realView, card([0, 0, 1], -0.5), sprayMat, tSprays, (o, s) => {
         o.position.set(...s.p); o.quaternion.setFromUnitVectors(FWD, V.set(...s.dir)); o.rotateZ(s.roll); o.scale.setScalar(s.size); return s.col;
-      }).customDepthMaterial = sprayDepth;
+      })); tSpM.customDepthMaterial = sprayDepth;
 
-      // Low-profile tempered glass safety railing with matte-black metallic separators along the open East drop-off of the quincho gallery
       addGlassRailing([
         { axis: 'z', fixed: 17.65, s0: 21.34, s1: 26.04, bays: 4 },
-      ]);
+      ], 'Baranda de Vidrio (Galería Quincho)');
 
-      // West stone garden steps descending cleanly above the slope (x = 6.55..7.55) + low warm garden bollards ("palitos")
+      // West stone garden steps + 360° louvered cylindrical bollards (zone: jardin)
+      const westSteps = [];
       for (let i = 0; i < 8; i++) {
         const sz = 16.95 - i * 1.05, gHere = groundAt(7.05, sz);
         const sy = Math.max(-1.28 - i * 0.16, gHere + 0.16);
-        block(realView, stoneMat, [6.55, sz - 0.45, 1.0, 0.96, gHere - 0.45, sy - 0.04], 1.45);
-        block(realView, concMat,  [6.52, sz - 0.48, 1.06, 1.02, sy - 0.04, sy], 1.2);
+        westSteps.push({ x0: 6.52, x1: 7.58, z0: sz - 0.48, z1: sz + 0.54, sy, sz });
+        noPick(block(realView, stoneMat, [6.55, sz - 0.45, 1.0, 0.96, gHere - 0.45, sy - 0.04], 1.45));
+        block(realView, concMat,  [6.52, sz - 0.48, 1.06, 1.02, sy - 0.04, sy], 1.2, { name: 'Escalón Jardín Oeste', cat: 'Paisajismo · Circulación', w: 1.06, h: 0.16, d: 1.02, y0: sy - 0.16, y1: sy, notes: ['Escalón de piedra y huella de hormigón visto'] });
+      }
+      const westStepSurfY = (vx, vz) => {
+        for (const s of westSteps) if (vx >= s.x0 - 0.05 && vx <= s.x1 + 0.05 && vz >= s.z0 - 0.05 && vz <= s.z1 + 0.05) return s.sy;
+        return -1e9;
+      };
+      for (let i = 0; i < westSteps.length; i++) {
         if (i % 3 === 1) {
-          const bx = 6.26, gy = groundAt(bx, sz);
-          const postTop = Math.max(gy + 0.52, sy + 0.44), postBot = gy - 0.10, postH = postTop - postBot;
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, postH, 0.09), fixMat);
-          post.position.set(bx, (postBot + postTop) / 2, sz); post.castShadow = true; realView.add(post);
-          const lens = new THREE.Mesh(bolLensGeo, lensMat); lens.position.set(bx, postTop - 0.10, sz); realView.add(lens);
-          const pl = new THREE.Mesh(poolGeo, poolMat); pl.position.set(7.02, sy + 0.015, sz); pl.scale.setScalar(1.35);
-          nightLights.add(pl);
+          const s = westSteps[i], bx = 6.22;
+          addBollard(bx, s.sz, 'jardin', 'Bolardo LED 360° Sendero Oeste', { watts: 5, poolRadius: 2.35, minTopY: s.sy + 0.50, surfYFn: westStepSurfY });
         }
       }
-      // East garden architectural stepping-stone walkway ("sendero de placas") + low warm garden bollards
+      // East garden architectural stepping-stone walkway + 360° louvered cylindrical bollards (zone: jardin)
+      const eastPavers = [];
       for (let i = 0; i < 13; i++) {
         const sz = 25.0 - i * 1.48, sx = 20.45, gHere = groundAt(sx, sz);
-        block(realView, concMat, [sx - 0.45, sz - 0.36, 0.90, 0.72, gHere - 0.25, gHere + 0.08], 1.2);
+        eastPavers.push({ x0: sx - 0.45, x1: sx + 0.45, z0: sz - 0.36, z1: sz + 0.36, sy: gHere + 0.08, sx, sz });
+        block(realView, concMat, [sx - 0.45, sz - 0.36, 0.90, 0.72, gHere - 0.25, gHere + 0.08], 1.2, { name: 'Placa Sendero Jardín Este', cat: 'Paisajismo · Circulación', w: 0.90, h: 0.08, d: 0.72, y0: gHere, y1: gHere + 0.08, notes: ['Losa premoldeada de hormigón 90 × 72 cm'] });
+      }
+      const eastPaverSurfY = (vx, vz) => {
+        for (const p of eastPavers) if (vx >= p.x0 - 0.04 && vx <= p.x1 + 0.04 && vz >= p.z0 - 0.04 && vz <= p.z1 + 0.04) return p.sy;
+        return -1e9;
+      };
+      for (let i = 0; i < eastPavers.length; i++) {
         if (i % 3 === 1) {
-          const bx = sx + 0.62, gy = groundAt(bx, sz);
-          const post = new THREE.Mesh(bolPostGeo, fixMat); post.position.set(bx, gy + 0.24, sz); post.castShadow = true; realView.add(post);
-          const lens = new THREE.Mesh(bolLensGeo, lensMat); lens.position.set(bx, gy + 0.42, sz); realView.add(lens);
-          const pl = new THREE.Mesh(poolGeo, poolMat); pl.position.set(sx, gHere + 0.10, sz); pl.scale.setScalar(1.35);
-          nightLights.add(pl);
+          const p = eastPavers[i], bx = p.sx + 0.65;
+          addBollard(bx, p.sz, 'jardin', 'Bolardo LED 360° Sendero Este', { watts: 5, poolRadius: 2.35, surfYFn: eastPaverSurfY });
         }
       }
     }
 
-    // Real dynamic 3D PointLights — realistic localized warm 2700K architectural pools (planters left dark/natural)
-    const addLight = (x, y, z, power, dist = 8.0, color = 0xffae52) => {
-      const l = new THREE.PointLight(color, 0, dist, 2.0);
-      l.position.set(x, y, z);
-      realView.add(l);
-      dynLights.push({ light: l, power });
-    };
-    addLight(10.2, 1.8, 29.55, 1.25, 7.8);                    // front stone wall sconces
-    addLight(12.8, 2.3, 29.45, 1.30, 7.5);                    // main entrance door P1
-    addLight(15.6, 2.3, 23.0, 1.70, 9.5);                     // quincho grill, island & dining downlights
-    addLight(16.6, 2.3, 29.1, 1.55, 10.0);                    // double carport downlights
-    addLight(11.3, 1.8, 15.6, 1.25, 7.8);                     // wooden deck sconces & PV2
-    addLight(7.9, 1.8, 24.3, 1.10, 7.5);                      // west living/dining PV1 sconces
-    addLight(17.4, 1.8, 13.8, 1.00, 7.2);                     // east bedrooms/offices sconces
-    addLight((DRIVE.x0 + DRIVE.x1) / 2, groundAt((DRIVE.x0 + DRIVE.x1) / 2, 38) + 0.9, 38, 0.90, 9.5);  // driveway bollards
-    addLight(6.6, groundAt(6.6, 13.0) + 0.75, 13.0, 0.55, 6.2);   // west stone steps bollards
-    addLight(20.5, groundAt(20.5, 17.5) + 0.75, 17.5, 0.55, 6.8); // east stepping-stone walkway bollards
+    // Real dynamic 3D PointLights assigned per individual exterior space
+    addZoneLight('fachada', 10.8, 2.0, 29.55, 1.45, 8.8);                   // front stone wall sconces + entrance P1
+    addZoneLight('quincho', 15.6, 2.25, 22.8, 1.70, 9.2);                   // quincho grill, island pendants & downlights
+    addZoneLight('cochera', 16.55, 2.20, 28.6, 1.75, 10.8);                 // double carport + full dividing wall lighting
+    addZoneLight('deck', 11.3, 1.85, 15.6, 1.20, 7.4);                      // wooden deck sconces & PV2
+    addZoneLight('fachada', 7.9, 1.8, 24.3, 1.10, 7.5);                     // west living/dining PV1 sconces
+    addZoneLight('fachada', 17.4, 1.8, 13.8, 1.00, 7.2);                    // east bedrooms/offices sconces
+    const drvMidX = (DRIVE.x0 + DRIVE.x1) / 2, drvZEnd = DRIVE.kerb(drvMidX) - 1.2;
+    const drvZ1 = DRIVE.z0 + (drvZEnd - DRIVE.z0) * 0.30, drvZ2 = DRIVE.z0 + (drvZEnd - DRIVE.z0) * 0.78;
+    addZoneLight('rampa', drvMidX, groundAt(drvMidX, drvZ1) + 0.72, drvZ1, 0.85, 8.5);
+    addZoneLight('rampa', drvMidX, groundAt(drvMidX, drvZ2) + 0.72, drvZ2, 0.85, 8.5);
+    addZoneLight('jardin', 6.45, groundAt(6.45, 15.4) + 0.65, 15.4, 0.58, 5.8);
+    addZoneLight('jardin', 6.45, groundAt(6.45, 11.2) + 0.65, 11.2, 0.58, 5.8);
+    addZoneLight('jardin', 20.85, groundAt(20.85, 21.8) + 0.65, 21.8, 0.58, 6.2);
+    addZoneLight('jardin', 20.85, groundAt(20.85, 12.8) + 0.65, 12.8, 0.58, 6.2);
 
-    // Neighborhood streetlamp fixtures & night pools (existing surveyed back-street poles + matching front-street lamps)
-    const lampHaloMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xffd28a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.78 });
+    // Neighborhood streetlamp fixtures & night pools (zone: barrio)
     const lampHeadGeo = new THREE.BoxGeometry(0.42, 0.08, 0.20);
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x707378, roughness: 0.65, metalness: 0.45 });
     function streetLampLight(lx, ly, lz, gx, gz, withPoint = false) {
-      const head = new THREE.Mesh(lampHeadGeo, fixMat); head.position.set(lx, ly + 0.03, lz); realView.add(head);
-      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.14), lensMat); bulb.position.set(lx, ly - 0.02, lz); realView.add(bulb);
-      const halo = new THREE.Sprite(lampHaloMat); halo.position.set(lx, ly - 0.08, lz); halo.scale.set(2.4, 2.4, 1); nightLights.add(halo);
+      const head = new THREE.Mesh(lampHeadGeo, fixMat); head.position.set(lx, ly + 0.03, lz); realView.add(noPick(head));
+      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.14), ZONES.barrio.lensMat); bulb.position.set(lx, ly - 0.02, lz); realView.add(noPick(bulb));
+      const halo = new THREE.Sprite(ZONES.barrio.haloMat); halo.position.set(lx, ly - 0.08, lz); halo.scale.set(2.4, 2.4, 1); ZONES.barrio.group.add(noPick(halo));
       const gy = groundAt(gx, gz);
-      const pl = new THREE.Mesh(poolGeo, poolMat); pl.position.set(gx, gy + 0.10, gz); pl.scale.setScalar(11.0); nightLights.add(pl);
-      if (withPoint) addLight(lx, ly - 1.2, lz, 1.15, 16.5, 0xffbe6b);
+      const pl = new THREE.Mesh(poolGeo, ZONES.barrio.poolMat); pl.position.set(gx, gy + 0.10, gz); pl.scale.setScalar(11.0); ZONES.barrio.group.add(noPick(pl));
+      if (withPoint) addZoneLight('barrio', lx, ly - 1.2, lz, 1.15, 16.5, false);
     }
-    for (const [px, pz] of S.poles) {                         // light up the 2 surveyed back-street poles
+    for (const [px, pz] of S.poles) {
       const py = groundAt(px, pz), lx = px + (px < (X0 + X1) / 2 ? 1.2 : -1.2), lz = pz + 0.9;
       streetLampLight(lx, py + 7.55, lz, lx, lz, false);
     }
-    if (S.streets && S.streets.length > 1) {                  // matching neighborhood streetlamps along front street sidewalk
+    if (S.streets && S.streets.length > 1) {
       const [ax, az, bx, bz, snx, snz] = S.streets[1];
       const postGeo = new THREE.CylinderGeometry(0.08, 0.11, 7.2, 8);
       for (const t of [-0.25, 0.16, 0.86, 1.45]) {
         const px = ax + (bx - ax) * t + snx * 2.3, pz = az + (bz - az) * t + snz * 2.3;
         const py = groundAt(px, pz);
-        const pole = new THREE.Mesh(postGeo, poleMat); pole.position.set(px, py + 3.5, pz); pole.castShadow = true; realView.add(pole);
+        const pole = new THREE.Mesh(postGeo, poleMat); pole.position.set(px, py + 3.5, pz); pole.castShadow = true; realView.add(noPick(pole));
         const lx = px + snx * 1.15, lz = pz + snz * 1.15;
         const arm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 1.25), poleMat);
-        arm.position.set((px + lx) / 2, py + 7.15, (pz + lz) / 2); arm.rotation.y = Math.atan2(snx, snz); realView.add(arm);
+        arm.position.set((px + lx) / 2, py + 7.15, (pz + lz) / 2); arm.rotation.y = Math.atan2(snx, snz); realView.add(noPick(arm));
         streetLampLight(lx, py + 7.15, lz, lx + snx * 1.0, lz + snz * 1.0, t === 0.16 || t === 0.86);
       }
     }
@@ -1535,7 +2183,7 @@
     };
     // Soft floor-to-wall contact AO along both sides of every wall
     const W = 0.30;
-    for (const [x, z, w, d] of [...D.walls, [16.473, 26.087, 3.233, 0.165]]) {
+    for (const [x, z, w, d] of [...D.walls, [13.554, 26.087, 6.152, 0.165]]) {
       if (w >= d && w > 0.35) {
         addStrip(x + w / 2, z - W / 2, w, W, Math.PI);
         addStrip(x + w / 2, z + d + W / 2, w, W, 0);
@@ -1556,12 +2204,13 @@
       addPool(dx + 0.8, zc - 1.0, 0.75, 0.75, 0.006);
       addPool(dx + 0.8, zc + 1.05, 0.75, 0.75, 0.006);
     }
-    addPool(15.10, 9.55, 2.45, 2.45);                         // under master bedroom King bed
+    addPool(15.10, 9.55, 2.45, 2.45);
     const lowR = D.roof.filter(r => r[5] < 3);
-    addPool(Math.max(...lowR.map(r => r[0] + r[2])) - 1.6, Math.max(...lowR.map(r => r[1] + r[3])) - 3, 2.35, 4.75);  // under parked car
+    addPool(Math.max(...lowR.map(r => r[0] + r[2])) - 1.6, Math.max(...lowR.map(r => r[1] + r[3])) - 3, 2.35, 4.75);
+    noPick(aoGroup);
   }
 
-  // ---- realistic view: neighbouring houses traced on the aerial photo (footprints by eye, heights assumed) + warm night windows ----
+  // ---- realistic view: neighbouring houses traced on the aerial photo + warm night windows (zone: garden) ----
   if (A) {
     const side = new THREE.MeshStandardMaterial({ color: 0xbfb8aa, roughness: 0.95, envMapIntensity: 0.5 });
     const top = new THREE.MeshStandardMaterial({ map: photoTex, roughness: 0.9, envMapIntensity: 0.4 });
@@ -1573,14 +2222,12 @@
     const nWinDark = new THREE.MeshStandardMaterial({ color: 0x161e28, roughness: 0.15, metalness: 0.25 });
     const nWinGeo = new THREE.PlaneGeometry(1.45, 1.15);
     const nGlowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    const nGlowMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.34, side: THREE.DoubleSide });
-    const nHaloMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xffc670, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.42 });
-    for (const [cx, cz, w, d, turn, height] of A.houses) {       // turn: angle of the width side on the sheet
+    for (const [cx, cz, w, d, turn, height] of A.houses) {
       const cos = Math.cos(turn), sin = Math.sin(turn), at = (lx, lz) => [cx + lx * cos - lz * sin, cz + lx * sin + lz * cos];
       const levels = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(p => groundAt(...at(...p)));
       const y0 = Math.min(...levels) - 0.5, y1 = Math.max(...levels) + height;
       const geo = new THREE.BoxGeometry(w, y1 - y0, d), P = geo.attributes.position, uv = geo.attributes.uv;
-      for (let i = 8; i < 12; i++) {                      // the roof is the photo itself: map each top corner back to its pixel
+      for (let i = 8; i < 12; i++) {
         const [x, z] = at(P.getX(i), P.getZ(i));
         uv.setXY(i, (A.a[0] * x - A.a[1] * z + A.b[0]) / A.size[0], 1 - (A.a[1] * x + A.a[0] * z + A.b[1]) / A.size[1]);
       }
@@ -1588,9 +2235,9 @@
       m.position.set(cx, (y0 + y1) / 2, cz);
       m.rotation.y = -turn;
       m.castShadow = m.receiveShadow = true;
+      tagInfo(m, { name: 'Vivienda Vecina (Volumen Entorno)', cat: 'Entorno · Barrio', w, h: height, d, y0, y1, notes: ['Huella trazada sobre mosaico satelital (altura estimada)'] });
       realView.add(m);
 
-      // Warm lit neighborhood windows & soft patio glow (visible at night only)
       const hNight = new THREE.Group();
       hNight.position.set(cx, 0, cz);
       hNight.rotation.y = -turn;
@@ -1616,7 +2263,7 @@
             litCount++;
             hNight.add(wm);
             if (rnd() < 0.45) {
-              const hs = new THREE.Sprite(nHaloMat);
+              const hs = new THREE.Sprite(ZONES.barrio.haloMat);
               hs.position.set(lx + f.nx * 0.25, yWin, lz + f.nz * 0.25);
               hs.scale.set(3.2, 2.4, 1);
               hNight.add(hs);
@@ -1624,23 +2271,18 @@
           }
         }
       }
-      // Subtle warm patio/yard glow outside 1-2 sides of each neighboring house
       for (let p = 0; p < 2; p++) {
         const ang = p * Math.PI + (rnd() - 0.5) * 1.2;
         const [gx, gz] = at(Math.cos(ang) * (w / 2 + 2.2), Math.sin(ang) * (d / 2 + 2.2));
-        const pl = new THREE.Mesh(nGlowGeo, nGlowMat);
+        const pl = new THREE.Mesh(nGlowGeo, ZONES.barrio.poolMat);
         pl.position.set(gx, groundAt(gx, gz) + 0.14, gz);
         pl.scale.setScalar(5.5 + rnd() * 2.5);
-        nightLights.add(pl);
+        ZONES.barrio.group.add(noPick(pl));
       }
-      nightLights.add(hNight);
+      ZONES.barrio.group.add(noPick(hNight));
     }
-    // Gentle warm ambient fill on the closest neighbor house clusters so their walls & trees glow softly at night
     for (const [nxp, nzp] of [[42.5, -4.5], [32.0, -56.0]]) {
-      const nl = new THREE.PointLight(0xffb862, 0, 24, 2.0);
-      nl.position.set(nxp, groundAt(nxp, nzp) + 3.5, nzp);
-      realView.add(nl);
-      dynLights.push({ light: nl, power: 1.15 });
+      addZoneLight('barrio', nxp, groundAt(nxp, nzp) + 3.5, nzp, 1.15, 24, false);
     }
   }
 
@@ -1649,6 +2291,10 @@
   {
     const low = D.roof.filter(r => r[5] < 3);              // park in the east bay of the double carport
     const car = new THREE.Group(), L = 4.447;
+    tagInfo(car, {
+      name: 'Peugeot 3008 (Ocean Blue)', cat: 'Vehículo · Cochera Doble', w: 1.841, h: 1.624, d: 4.447, y0: 0, y1: 1.624,
+      notes: ['Largo: 4,447 m · Ancho carrocería: 1,841 m (2,08 m con espejos)', 'Altura total con barras: 1,624 m · Distancia entre ejes: 2,675 m', 'Despeje a pared divisoria de cochera: ~63 cm · Llantas 18"']
+    });
     car.position.set(Math.max(...low.map(r => r[0] + r[2])) - 1.6, 0, Math.max(...low.map(r => r[1] + r[3])) - 2.95);
     car.rotation.y = Math.PI / 2;                         // nose (-x local) faces south (+z world) toward entrance street
 
@@ -2134,10 +2780,14 @@
   // ---- camera / interaction --------------------------------------------------
   const controls = new THREE.OrbitControls(camera, canvas);
   controls.screenSpacePanning = false;          // pan along the ground
-  controls.maxPolarAngle = Math.PI / 2 - 0.02;  // never go below the floor
-  controls.minDistance = 2;
+  controls.maxPolarAngle = Math.PI / 2 - 0.02;  // never go below the floor when target is at ground
+  controls.minDistance = 0.4;
   controls.maxDistance = 320;
+  controls.panSpeed = 1.15;
   controls.listenToKeyEvents(window);
+  function syncPolarLimit() {
+    controls.maxPolarAngle = controls.target.y > 0.35 ? Math.PI * 0.72 : Math.PI / 2 - 0.02;
+  }
   function updateCompass() {
     const fx = controls.target.x - camera.position.x, fz = controls.target.z - camera.position.z;
     const fl = Math.hypot(fx, fz) || 1, ux = fx / fl, uz = fz / fl, rx = -uz, rz = ux;
@@ -2152,7 +2802,102 @@
       dot.setAttribute('opacity', '1');
     } else dot.setAttribute('opacity', '0');
   }
-  controls.addEventListener('change', () => { updateCompass(); render(); });
+  controls.addEventListener('change', () => { syncPolarLimit(); updateCompass(); render(); });
+
+  // Free movement controls: Ctrl+drag (pan), Ctrl+wheel (fly forward/back), Shift+drag (vertical pan),
+  // WASD + Q/E (smooth walk/fly), and double-click to recenter orbit target anywhere.
+  const navBadge = $('navBadge');
+  let modCtrl = false, modShift = false, modAlt = false;
+  function syncModUI() {
+    controls.screenSpacePanning = modShift && !modCtrl;
+    canvas.classList.toggle('pan-mode', modCtrl || modShift);
+    if (modCtrl) {
+      navBadge.textContent = 'Modo desplazamiento libre (Ctrl) · Arrastrá para moverte · Rueda para avanzar/retroceder';
+      navBadge.hidden = false;
+    } else if (modShift) {
+      navBadge.textContent = 'Desplazamiento vertical / lateral (Shift) · Arrastrá para subir o bajar';
+      navBadge.hidden = false;
+    } else {
+      navBadge.hidden = true;
+    }
+  }
+  const navKeys = new Set();
+  const NAV_CODES = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE']);
+  let navRaf = 0, navLastT = 0;
+  let focusAnim = 0;
+  function cancelFocusAnim() { if (focusAnim) { cancelAnimationFrame(focusAnim); focusAnim = 0; } }
+  controls.addEventListener('start', cancelFocusAnim);
+  function isTypingTarget(el) {
+    return !!(el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type !== 'checkbox')));
+  }
+  function navStep(ts) {
+    if (!navKeys.size) { navRaf = 0; return; }
+    const dt = Math.min(0.05, navLastT ? (ts - navLastT) / 1000 : 0.016);
+    navLastT = ts;
+    const fwd = new THREE.Vector3();
+    camera.getWorldDirection(fwd);
+    fwd.y = 0;
+    if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1); else fwd.normalize();
+    const right = new THREE.Vector3().crossVectors(fwd, camera.up).normalize();
+    const move = new THREE.Vector3();
+    if (navKeys.has('KeyW')) move.add(fwd);
+    if (navKeys.has('KeyS')) move.sub(fwd);
+    if (navKeys.has('KeyD')) move.add(right);
+    if (navKeys.has('KeyA')) move.sub(right);
+    if (navKeys.has('KeyE')) move.y += 1;
+    if (navKeys.has('KeyQ')) move.y -= 1;
+    if (move.lengthSq() > 0) {
+      move.normalize();
+      const dist = camera.position.distanceTo(controls.target);
+      const speed = Math.max(3.5, Math.min(28, dist * 0.65)) * (modShift ? 2.2 : (modAlt ? 0.35 : 1));
+      move.multiplyScalar(speed * dt);
+      if (camera.position.y + move.y < -6) move.y = -6 - camera.position.y;
+      camera.position.add(move);
+      controls.target.add(move);
+      syncPolarLimit();
+      updateCompass();
+      render();
+      save();
+    }
+    navRaf = requestAnimationFrame(navStep);
+  }
+  window.addEventListener('keydown', e => {
+    modCtrl = e.ctrlKey || e.metaKey; modShift = e.shiftKey; modAlt = e.altKey;
+    syncModUI();
+    if (NAV_CODES.has(e.code) && !modCtrl && !isTypingTarget(document.activeElement)) {
+      cancelFocusAnim();
+      navKeys.add(e.code);
+      if (!navRaf) { navLastT = 0; navRaf = requestAnimationFrame(navStep); }
+    }
+  });
+  window.addEventListener('keyup', e => {
+    modCtrl = e.ctrlKey || e.metaKey; modShift = e.shiftKey; modAlt = e.altKey;
+    syncModUI();
+    navKeys.delete(e.code);
+  });
+  window.addEventListener('blur', () => {
+    modCtrl = modShift = modAlt = false;
+    navKeys.clear();
+    syncModUI();
+  });
+  canvas.addEventListener('wheel', e => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    cancelFocusAnim();
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    const dist = camera.position.distanceTo(controls.target);
+    const step = Math.max(0.35, Math.min(4.5, dist * 0.14)) * (e.deltaY < 0 ? 1 : -1);
+    const delta = dir.multiplyScalar(step);
+    if (camera.position.y + delta.y < -6) delta.y = -6 - camera.position.y;
+    camera.position.add(delta);
+    controls.target.add(delta);
+    syncPolarLimit();
+    updateCompass();
+    render();
+    save();
+  }, { passive: false, capture: true });
 
   const span = Math.max(X1 - X0, Z1 - Z0);
   function view(kind) {
@@ -2193,18 +2938,98 @@
     const m = Math.round(((h % 24) + 24) % 24 * 60);
     return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   };
+  noPick(tags);
+
+  // ---- Per-Space Lighting UI Builder, State & Controller (ON/OFF per room + Cálido/Frío) ----
+  (() => {
+    const host = $('spaceList');
+    let curSec = null, listEl = null;
+    for (const def of SPACE_DEFS) {
+      if (def.sec !== curSec) {
+        curSec = def.sec;
+        const hd = document.createElement('div');
+        hd.className = 'zsec';
+        hd.textContent = curSec;
+        host.appendChild(hd);
+        listEl = document.createElement('div');
+        listEl.className = 'zlist';
+        host.appendChild(listEl);
+      }
+      const Z = ZONES[def.key];
+      const row = document.createElement('div');
+      row.className = 'zitem';
+      const lbl = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.id = `z_${def.key}`; cb.checked = true;
+      lbl.appendChild(cb);
+      lbl.appendChild(document.createTextNode(' ' + def.name));
+      const meta = document.createElement('span');
+      meta.className = 'zmeta';
+      if (!def.house) {
+        meta.textContent = 'Entorno';
+      } else if (def.area) {
+        const aTxt = (def.area % 1 === 0 ? def.area.toFixed(0) : def.area.toFixed(1).replace('.', ',')) + ' m²';
+        meta.textContent = `${aTxt} · ${Z.watts} W`;
+        row.title = `${def.name}: ${aTxt} · ${Z.watts} W LED (~${Math.round(Z.watts * 95)} lm)`;
+      } else {
+        meta.textContent = `${Z.watts} W`;
+        row.title = `${def.name}: ${Z.watts} W LED`;
+      }
+      row.appendChild(lbl);
+      row.appendChild(meta);
+      listEl.appendChild(row);
+    }
+  })();
+
+  const TONES = {
+    warm: { label: 'Cálido 3000 K', col: new THREE.Color(1.00, 0.80, 0.54), lens: 0xffebb8, win: 0xf2c276 },
+    cool: { label: 'Frío 5000 K',   col: new THREE.Color(0.86, 0.93, 1.00), lens: 0xeef6ff, win: 0xd4e8ff },
+  };
+  const STREET_COL = new THREE.Color(1.00, 0.76, 0.42);
+  const totalHouseInstalledW = SPACE_DEFS.filter(s => s.house).reduce((sum, s) => sum + ZONES[s.key].watts, 0);
+  const totalInteriorInstalledW = SPACE_DEFS.filter(s => s.interior).reduce((sum, s) => sum + ZONES[s.key].watts, 0);
+
+  const defaultLightState = () => ({
+    override: null,           // null = auto (night/twilight), true = force ON, false = force OFF
+    tone: 'warm',             // 'warm' (3000 K) | 'cool' (5000 K)
+    zones: Object.fromEntries(ZONE_KEYS.map(k => [k, true]))
+  });
+  let lightState = defaultLightState();
+
+  function syncLightUI(masterActive, activeHouseW) {
+    for (const k of ZONE_KEYS) {
+      const cb = $(`z_${k}`);
+      if (cb) cb.checked = !!lightState.zones[k];
+    }
+    const btn = $('btnAllLights');
+    btn.textContent = masterActive ? 'Apagar todas' : 'Prender todas';
+    btn.className = masterActive ? 'off' : 'primary';
+    $('wattTxt').textContent = `${Math.round(activeHouseW)} W LED`;
+    for (const b of document.querySelectorAll('.tones button')) {
+      b.classList.toggle('on', b.dataset.tone === lightState.tone);
+    }
+    const toneInfo = TONES[lightState.tone] || TONES.warm;
+    if (activeHouseW > 0) {
+      const kwhMonth = (activeHouseW * 4 * 30 / 1000).toFixed(1).replace('.', ',');
+      $('wattMeta').textContent = `Encendido: ${Math.round(activeHouseW)} W / ${totalHouseInstalledW} W (~${kwhMonth} kWh/mes a 4 h/noche) · ${toneInfo.label}`;
+    } else {
+      $('wattMeta').textContent = `Luces apagadas · Potencia LED instalada en casa: ${totalHouseInstalledW} W (~95 lm/W según m²).`;
+    }
+  }
+
   let prevTone = null;
-  function apply() {                            // checkboxes + sun time/season are the whole state
+  function apply() {                            // checkboxes + sun time/season + per-space lighting
     const real = $('real').checked, roof = $('roof').checked, hq = real && $('hq').checked;
     const solar = lastSolar = solarPos(sunHour, season);
     const elDeg = solar.el * 180 / Math.PI;
     const isNight = elDeg < -2, isGold = !isNight && elDeg < 14;
-    const lightsOn = real && ($('night').checked || elDeg < 3);
+    const autoLights = $('night').checked || elDeg < 3;
+    const masterActive = real && (lightState.override !== null ? lightState.override : autoLights);
     $('hour').value = sunHour;
     $('hourTxt').textContent = fmtHour(sunHour);
     const azDeg = solar.az * 180 / Math.PI;
     const dir = DIRS[Math.round(azDeg / 45) % 8];
-    $('sunInfo').textContent = isNight ? 'Noche · luces ON' : `Sol ${Math.round(elDeg)}° ${dir}${isGold ? (sunHour < 13 ? ' · amanecer' : ' · atardecer') : ''}`;
+    $('sunInfo').textContent = isNight ? (masterActive ? 'Noche · luces ON' : 'Noche · luces OFF') : `Sol ${Math.round(elDeg)}° ${dir}${isGold ? (sunHour < 13 ? ' · amanecer' : ' · atardecer') : ''}`;
     for (const b of document.querySelectorAll('.seasons button')) b.classList.toggle('on', b.dataset.s === season);
 
     planView.visible = !real;
@@ -2214,10 +3039,37 @@
     aoGroup.visible = hq;
     physSky.visible = hq;
     tags.visible = $('tags').checked;
-    nightLights.visible = lightsOn;
-    roofNightLights.visible = lightsOn && roof;
-    for (const d of dynLights) d.light.intensity = lightsOn ? d.power : 0;
     for (const sp of tags.children) sp.position.y = (roof ? 3.3 : H) + 0.5;
+
+    // Apply per-space ON/OFF state & warm/cool color temperature
+    const toneSpec = TONES[lightState.tone] || TONES.warm;
+    let activeHouseW = 0, activeInteriorW = 0, anyLightOn = false;
+    for (const k of ZONE_KEYS) {
+      const Z = ZONES[k];
+      const on = masterActive && !!lightState.zones[k];
+      const c = Z.tintable ? toneSpec.col : STREET_COL;
+      if (on) anyLightOn = true;
+      Z.group.visible = on;
+      Z.roofGroup.visible = on && roof;
+      Z.washMat.color.copy(c);
+      Z.poolMat.color.copy(c);
+      Z.bolPoolMat.color.copy(c);
+      Z.bolConeMat.color.copy(c);
+      Z.cutWashMat.color.copy(c);
+      Z.haloMat.color.copy(c);
+      Z.ledMat.color.copy(c).multiplyScalar(1.08);
+      Z.lensMat.color.set(on ? (Z.tintable ? toneSpec.lens : 0xffdf9e) : 0x55524c);
+      Z.lensMat.emissive.copy(on ? c : new THREE.Color(0x000000));
+      Z.lensMat.emissiveIntensity = on ? (hq ? 3.4 : 2.5) : 0;
+      for (const dl of Z.lights) {
+        dl.light.intensity = on ? dl.power : 0;
+        dl.light.color.copy(dl.tintable ? toneSpec.col : STREET_COL);
+      }
+      if (on && Z.house) activeHouseW += Z.watts;
+      if (on && Z.interior) activeInteriorW += Z.watts;
+    }
+    syncLightUI(masterActive && anyLightOn, activeHouseW);
+
     if (hq) {
       physSky.material.uniforms.uSun.value.copy(solar.vec);
       physSky.material.uniforms.uSunEl.value = solar.el;
@@ -2279,23 +3131,22 @@
     const P = hq ? loadRealPbr() : null;
     const tone = real ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
     renderer.toneMapping = tone;
-    wallMat.color.set(real ? (hq ? 0xf2ece0 : 0xd8ccb2) : 0xf3f0e9);     // "terminación final color hueso"
+    wallMat.color.set(real ? (hq ? 0xf2ece0 : 0xd8ccb2) : 0xf3f0e9);
     wallMat.map = real ? (hq && P && P.stucco && P.stucco.d ? P.stucco.d : stuccoTex) : null;
     wallMat.normalMap = real ? (hq && P && P.stucco && P.stucco.n ? P.stucco.n : stuccoNorm) : null;
     wallMat.roughnessMap = hq && P && P.stucco && P.stucco.r ? P.stucco.r : null;
     wallMat.normalScale.set(hq ? 0.45 : 0.55, hq ? 0.45 : 0.55);
     wallMat.needsUpdate = true;
-    cutMat.color.set(real ? 0xc4b9a2 : 0x343a40);      // plan view: dark top reads as the section cut
-    glassMat.color.set(lightsOn ? 0xf2c276 : 0x9cc3d8);
-    glassMat.emissive.set(lightsOn ? 0xe69238 : 0x000000);
-    glassMat.emissiveIntensity = lightsOn ? (hq ? 0.44 : 0.32) : 0;
-    glassMat.opacity = lightsOn ? 0.54 : (real ? 0.5 : 0.38);
-    lensMat.color.set(lightsOn ? 0xffebb8 : 0x55524c);
-    lensMat.emissive.set(lightsOn ? 0xffc062 : 0x000000);
-    lensMat.emissiveIntensity = lightsOn ? (hq ? 3.8 : 2.8) : 0;
-    if (carDrlMat) carDrlMat.emissiveIntensity = lightsOn ? (hq ? 2.4 : 1.8) : 0.75;
-    if (carClawMat) carClawMat.emissiveIntensity = lightsOn ? (hq ? 1.35 : 1.15) : 0.45;
-    if (tone !== prevTone) {                           // only recompile shaders when toneMapping mode flips (60 fps slider!)
+    cutMat.color.set(real ? 0xc4b9a2 : 0x343a40);
+    // Exterior window glow reacts to active interior rooms & warm/cool tone
+    const winGlow = totalInteriorInstalledW > 0 ? activeInteriorW / totalInteriorInstalledW : 0;
+    glassMat.color.set(winGlow > 0.05 ? toneSpec.win : 0x9cc3d8);
+    glassMat.emissive.copy(winGlow > 0.05 ? toneSpec.col : new THREE.Color(0x000000));
+    glassMat.emissiveIntensity = winGlow > 0.05 ? (hq ? 0.36 : 0.25) * Math.min(1, winGlow * 1.15) : 0;
+    glassMat.opacity = winGlow > 0.05 ? (0.42 + 0.14 * Math.min(1, winGlow)) : (real ? 0.5 : 0.38);
+    if (carDrlMat) carDrlMat.emissiveIntensity = anyLightOn ? (hq ? 2.4 : 1.8) : 0.75;
+    if (carClawMat) carClawMat.emissiveIntensity = anyLightOn ? (hq ? 1.35 : 1.15) : 0.45;
+    if (tone !== prevTone) {
       prevTone = tone;
       scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
     }
@@ -2303,18 +3154,165 @@
     render();
     save();
   }
-  // Remember what the user was looking at (checkboxes + sun + camera) across reloads, in this browser only.
+
+  // ---- Click-to-Inspect 3D Element Dimensions & Technical Specs ----
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let selHelper = null, selTarget = null;
+  function clearSelection() {
+    if (selHelper) { scene.remove(selHelper); selHelper.geometry.dispose(); selHelper.material.dispose(); selHelper = null; }
+    selTarget = null;
+    $('inspector').hidden = true;
+    render();
+  }
+  const fmtM = v => (v < 0.1 ? v.toFixed(3) : v.toFixed(2)).replace('.', ',') + ' m';
+  const fmtCm = v => `${(v * 100).toFixed(v < 0.1 ? 1 : 0).replace('.', ',')} cm`;
+  function computeWorldBox(root) {
+    root.updateWorldMatrix(true, true);
+    const box = new THREE.Box3();
+    const tmpBox = new THREE.Box3();
+    const instM = new THREE.Matrix4();
+    const worldM = new THREE.Matrix4();
+    root.traverse(o => {
+      if (!o.visible || !o.geometry) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      if (!o.geometry.boundingBox) return;
+      if (o.isInstancedMesh) {
+        for (let i = 0; i < o.count; i++) {
+          o.getMatrixAt(i, instM);
+          worldM.multiplyMatrices(o.matrixWorld, instM);
+          tmpBox.copy(o.geometry.boundingBox).applyMatrix4(worldM);
+          box.union(tmpBox);
+        }
+      } else if (o.isMesh) {
+        tmpBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+        box.union(tmpBox);
+      }
+    });
+    if (box.isEmpty()) box.setFromObject(root);
+    return box;
+  }
+  function showInspector(targetObj, info) {
+    if (selTarget === targetObj) { clearSelection(); return; }
+    if (selHelper) { scene.remove(selHelper); selHelper.geometry.dispose(); selHelper.material.dispose(); selHelper = null; }
+    selTarget = targetObj;
+    const box = computeWorldBox(targetObj);
+    const size = new THREE.Vector3(); box.getSize(size);
+    const pad = 0.015;
+    const hGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(Math.max(size.x, 0.04) + pad, Math.max(size.y, 0.04) + pad, Math.max(size.z, 0.04) + pad));
+    const hMat = new THREE.LineBasicMaterial({ color: 0x00d8ff, transparent: true, opacity: 0.70, depthTest: true });
+    selHelper = new THREE.LineSegments(hGeo, hMat);
+    const ctr = new THREE.Vector3(); box.getCenter(ctr);
+    selHelper.position.copy(ctr);
+    scene.add(selHelper);
+
+    const w = info && Number.isFinite(info.w) ? info.w : Math.max(size.x, size.z);
+    const h = info && Number.isFinite(info.h) ? info.h : size.y;
+    const d = info && Number.isFinite(info.d) ? info.d : Math.min(size.x, size.z);
+    const y0 = info && Number.isFinite(info.y0) ? info.y0 : box.min.y;
+    const y1 = info && Number.isFinite(info.y1) ? info.y1 : box.max.y;
+    $('insCat').textContent = (info && info.cat) || 'Elemento 3D';
+    $('insTitle').textContent = (info && info.name) || 'Componente arquitectónico';
+    $('insW').textContent = fmtM(w); $('insWcm').textContent = fmtCm(w);
+    $('insH').textContent = fmtM(h); $('insHcm').textContent = fmtCm(h);
+    $('insD').textContent = fmtM(d); $('insDcm').textContent = fmtCm(d);
+    const sgn = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2).replace('.', ',') + ' m';
+    $('insElev').textContent = `Nivel NPT: ${sgn(y0)} → ${sgn(y1)}`;
+    const area = w * h;
+    $('insExtra').textContent = area >= 0.05 ? `Sup. frontal: ${area.toFixed(2).replace('.', ',')} m²` : '';
+    const notes = (info && info.notes && info.notes.length) ? info.notes : [`Volumen envolvente: ${(w * h * d).toFixed(3).replace('.', ',')} m³`];
+    const meta = $('insMeta');
+    meta.innerHTML = '';
+    for (const line of notes) {
+      const div = document.createElement('div');
+      div.textContent = '• ' + line;
+      meta.appendChild(div);
+    }
+    $('inspector').hidden = false;
+    render();
+  }
+  function isVisibleChain(obj) {
+    let c = obj;
+    while (c) { if (!c.visible) return false; c = c.parent; }
+    return true;
+  }
+  function findTaggedAncestor(obj) {
+    let c = obj;
+    while (c && c !== world && c !== scene) {
+      if (c.userData && c.userData.info) return c;
+      c = c.parent;
+    }
+    return null;
+  }
+  let downPt = null;
+  canvas.addEventListener('pointerdown', e => { if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) downPt = [e.clientX, e.clientY]; });
+  canvas.addEventListener('pointerup', e => {
+    if (e.button !== 0 || !downPt) return;
+    const distPx = Math.hypot(e.clientX - downPt[0], e.clientY - downPt[1]);
+    downPt = null;
+    if (distPx > 5 || e.ctrlKey || e.metaKey || e.shiftKey) return;   // orbiting or panning, not clicking
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(world.children, true);
+    for (const hit of hits) {
+      const o = hit.object;
+      if (!isVisibleChain(o) || o.isSprite || (o.userData && o.userData.noPick)) continue;
+      const tagged = findTaggedAncestor(o);
+      if (tagged) { showInspector(tagged, tagged.userData.info); return; }
+    }
+    clearSelection();
+  });
+  canvas.addEventListener('dblclick', e => {
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(world.children, true);
+    let pt = null;
+    for (const hit of hits) {
+      const o = hit.object;
+      if (!isVisibleChain(o) || o.isSprite || (o.userData && o.userData.noPick)) continue;
+      pt = hit.point.clone();
+      break;
+    }
+    if (!pt) return;
+    cancelFocusAnim();
+    const startTarget = controls.target.clone();
+    const startPos = camera.position.clone();
+    const shift = pt.clone().sub(startTarget);
+    const endPos = startPos.clone().add(shift);
+    if (endPos.y < pt.y + 0.5) endPos.y = pt.y + 0.5;
+    const t0 = performance.now(), dur = 260;
+    const anim = now => {
+      const u = Math.min(1, (now - t0) / dur);
+      const k = 1 - Math.pow(1 - u, 3);
+      controls.target.lerpVectors(startTarget, pt, k);
+      camera.position.lerpVectors(startPos, endPos, k);
+      syncPolarLimit();
+      updateCompass();
+      render();
+      if (u < 1) focusAnim = requestAnimationFrame(anim);
+      else { focusAnim = 0; save(); }
+    };
+    focusAnim = requestAnimationFrame(anim);
+  });
+  $('insClose').addEventListener('click', clearSelection);
+  window.addEventListener('keydown', e => { if (e.key === 'Escape') clearSelection(); });
+
+  // Remember what the user was looking at (checkboxes + sun + lighting + camera) across reloads, in this browser only.
   const KEY = 'casa-3d:view', BOXES = ['real', 'hq', 'roof', 'tags', 'night'];
   let saving = 0;
   function save() {
-    clearTimeout(saving);                       // debounced: dragging fires many changes
+    clearTimeout(saving);
     saving = setTimeout(() => {
-      const s = { pos: camera.position.toArray(), target: controls.target.toArray(), hour: sunHour, season };
+      const s = { pos: camera.position.toArray(), target: controls.target.toArray(), hour: sunHour, season, lightState };
       for (const id of BOXES) s[id] = $(id).checked;
-      try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* storage blocked: nothing is remembered */ }
+      try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* storage blocked */ }
     }, 300);
   }
-  function restore() {                          // false when nothing usable is stored
+  function restore() {
     let s;
     try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { return false; }
     const point = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
@@ -2323,6 +3321,16 @@
     if (Number.isFinite(s.hour)) sunHour = Math.max(0, Math.min(24, s.hour));
     else if (s.night) sunHour = 21.5;
     if (s.season && SEASONS[s.season]) season = s.season;
+    if (s.lightState && typeof s.lightState === 'object') {
+      const ls = defaultLightState();
+      if (s.lightState.override === true || s.lightState.override === false || s.lightState.override === null) ls.override = s.lightState.override;
+      if (s.lightState.tone === 'warm' || s.lightState.tone === 'cool') ls.tone = s.lightState.tone;
+      if (s.lightState.zones) for (const k of ZONE_KEYS) {
+        const z = s.lightState.zones[k];
+        if (typeof z === 'boolean') ls.zones[k] = z;
+      }
+      lightState = ls;
+    }
     apply();
     camera.position.fromArray(s.pos);
     controls.target.fromArray(s.target);
@@ -2335,10 +3343,12 @@
     $('real').checked = $('hq').checked = $('roof').checked = $('night').checked = false;
     $('tags').checked = true;
     sunHour = 15.5; season = 'equinox';
+    lightState = defaultLightState();
+    clearSelection();
     apply();
     view();
   }
-  $('real').addEventListener('change', () => {  // sensible companions for each mode; both stay adjustable
+  $('real').addEventListener('change', () => {
     $('roof').checked = $('real').checked;
     $('tags').checked = !$('real').checked;
     if (!$('real').checked) $('night').checked = $('hq').checked = false;
@@ -2360,8 +3370,38 @@
     const elDeg = solarPos(sunHour, season).el * 180 / Math.PI;
     if (on && elDeg >= 2) sunHour = 21.5;
     if (!on && elDeg < 2) sunHour = 15.5;
+    lightState.override = null;
     apply();
   });
+  $('btnAllLights').addEventListener('click', () => {
+    const elDeg = solarPos(sunHour, season).el * 180 / Math.PI;
+    const autoLights = $('night').checked || elDeg < 3;
+    const curOn = $('real').checked && (lightState.override !== null ? lightState.override : autoLights) && ZONE_KEYS.some(k => lightState.zones[k]);
+    if (!curOn) {
+      if (!$('real').checked) { $('real').checked = $('roof').checked = true; $('tags').checked = false; }
+      lightState.override = true;
+      for (const k of ZONE_KEYS) lightState.zones[k] = true;
+    } else {
+      lightState.override = false;
+    }
+    apply();
+  });
+  for (const b of document.querySelectorAll('.tones button')) {
+    b.addEventListener('click', () => {
+      if (!$('real').checked) { $('real').checked = $('roof').checked = true; $('tags').checked = false; }
+      lightState.tone = b.dataset.tone === 'cool' ? 'cool' : 'warm';
+      apply();
+    });
+  }
+  for (const k of ZONE_KEYS) {
+    $(`z_${k}`).addEventListener('change', () => {
+      if (!$('real').checked) { $('real').checked = $('roof').checked = true; $('tags').checked = false; }
+      lightState.zones[k] = $(`z_${k}`).checked;
+      if (lightState.zones[k] && lightState.override === false) lightState.override = true;
+      else if (lightState.zones[k] && lightState.override === null && solarPos(sunHour, season).el * 180 / Math.PI >= 3) lightState.override = true;
+      apply();
+    });
+  }
   $('hour').addEventListener('input', () => {
     sunHour = parseFloat($('hour').value);
     if (!$('real').checked) {
@@ -2369,6 +3409,7 @@
       $('tags').checked = false;
     }
     $('night').checked = solarPos(sunHour, season).el * 180 / Math.PI < 3;
+    lightState.override = null;
     apply();
   });
   for (const b of document.querySelectorAll('.seasons button')) {

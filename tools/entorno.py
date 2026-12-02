@@ -16,8 +16,16 @@ model = json.load(open(model_path, encoding="utf-8"))
 cfg = json.load(open(cfg_path, encoding="utf-8"))
 site = model["site"]
 raw = open(cfg_path.replace("\\", "/").rsplit("/", 1)[0] + "/" + cfg["image"], "rb").read()
-assert raw[:8] == b"\x89PNG\r\n\x1a\n", "photo must be a PNG"
-width, height = struct.unpack(">II", raw[16:24])
+if raw[:8] == b"\x89PNG\r\n\x1a\n":
+    mime = "image/png"
+    width, height = struct.unpack(">II", raw[16:24])
+elif raw[:2] == b"\xff\xd8":
+    mime = "image/jpeg"
+    from PIL import Image
+    import io
+    width, height = Image.open(io.BytesIO(raw)).size
+else:
+    raise AssertionError("photo must be PNG or JPEG")
 
 # least-squares similarity px = a * sheet + b (both x right / y down, so no mirror)
 pairs = [(complex(*site["lot"][int(i)]), complex(*p)) for i, p in cfg["corners"].items()]
@@ -37,9 +45,9 @@ to_m = lambda x, y: ((complex(x, y) - b) / a)
 turn = cmath.phase(a)
 
 site["around"] = {
-    "src": "data:image/png;base64," + base64.b64encode(raw).decode(), "size": [width, height],
+    "src": f"data:{mime};base64," + base64.b64encode(raw).decode(), "size": [width, height],
     "a": [round(a.real, 5), round(a.imag, 5)], "b": [round(b.real, 2), round(b.imag, 2)],
-    "marks": list(cfg["corners"].values()),                    # the red marks themselves: the viewer patches them out
+    "marks": [] if cfg.get("no_marks") else list(cfg["corners"].values()),   # red marks patched out by viewer if present
     "houses": [[round(to_m(x, y).real, 2), round(to_m(x, y).imag, 2), round(w / abs(a), 2), round(d / abs(a), 2),
                 round(math.radians(deg) - turn, 4), h] for x, y, w, d, deg, h in cfg["houses"]],
     "trees": [[round(to_m(x, y).real, 2), round(to_m(x, y).imag, 2), round(r / abs(a), 2)] for x, y, r in cfg["trees"]],
