@@ -1446,16 +1446,16 @@
     mottle(g, 1400, ['#2c241d', '#493e33', '#56493d', '#312922'], [1, 4], [0.35, 0.75], true);
     mottle(g, 90, ['#7f786e', '#666058', '#928a7d'], [2, 5], [0.45, 0.85], true);
   });
-  const washTex = (() => {                                 // parabolic architectural light cone (bright at top, fanning down)
+  const washTex = (() => {                                 // parabolic architectural light cone (crisp warm beam, realistic falloff)
     const [c, g] = sheet(128, 256);
     for (let y = 0; y < 256; y++) {
-      const t = y / 255, half = 12 + Math.pow(t, 0.72) * 52, a = Math.pow(1 - t, 1.55) * 0.92;
+      const t = y / 255, half = 9 + Math.pow(t, 0.78) * 38, a = Math.pow(1 - t, 1.85) * 0.82;
       const grad = g.createLinearGradient(64 - half, y, 64 + half, y);
-      grad.addColorStop(0, 'rgba(255,180,90,0)');
-      grad.addColorStop(0.28, `rgba(255,202,126,${(a * 0.65).toFixed(3)})`);
-      grad.addColorStop(0.5, `rgba(255,232,182,${a.toFixed(3)})`);
-      grad.addColorStop(0.72, `rgba(255,202,126,${(a * 0.65).toFixed(3)})`);
-      grad.addColorStop(1, 'rgba(255,180,90,0)');
+      grad.addColorStop(0, 'rgba(255,168,78,0)');
+      grad.addColorStop(0.28, `rgba(255,192,110,${(a * 0.62).toFixed(3)})`);
+      grad.addColorStop(0.5, `rgba(255,224,168,${a.toFixed(3)})`);
+      grad.addColorStop(0.72, `rgba(255,192,110,${(a * 0.62).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(255,168,78,0)');
       g.fillStyle = grad; g.fillRect(0, y, 128, 1);
     }
     return texture(c);
@@ -1463,10 +1463,10 @@
   const glowTex = (() => {                                 // soft radial warm pool / halo for downlights & bollards
     const [c, g] = sheet(128, 128);
     const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    grad.addColorStop(0, 'rgba(255,236,192,.95)');
-    grad.addColorStop(0.32, 'rgba(255,198,118,.52)');
-    grad.addColorStop(0.68, 'rgba(255,168,78,.16)');
-    grad.addColorStop(1, 'rgba(255,150,60,0)');
+    grad.addColorStop(0, 'rgba(255,226,172,.88)');
+    grad.addColorStop(0.30, 'rgba(255,188,104,.44)');
+    grad.addColorStop(0.64, 'rgba(255,156,66,.12)');
+    grad.addColorStop(1, 'rgba(255,140,50,0)');
     g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
     return texture(c);
   })();
@@ -1513,8 +1513,8 @@
   const walnutMat = new THREE.MeshStandardMaterial({ color: 0x6c4f35, roughness: 0.65, envMapIntensity: 0.7 });
   const soilMat = new THREE.MeshStandardMaterial({ map: soilTex, roughness: 1, envMapIntensity: 0.35 });
   const lensMat = new THREE.MeshStandardMaterial({ color: 0x55524c, roughness: 0.25 });   // glowing warm at night
-  const washMat = new THREE.MeshBasicMaterial({ map: washTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.62, side: THREE.DoubleSide });
-  const poolMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.42, side: THREE.DoubleSide });
+  const washMat = new THREE.MeshBasicMaterial({ map: washTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.48, side: THREE.DoubleSide });
+  const poolMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.30, side: THREE.DoubleSide });
   const cutMat = new THREE.MeshStandardMaterial({ roughness: 0.9 });       // top face of the walls
   const glassMat = new THREE.MeshStandardMaterial({ color: 0x9cc3d8, roughness: 0.03, metalness: 0.15, transparent: true, opacity: 0.38, depthWrite: false, envMapIntensity: 2.6 });
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x24282d, roughness: 0.38, metalness: 0.72, envMapIntensity: 1.2 });  // "carpintería de aluminio"
@@ -1803,6 +1803,7 @@
     if (x > 16.2 && x < 16.9 && z > 31.6 && z < 32.4 && w < 0.45 && d < 0.45) continue;  // central carport column removed per owner (steel-frame clear span)
     block(world, capped, [x, z, w, d, 0, H]);
   }
+  block(world, capped, [16.473, 26.087, 3.233, 0.165, 0, H]);          // carport-to-quincho dividing wall (between columns x=16.55..19.63 at z=26.17)
   for (const o of D.openings) {
     const [x, z, w, d, sill, head, glazed, type] = o, len = Math.max(w, d), thick = Math.min(w, d);
     if (H - head > 0.01) block(world, capped, [x, z, w, d, head, H]);
@@ -2356,24 +2357,13 @@
     function downlight(x, z, y) {
       const tr = new THREE.Mesh(trimGeo, fixMat); tr.position.set(x, y, z); roofFixtures.add(tr);
       const bl = new THREE.Mesh(bulbGeo, lensMat); bl.position.set(x, y - 0.004, z); roofFixtures.add(bl);
-      const pl = new THREE.Mesh(poolGeo, poolMat); pl.position.set(x, 0.018, z); pl.scale.setScalar(2.6);
-      const halo = new THREE.Mesh(poolGeo, poolMat); halo.position.set(x, y - 0.02, z); halo.scale.setScalar(0.65);
+      const pl = new THREE.Mesh(poolGeo, poolMat); pl.position.set(x, 0.018, z); pl.scale.setScalar(2.0);
+      const halo = new THREE.Mesh(poolGeo, poolMat); halo.position.set(x, y - 0.02, z); halo.scale.setScalar(0.50);
       roofNightLights.add(pl, halo);
     }
     downlight(12.80, 29.45, 2.62);                    // over entrance door P1
     for (const [x, z] of [[14.6, 21.7], [16.5, 21.7], [14.6, 24.4], [16.5, 24.4]]) downlight(x, z, 2.55);   // quincho
     for (const [x, z] of [[15.0, 27.6], [18.1, 27.6], [15.0, 30.6], [18.1, 30.6]]) downlight(x, z, 2.55);   // carport
-
-    // Planter uplights (3 low warm spotlights hidden among the shrubs washing the stone wall behind)
-    for (const ux of [9.0, 10.18, 11.35]) {
-      const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.09, 10), fixMat);
-      sp.position.set(ux, 0.51, 29.42); realView.add(sp);
-      const gl = new THREE.Mesh(washUpGeo, washMat);
-      gl.position.set(ux, 1.15, 29.07); gl.scale.set(1.15, 1.15, 1); gl.rotation.z = Math.PI;
-      const pl = new THREE.Mesh(poolGeo, poolMat);
-      pl.position.set(ux, 0.56, 29.48); pl.scale.setScalar(1.05);
-      nightLights.add(gl, pl);
-    }
 
     // Driveway bollards along both sides of the access ramp from carport up to the street
     const bolPostGeo = new THREE.BoxGeometry(0.09, 0.55, 0.09);
@@ -2387,47 +2377,44 @@
         const lens = new THREE.Mesh(bolLensGeo, lensMat); lens.position.set(bx, gy + 0.44, bz); realView.add(lens);
         const pl = new THREE.Mesh(poolGeo, poolMat);
         pl.position.set(bx + (bx < (DRIVE.x0 + DRIVE.x1) / 2 ? 0.35 : -0.35), groundAt(bx, bz) + 0.08, bz);
-        pl.scale.setScalar(2.1);
+        pl.scale.setScalar(1.45);
         nightLights.add(pl);
       }
     }
 
-    // Subtle warm LED "luces de corte" (continuous linear ribbon + soft downward stone wash) + deck railing/pergola + stepped stone terraces
-    const ledMat = new THREE.MeshBasicMaterial({ color: 0xffe0a3 });
+    // Subtle warm LED "luces de corte" along the house stucco-to-stone basamento joint & deck rim (planters & steps left dark/natural)
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0xf2bf74 });
     const cutWashTex = (() => {
       const [c, g] = sheet(32, 128);
       const gr = g.createLinearGradient(0, 0, 0, 128);
-      gr.addColorStop(0, 'rgba(255,214,132,.88)');
-      gr.addColorStop(0.22, 'rgba(255,186,92,.48)');
-      gr.addColorStop(0.60, 'rgba(255,158,64,.14)');
-      gr.addColorStop(1, 'rgba(255,140,48,0)');
+      gr.addColorStop(0, 'rgba(255,204,118,.76)');
+      gr.addColorStop(0.24, 'rgba(255,176,82,.38)');
+      gr.addColorStop(0.62, 'rgba(255,148,54,.10)');
+      gr.addColorStop(1, 'rgba(255,134,42,0)');
       g.fillStyle = gr; g.fillRect(0, 0, 32, 128);
       return texture(c);
     })();
-    const cutWashMat = new THREE.MeshBasicMaterial({ map: cutWashTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.72, side: THREE.DoubleSide });
+    const cutWashMat = new THREE.MeshBasicMaterial({ map: cutWashTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.40, side: THREE.DoubleSide });
     const cutWashGeo = new THREE.PlaneGeometry(1, 1);
-    function cutLed(x0, z0, x1, z1, y, nx, nz, washH = 0.68) {
+    function cutLed(x0, z0, x1, z1, y, nx, nz, washH = 0.48) {
       const len = Math.hypot(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, ry = Math.atan2(nx, nz);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.028, 0.026), ledMat);
-      bar.position.set(mx + nx * 0.018, y, mz + nz * 0.018); bar.rotation.y = ry;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.018, 0.018), ledMat);
+      bar.position.set(mx + nx * 0.014, y, mz + nz * 0.014); bar.rotation.y = ry;
       const ws = new THREE.Mesh(cutWashGeo, cutWashMat);
-      ws.position.set(mx + nx * 0.032, y - washH / 2, mz + nz * 0.032); ws.scale.set(len, washH, 1); ws.rotation.y = ry;
+      ws.position.set(mx + nx * 0.026, y - washH / 2, mz + nz * 0.026); ws.scale.set(len, washH, 1); ws.rotation.y = ry;
       nightLights.add(bar, ws);
     }
 
-    // Continuous LED cut-line along the stucco-to-stone basamento joint (y = -0.185) around visible sloped facades
-    cutLed(12.25, 5.93, 15.15, 5.93, -0.185, 0, -1, 0.78);             // North vestidor
-    cutLed(15.15, 5.54, 17.86, 5.54, -0.185, 0, -1, 0.78);             // North main bathroom
-    cutLed(12.25, 5.93, 12.25, 13.60, -0.185, -1, 0, 0.78);            // West vestidor / bedroom / corridor
-    cutLed(8.31, 20.46, 8.31, 26.80, -0.185, -1, 0, 0.55);             // West comedor / estar (where slope drops)
-    cutLed(17.86, 5.54, 17.86, 8.47, -0.185, 1, 0, 0.78);              // East bathroom
-    cutLed(17.21, 8.47, 17.21, 12.57, -0.185, 1, 0, 0.78);             // East bedroom
-    cutLed(16.76, 12.57, 16.76, 18.92, -0.185, 1, 0, 0.78);            // East offices
-    cutLed(16.31, 18.92, 16.31, 20.34, -0.185, 1, 0, 0.72);            // East service bath
-    cutLed(17.71, 20.34, 17.71, 26.10, -0.185, 1, 0, 0.65);            // East quincho
-    // Front planter under-coping LED cut-line
-    cutLed(px0, pz0 + pd, px0 + pw, pz0 + pd, py1 - 0.015, 0, 1, 0.45);
-    cutLed(px0, pz0, px0, pz0 + pd, py1 - 0.015, -1, 0, 0.45);
+    // Subtle LED cut-line along the stucco-to-stone basamento joint (y = -0.185) around visible sloped facades
+    cutLed(12.25, 5.93, 15.15, 5.93, -0.185, 0, -1, 0.48);             // North vestidor
+    cutLed(15.15, 5.54, 17.86, 5.54, -0.185, 0, -1, 0.48);             // North main bathroom
+    cutLed(12.25, 5.93, 12.25, 13.60, -0.185, -1, 0, 0.48);            // West vestidor / bedroom / corridor
+    cutLed(8.31, 20.46, 8.31, 26.80, -0.185, -1, 0, 0.42);             // West comedor / estar (where slope drops)
+    cutLed(17.86, 5.54, 17.86, 8.47, -0.185, 1, 0, 0.48);              // East bathroom
+    cutLed(17.21, 8.47, 17.21, 12.57, -0.185, 1, 0, 0.48);             // East bedroom
+    cutLed(16.76, 12.57, 16.76, 18.92, -0.185, 1, 0, 0.48);            // East offices
+    cutLed(16.31, 18.92, 16.31, 20.34, -0.185, 1, 0, 0.46);            // East service bath
+    cutLed(17.71, 20.34, 17.71, 26.10, -0.185, 1, 0, 0.44);            // East quincho
 
     // Deck upgrades: low-profile tempered glass railings with matte-black metallic separator posts, cantilevered dark timber pergola & LED rim
     const railMetalMat = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.36, metalness: 0.76, envMapIntensity: 1.25 });
@@ -2469,8 +2456,8 @@
 
     if (D.fittings && D.fittings.deck) {
       const [dx, dz, dw, dd] = D.fittings.deck;
-      cutLed(dx, dz, dx, dz + dd, -0.145, -1, 0, 0.68);                // deck west LED cut-line
-      cutLed(dx, dz, dx + dw, dz, -0.145, 0, -1, 0.68);                // deck north LED cut-line
+      cutLed(dx, dz, dx, dz + dd, -0.145, -1, 0, 0.45);                // deck west LED cut-line
+      cutLed(dx, dz, dx + dw, dz, -0.145, 0, -1, 0.45);                // deck north LED cut-line
       // Low-profile tempered glass railing with matte-black metallic separators along deck drop-off edges (west + north)
       addGlassRailing([
         { axis: 'z', fixed: dx + 0.04, s0: dz + 0.04, s1: 17.59, bays: 3 },
@@ -2511,32 +2498,19 @@
         block(realView, stoneMat, [tr.x0, tr.z0 + tr.d - wt, tr.w, wt, yBot, tr.top], 1.45);
         const ix0 = tr.x0 + (tr.ledW ? wt : 0), iw = tr.w - (tr.ledW ? wt : 0) - (tr.ledE ? wt : 0);
         block(realView, soilMat, [ix0, tr.z0 + (tr.ledN ? wt : 0), iw, tr.d - (tr.ledN ? wt : 0) - wt, yBot, tr.top - 0.06], 0.8);
-        // Natural poured-concrete coping cap + continuous warm LED cut-lines under every exposed outer lip
-        if (tr.ledW) {
-          block(realView, concMat, [tr.x0 - 0.03, tr.z0 - 0.03, wt + 0.06, tr.d + 0.06, tr.top, tr.top + 0.045], 1.4);
-          cutLed(tr.x0, tr.z0, tr.x0, tr.z0 + tr.d, tr.top - 0.015, -1, 0, 0.52);
-        }
-        if (tr.ledE) {
-          block(realView, concMat, [tr.x0 + tr.w - wt - 0.03, tr.z0 - 0.03, wt + 0.06, tr.d + 0.06, tr.top, tr.top + 0.045], 1.4);
-          cutLed(tr.x0 + tr.w, tr.z0, tr.x0 + tr.w, tr.z0 + tr.d, tr.top - 0.015, 1, 0, 0.52);
-        }
-        if (tr.ledN) {
-          block(realView, concMat, [tr.x0 - 0.03, tr.z0 - 0.03, tr.w + 0.06, wt + 0.06, tr.top, tr.top + 0.045], 1.4);
-          cutLed(tr.x0, tr.z0, tr.x0 + tr.w, tr.z0, tr.top - 0.015, 0, -1, 0.52);
-        }
+        // Natural poured-concrete coping cap (no planter lighting)
+        if (tr.ledW) block(realView, concMat, [tr.x0 - 0.03, tr.z0 - 0.03, wt + 0.06, tr.d + 0.06, tr.top, tr.top + 0.045], 1.4);
+        if (tr.ledE) block(realView, concMat, [tr.x0 + tr.w - wt - 0.03, tr.z0 - 0.03, wt + 0.06, tr.d + 0.06, tr.top, tr.top + 0.045], 1.4);
+        if (tr.ledN) block(realView, concMat, [tr.x0 - 0.03, tr.z0 - 0.03, tr.w + 0.06, wt + 0.06, tr.top, tr.top + 0.045], 1.4);
         // Córdoba modern sierra landscaping: Formios borravino at focal corners, feathery Cortaderas, Lavandas, Salvia azul & Gramíneas
         const xMin = ix0 + 0.25, xSpan = Math.max(0.4, iw - 0.50);
         const zMin = tr.z0 + (tr.ledN ? wt : 0) + 0.25, zSpan = Math.max(0.4, tr.d - wt * 2 - 0.50);
-        // Architectural Formio focal points (with subtle nighttime uplight glow on East/West corners)
+        // Architectural Formio focal points
         const nFocal = Math.max(1, Math.round((tr.w + tr.d) * 0.28));
         for (let f = 0; f < nFocal; f++) {
           const fx = xMin + xSpan * (0.18 + 0.64 * ((f + 0.3) / nFocal)), fz = zMin + zSpan * (f % 2 ? 0.72 : 0.28);
           const isCort = f % 2 === 1, w = 0.68 + rnd() * 0.24, h = isCort ? 0.88 + rnd() * 0.28 : 0.76 + rnd() * 0.22;
           for (let c = 0; c < 3; c++) (isCort ? tCort : tPhor).push([fx, tr.top - 0.08, fz, w, h, c * Math.PI / 3 + rnd() * 0.35]);
-          if (tr.ledE) {                                                  // subtle hidden garden uplight pool on East focal plants
-            const pl = new THREE.Mesh(poolGeo, poolMat); pl.position.set(fx, tr.top + 0.02, fz); pl.scale.setScalar(1.35);
-            nightLights.add(pl);
-          }
         }
         const clusters = Math.round(tr.w * tr.d * 2.9);
         for (let k = 0; k < clusters; k++) {
@@ -2566,16 +2540,24 @@
 
       // Low-profile tempered glass safety railing with matte-black metallic separators along the open East drop-off of the quincho gallery
       addGlassRailing([
-        { axis: 'z', fixed: 17.65, s0: 21.34, s1: 26.08, bays: 4 },
+        { axis: 'z', fixed: 17.65, s0: 21.34, s1: 26.04, bays: 4 },
       ]);
 
-      // West stone garden steps descending cleanly above the slope (x = 6.55..7.55)
+      // West stone garden steps descending cleanly above the slope (x = 6.55..7.55) + low warm garden bollards ("palitos")
       for (let i = 0; i < 8; i++) {
         const sz = 16.95 - i * 1.05, gHere = groundAt(7.05, sz);
         const sy = Math.max(-1.28 - i * 0.16, gHere + 0.16);
         block(realView, stoneMat, [6.55, sz - 0.45, 1.0, 0.96, gHere - 0.45, sy - 0.04], 1.45);
         block(realView, concMat,  [6.52, sz - 0.48, 1.06, 1.02, sy - 0.04, sy], 1.2);
-        cutLed(6.58, sz - 0.45, 7.52, sz - 0.45, sy - 0.045, 0, -1, 0.22);
+        if (i % 3 === 1) {
+          const bx = 6.26, gy = groundAt(bx, sz);
+          const postTop = Math.max(gy + 0.52, sy + 0.44), postBot = gy - 0.10, postH = postTop - postBot;
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, postH, 0.09), fixMat);
+          post.position.set(bx, (postBot + postTop) / 2, sz); post.castShadow = true; realView.add(post);
+          const lens = new THREE.Mesh(bolLensGeo, lensMat); lens.position.set(bx, postTop - 0.10, sz); realView.add(lens);
+          const pl = new THREE.Mesh(poolGeo, poolMat); pl.position.set(7.02, sy + 0.015, sz); pl.scale.setScalar(1.35);
+          nightLights.add(pl);
+        }
       }
       // East garden architectural stepping-stone walkway ("sendero de placas") + low warm garden bollards
       for (let i = 0; i < 13; i++) {
@@ -2585,31 +2567,59 @@
           const bx = sx + 0.62, gy = groundAt(bx, sz);
           const post = new THREE.Mesh(bolPostGeo, fixMat); post.position.set(bx, gy + 0.24, sz); post.castShadow = true; realView.add(post);
           const lens = new THREE.Mesh(bolLensGeo, lensMat); lens.position.set(bx, gy + 0.42, sz); realView.add(lens);
-          const pl = new THREE.Mesh(poolGeo, poolMat); pl.position.set(sx, gHere + 0.10, sz); pl.scale.setScalar(1.9);
+          const pl = new THREE.Mesh(poolGeo, poolMat); pl.position.set(sx, gHere + 0.10, sz); pl.scale.setScalar(1.35);
           nightLights.add(pl);
         }
       }
     }
 
-    // Real dynamic 3D PointLights (intensity = 0 during day so zero shader recompilation when toggling Day/Night)
-    const addLight = (x, y, z, power, dist = 11, color = 0xffb45c) => {
+    // Real dynamic 3D PointLights — realistic localized warm 2700K architectural pools (planters left dark/natural)
+    const addLight = (x, y, z, power, dist = 8.0, color = 0xffae52) => {
       const l = new THREE.PointLight(color, 0, dist, 2.0);
       l.position.set(x, y, z);
       realView.add(l);
       dynLights.push({ light: l, power });
     };
-    addLight(10.2, 1.5, 29.8, 2.4, 11);                       // front stone facade & planter
-    addLight(12.8, 2.2, 29.6, 2.0, 9.5);                      // main entrance door P1
-    addLight(15.6, 2.2, 22.8, 2.6, 11);                       // quincho grill, island & dining
-    addLight(16.6, 2.2, 29.2, 2.4, 12);                       // double carport
-    addLight(11.1, 1.6, 15.6, 2.2, 10.5);                     // wooden deck & PV2
-    addLight(9.0, -0.3, 12.6, 2.2, 11);                       // stepped west stone terraces & stairs
-    addLight(14.5, -0.4, 4.6, 1.8, 10);                       // north stone basamento & planter
-    addLight(19.6, -0.3, 18.0, 2.2, 11.5);                    // east cascading planters (quincho / offices)
-    addLight(19.8, -1.6, 9.5, 2.0, 11.5);                     // east cascading planters (bedroom / bath)
-    addLight(7.5, 1.8, 24.3, 2.0, 10.5);                      // west living/dining PV1
-    addLight(18.2, 1.8, 13.8, 1.8, 11);                       // east bedrooms/offices facade
-    addLight((DRIVE.x0 + DRIVE.x1) / 2, groundAt((DRIVE.x0 + DRIVE.x1) / 2, 38) + 1.5, 38, 2.0, 13);  // driveway ramp
+    addLight(10.2, 1.8, 29.55, 1.25, 7.8);                    // front stone wall sconces
+    addLight(12.8, 2.3, 29.45, 1.30, 7.5);                    // main entrance door P1
+    addLight(15.6, 2.3, 23.0, 1.70, 9.5);                     // quincho grill, island & dining downlights
+    addLight(16.6, 2.3, 29.1, 1.55, 10.0);                    // double carport downlights
+    addLight(11.3, 1.8, 15.6, 1.25, 7.8);                     // wooden deck sconces & PV2
+    addLight(7.9, 1.8, 24.3, 1.10, 7.5);                      // west living/dining PV1 sconces
+    addLight(17.4, 1.8, 13.8, 1.00, 7.2);                     // east bedrooms/offices sconces
+    addLight((DRIVE.x0 + DRIVE.x1) / 2, groundAt((DRIVE.x0 + DRIVE.x1) / 2, 38) + 0.9, 38, 0.90, 9.5);  // driveway bollards
+    addLight(6.6, groundAt(6.6, 13.0) + 0.75, 13.0, 0.55, 6.2);   // west stone steps bollards
+    addLight(20.5, groundAt(20.5, 17.5) + 0.75, 17.5, 0.55, 6.8); // east stepping-stone walkway bollards
+
+    // Neighborhood streetlamp fixtures & night pools (existing surveyed back-street poles + matching front-street lamps)
+    const lampHaloMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xffd28a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.78 });
+    const lampHeadGeo = new THREE.BoxGeometry(0.42, 0.08, 0.20);
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x707378, roughness: 0.65, metalness: 0.45 });
+    function streetLampLight(lx, ly, lz, gx, gz, withPoint = false) {
+      const head = new THREE.Mesh(lampHeadGeo, fixMat); head.position.set(lx, ly + 0.03, lz); realView.add(head);
+      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.14), lensMat); bulb.position.set(lx, ly - 0.02, lz); realView.add(bulb);
+      const halo = new THREE.Sprite(lampHaloMat); halo.position.set(lx, ly - 0.08, lz); halo.scale.set(2.4, 2.4, 1); nightLights.add(halo);
+      const gy = groundAt(gx, gz);
+      const pl = new THREE.Mesh(poolGeo, poolMat); pl.position.set(gx, gy + 0.10, gz); pl.scale.setScalar(11.0); nightLights.add(pl);
+      if (withPoint) addLight(lx, ly - 1.2, lz, 1.15, 16.5, 0xffbe6b);
+    }
+    for (const [px, pz] of S.poles) {                         // light up the 2 surveyed back-street poles
+      const py = groundAt(px, pz), lx = px + (px < (X0 + X1) / 2 ? 1.2 : -1.2), lz = pz + 0.9;
+      streetLampLight(lx, py + 7.55, lz, lx, lz, false);
+    }
+    if (S.streets && S.streets.length > 1) {                  // matching neighborhood streetlamps along front street sidewalk
+      const [ax, az, bx, bz, snx, snz] = S.streets[1];
+      const postGeo = new THREE.CylinderGeometry(0.08, 0.11, 7.2, 8);
+      for (const t of [-0.25, 0.16, 0.86, 1.45]) {
+        const px = ax + (bx - ax) * t + snx * 2.3, pz = az + (bz - az) * t + snz * 2.3;
+        const py = groundAt(px, pz);
+        const pole = new THREE.Mesh(postGeo, poleMat); pole.position.set(px, py + 3.5, pz); pole.castShadow = true; realView.add(pole);
+        const lx = px + snx * 1.15, lz = pz + snz * 1.15;
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 1.25), poleMat);
+        arm.position.set((px + lx) / 2, py + 7.15, (pz + lz) / 2); arm.rotation.y = Math.atan2(snx, snz); realView.add(arm);
+        streetLampLight(lx, py + 7.15, lz, lx + snx * 1.0, lz + snz * 1.0, t === 0.16 || t === 0.86);
+      }
+    }
   }
 
   // ---- Ultra Quality ("Calidad alta"): baked architectural ambient occlusion crevices ----
@@ -2632,7 +2642,7 @@
     };
     // Soft floor-to-wall contact AO along both sides of every wall
     const W = 0.30;
-    for (const [x, z, w, d] of D.walls) {
+    for (const [x, z, w, d] of [...D.walls, [16.473, 26.087, 3.233, 0.165]]) {
       if (w >= d && w > 0.35) {
         addStrip(x + w / 2, z - W / 2, w, W, Math.PI);
         addStrip(x + w / 2, z + d + W / 2, w, W, 0);
@@ -2658,10 +2668,20 @@
     addPool(Math.max(...lowR.map(r => r[0] + r[2])) - 1.6, Math.max(...lowR.map(r => r[1] + r[3])) - 3, 2.35, 4.75);  // under parked car
   }
 
-  // ---- realistic view: neighbouring houses traced on the aerial photo (footprints by eye, heights assumed) ----
+  // ---- realistic view: neighbouring houses traced on the aerial photo (footprints by eye, heights assumed) + warm night windows ----
   if (A) {
     const side = new THREE.MeshStandardMaterial({ color: 0xbfb8aa, roughness: 0.95, envMapIntensity: 0.5 });
     const top = new THREE.MeshStandardMaterial({ map: photoTex, roughness: 0.9, envMapIntensity: 0.4 });
+    const nWinWarm = [
+      new THREE.MeshBasicMaterial({ color: 0xffd288 }),
+      new THREE.MeshBasicMaterial({ color: 0xffe4b2 }),
+      new THREE.MeshBasicMaterial({ color: 0xffb85e }),
+    ];
+    const nWinDark = new THREE.MeshStandardMaterial({ color: 0x161e28, roughness: 0.15, metalness: 0.25 });
+    const nWinGeo = new THREE.PlaneGeometry(1.45, 1.15);
+    const nGlowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const nGlowMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.34, side: THREE.DoubleSide });
+    const nHaloMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xffc670, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.42 });
     for (const [cx, cz, w, d, turn, height] of A.houses) {       // turn: angle of the width side on the sheet
       const cos = Math.cos(turn), sin = Math.sin(turn), at = (lx, lz) => [cx + lx * cos - lz * sin, cz + lx * sin + lz * cos];
       const levels = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(p => groundAt(...at(...p)));
@@ -2676,6 +2696,58 @@
       m.rotation.y = -turn;
       m.castShadow = m.receiveShadow = true;
       realView.add(m);
+
+      // Warm lit neighborhood windows & soft patio glow (visible at night only)
+      const hNight = new THREE.Group();
+      hNight.position.set(cx, 0, cz);
+      hNight.rotation.y = -turn;
+      const yWin = y1 - Math.min(height * 0.46, 1.48);
+      const faces = [
+        { span: w, depth: d / 2, rotY: 0, sx: 1, sz: 0, nx: 0, nz: 1 },
+        { span: w, depth: d / 2, rotY: Math.PI, sx: 1, sz: 0, nx: 0, nz: -1 },
+        { span: d, depth: w / 2, rotY: Math.PI / 2, sx: 0, sz: 1, nx: 1, nz: 0 },
+        { span: d, depth: w / 2, rotY: -Math.PI / 2, sx: 0, sz: 1, nx: -1, nz: 0 },
+      ];
+      let litCount = 0;
+      for (const f of faces) {
+        const count = Math.max(1, Math.floor((f.span - 1.4) / 3.6));
+        for (let k = 0; k < count; k++) {
+          const offset = (k - (count - 1) / 2) * (f.span - 2.0) / Math.max(count, 1);
+          const lit = rnd() < 0.68 || (litCount === 0 && k === 0);
+          const wm = new THREE.Mesh(nWinGeo, lit ? pick(nWinWarm) : nWinDark);
+          const lx = f.sx * offset + f.nx * (f.depth + 0.04);
+          const lz = f.sz * offset + f.nz * (f.depth + 0.04);
+          wm.position.set(lx, yWin, lz);
+          wm.rotation.y = f.rotY;
+          if (lit) {
+            litCount++;
+            hNight.add(wm);
+            if (rnd() < 0.45) {
+              const hs = new THREE.Sprite(nHaloMat);
+              hs.position.set(lx + f.nx * 0.25, yWin, lz + f.nz * 0.25);
+              hs.scale.set(3.2, 2.4, 1);
+              hNight.add(hs);
+            }
+          }
+        }
+      }
+      // Subtle warm patio/yard glow outside 1-2 sides of each neighboring house
+      for (let p = 0; p < 2; p++) {
+        const ang = p * Math.PI + (rnd() - 0.5) * 1.2;
+        const [gx, gz] = at(Math.cos(ang) * (w / 2 + 2.2), Math.sin(ang) * (d / 2 + 2.2));
+        const pl = new THREE.Mesh(nGlowGeo, nGlowMat);
+        pl.position.set(gx, groundAt(gx, gz) + 0.14, gz);
+        pl.scale.setScalar(5.5 + rnd() * 2.5);
+        nightLights.add(pl);
+      }
+      nightLights.add(hNight);
+    }
+    // Gentle warm ambient fill on the closest neighbor house clusters so their walls & trees glow softly at night
+    for (const [nxp, nzp] of [[42.5, -4.5], [32.0, -56.0]]) {
+      const nl = new THREE.PointLight(0xffb862, 0, 24, 2.0);
+      nl.position.set(nxp, groundAt(nxp, nzp) + 3.5, nzp);
+      realView.add(nl);
+      dynLights.push({ light: nl, power: 1.15 });
     }
   }
 
@@ -2915,21 +2987,17 @@
       [[0, '#625645'], [1, '#342f26']], '#6e5c64', '#4d4147', 'rgba(255,198,142,.24)', 'rgba(255,160,100,0)'
     );
     const [, cn, gn] = makeSky(
-      [[0, '#040916'], [0.55, '#0b1830'], [0.86, '#162947'], [1, '#223859']],
-      [[0, '#101822'], [1, '#070b10']], '#111e33', '#0b1422', null, null
+      [[0, '#050b1a'], [0.55, '#0c1a33'], [0.86, '#162b4c'], [1, '#20385e']],
+      [[0, '#0c121c'], [1, '#060a10']], '#101d32', '#09111e', null, null
     );
-    for (let i = 0; i < 420; i++) {                                          // crisp stars in the upper dome
-      const x = rnd() * W, y = rnd() * hz * 0.82, r = 0.6 + rnd() * 1.1;
-      gn.fillStyle = `rgba(225,236,255,${(0.25 + rnd() * 0.65).toFixed(2)})`;
+    ridge(gn, 26, '#101d32', 1.3); ridge(gn, 13, '#09111e', 4.1);
+    // Distant Córdoba valley / hillside neighborhood lights nestled along the lower dark ridges
+    for (let i = 0; i < 190; i++) {
+      const x = rnd() * W, y = hz - 10 + rnd() * 11, r = 0.35 + rnd() * 0.45;
+      const col = pick(['255,214,138', '255,190,96', '255,236,188', '255,172,76']);
+      gn.fillStyle = `rgba(${col},${(0.38 + rnd() * 0.46).toFixed(2)})`;
       gn.beginPath(); gn.arc(x, y, r, 0, 6.283); gn.fill();
     }
-    const mx = W * 0.72, my = hz * 0.34;
-    for (const [r, a] of [[180, 0.12], [65, 0.28], [16, 0.92]]) {            // cool moon disc & halo
-      const gr = gn.createRadialGradient(mx, my, 0, mx, my, r);
-      gr.addColorStop(0, `rgba(215,232,255,${a})`); gr.addColorStop(1, 'rgba(215,232,255,0)');
-      gn.fillStyle = gr; gn.fillRect(mx - r, my - r, r * 2, r * 2);
-    }
-    ridge(gn, 26, '#111e33', 1.3); ridge(gn, 13, '#0b1422', 4.1);
     skyNight = texture(cn); skyNight.mapping = THREE.EquirectangularReflectionMapping;
 
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -2938,6 +3006,27 @@
     envNight = pmrem.fromEquirectangular(skyNight).texture;
     pmrem.dispose();
   }
+  const MOON_DIR = new THREE.Vector3(0.32, 0.19, -0.927).normalize();
+  // Crisp 3D pinpoint starfield dome (shown at night in standard mode; matched by procedural shader stars in HQ)
+  const starField = (() => {
+    const N = 1300, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+    const palette = [new THREE.Color(0xffffff), new THREE.Color(0xd0e4ff), new THREE.Color(0xfff0d2), new THREE.Color(0xb8d4ff)];
+    for (let i = 0; i < N; i++) {
+      const az = rnd() * 6.2832, el = Math.asin(0.115 + Math.pow(rnd(), 1.25) * 0.875), R = 920;
+      pos[i * 3] = Math.cos(el) * Math.cos(az) * R;
+      pos[i * 3 + 1] = Math.sin(el) * R;
+      pos[i * 3 + 2] = Math.cos(el) * Math.sin(az) * R;
+      const b = i < 90 ? 0.95 : 0.45 + rnd() * 0.45, c = pick(palette);
+      col[i * 3] = c.r * b; col[i * 3 + 1] = c.g * b; col[i * 3 + 2] = c.b * b;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.92, depthWrite: false, fog: false, toneMapped: false }));
+    pts.visible = false; pts.frustumCulled = false;
+    scene.add(pts);
+    return pts;
+  })();
   // Visible 3D sun disc + corona moving dynamically across the sky dome
   const sunSprite = (() => {
     const [c, g] = sheet(256, 256);
@@ -2951,14 +3040,38 @@
     scene.add(sp);
     return sp;
   })();
+  // Visible 3D textured full Moon + cool atmospheric halo (shown at night in standard mode; matched in physSky for HQ)
+  const moonSprite = (() => {
+    const [c, g] = sheet(256, 256);
+    for (const [r, a] of [[124, 0.16], [76, 0.30], [42, 0.45]]) {
+      const gr = g.createRadialGradient(128, 128, 0, 128, 128, r);
+      gr.addColorStop(0, `rgba(196,220,255,${a})`); gr.addColorStop(1, 'rgba(180,208,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+    }
+    g.save();
+    g.beginPath(); g.arc(128, 128, 25, 0, 6.283); g.clip();
+    const dg = g.createRadialGradient(122, 122, 4, 128, 128, 26);
+    dg.addColorStop(0, '#fcfdff'); dg.addColorStop(0.72, '#dce6f4'); dg.addColorStop(1, '#aab8cc');
+    g.fillStyle = dg; g.fillRect(100, 100, 56, 56);
+    for (const [mx, my, mr, ma] of [[121, 120, 9, 0.22], [134, 124, 7, 0.18], [126, 134, 8, 0.16], [116, 131, 5, 0.15], [136, 136, 5, 0.14]]) {
+      g.fillStyle = `rgba(92,106,128,${ma})`;
+      g.beginPath(); g.arc(mx, my, mr, 0, 6.283); g.fill();
+    }
+    g.restore();
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture(c), transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+    sp.scale.set(165, 165, 1);
+    sp.visible = false;
+    scene.add(sp);
+    return sp;
+  })();
   // Physical atmospheric Rayleigh/Mie sky dome (active in "Calidad alta" mode; follows real solar vector live)
   const physSky = (() => {
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { uSun: { value: new THREE.Vector3(0, 0.6, -0.8) }, uSunEl: { value: 0.7 } },
+      uniforms: { uSun: { value: new THREE.Vector3(0, 0.6, -0.8) }, uSunEl: { value: 0.7 }, uMoon: { value: MOON_DIR.clone() } },
       vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `
-        uniform vec3 uSun; uniform float uSunEl; varying vec3 vDir;
+        uniform vec3 uSun; uniform float uSunEl; uniform vec3 uMoon; varying vec3 vDir;
         float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p){
           vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -2970,10 +3083,11 @@
           float h = max(d.y, 0.0);
           float dayT = smoothstep(-0.06, 0.28, uSunEl);
           float goldT = smoothstep(-0.08, 0.06, uSunEl) * (1.0 - smoothstep(0.10, 0.34, uSunEl));
+          float nightT = 1.0 - smoothstep(-0.06, 0.14, uSunEl);
           // Zenith & horizon atmospheric palette across night -> golden hour -> bright sierra day
           vec3 zenDay = vec3(0.09, 0.28, 0.68), horDay = vec3(0.62, 0.79, 0.94);
           vec3 zenGold = vec3(0.08, 0.14, 0.34), horGold = vec3(0.95, 0.52, 0.25);
-          vec3 zenNight = vec3(0.008, 0.018, 0.055), horNight = vec3(0.05, 0.09, 0.17);
+          vec3 zenNight = vec3(0.010, 0.022, 0.062), horNight = vec3(0.055, 0.098, 0.185);
           vec3 zen = mix(mix(zenNight, zenDay, dayT), zenGold, goldT * 0.75);
           vec3 hor = mix(mix(horNight, horDay, dayT), horGold, goldT);
           vec3 col = mix(hor, zen, pow(h, 0.52));
@@ -2982,29 +3096,54 @@
           vec3 sunTint = mix(vec3(1.0, 0.45, 0.16), vec3(1.0, 0.95, 0.85), smoothstep(0.0, 0.32, uSunEl));
           float vis = smoothstep(-0.05, 0.04, uSunEl);
           col += sunTint * (pow(cosA, 6.0) * (0.28 + 0.55 * goldT) + pow(cosA, 96.0) * 0.9 + smoothstep(0.9994, 0.99985, cosA) * 3.8) * vis;
+          // Luminous textured full Moon & cool silver atmospheric halo at night
+          if (nightT > 0.01) {
+            float cosM = max(dot(d, normalize(uMoon)), 0.0);
+            float haloM = pow(cosM, 10.0) * 0.16 + pow(cosM, 110.0) * 0.55;
+            float discM = smoothstep(0.9989, 0.99935, cosM);
+            float maria = 0.78 + 0.22 * fbm(d.xy * 120.0 + d.z * 40.0);
+            col += vec3(0.62, 0.76, 1.0) * haloM * nightT;
+            col = mix(col, vec3(1.35, 1.42, 1.55) * maria, discM * nightT);
+          }
           // Volumetric-style FBM clouds in the upper dome
           if (d.y > 0.02) {
             vec2 uv = d.xz / (d.y + 0.16) * 0.65;
             float c = smoothstep(0.46, 0.78, fbm(uv + vec2(1.7, 3.1)));
             vec3 clCol = mix(mix(vec3(0.07, 0.10, 0.16), vec3(0.97, 0.98, 1.0), dayT), vec3(1.0, 0.72, 0.46), goldT * (0.45 + 0.55 * pow(cosA, 2.0)));
-            col = mix(col, clCol, c * smoothstep(0.02, 0.22, d.y) * (0.18 + 0.55 * max(dayT, goldT)));
+            col = mix(col, clCol, c * smoothstep(0.02, 0.22, d.y) * (0.14 + 0.55 * max(dayT, goldT)));
           }
-          // Crisp pinpoint stars at night
-          if (dayT < 0.35 && d.y > 0.05) {
-            vec2 sg = vec2(atan(d.z, d.x), asin(d.y)) * 140.0;
-            vec2 id = floor(sg), f = fract(sg) - 0.5;
-            float rndS = hash(id);
-            float dotS = smoothstep(0.14, 0.02, length(f)) * step(0.988, rndS);
-            col += vec3(0.85, 0.92, 1.0) * dotS * (1.0 - dayT * 2.8) * smoothstep(0.05, 0.25, d.y) * 1.6;
+          // Two-layer crisp starfield at night (dense fine stars + bright tinted hero stars)
+          if (nightT > 0.02 && d.y > 0.03) {
+            float fadeY = smoothstep(0.03, 0.20, d.y) * nightT;
+            vec2 sc = vec2(atan(d.z, d.x), asin(d.y));
+            // Layer 1: bright hero stars
+            vec2 sg1 = sc * 95.0, id1 = floor(sg1), f1 = fract(sg1) - 0.5;
+            float r1s = hash(id1), r1c = hash(id1 + 19.3);
+            vec2 off1 = (vec2(hash(id1 + 7.1), hash(id1 + 13.7)) - 0.5) * 0.55;
+            float dot1 = smoothstep(0.14, 0.015, length(f1 - off1)) * step(0.972, r1s);
+            vec3 stCol = mix(vec3(0.78, 0.88, 1.0), vec3(1.0, 0.92, 0.78), r1c);
+            col += stCol * dot1 * fadeY * 2.1;
+            // Layer 2: dense crisp background stars
+            vec2 sg2 = sc * 210.0, id2 = floor(sg2), f2 = fract(sg2) - 0.5;
+            float r2s = hash(id2 + 41.2);
+            vec2 off2 = (vec2(hash(id2 + 3.4), hash(id2 + 9.8)) - 0.5) * 0.5;
+            float dot2 = smoothstep(0.16, 0.02, length(f2 - off2)) * step(0.955, r2s);
+            col += vec3(0.84, 0.91, 1.0) * dot2 * fadeY * 0.95;
           }
-          // Distant Cordobesa sierras silhouette
+          // Distant Cordobesa sierras silhouette + distant hillside neighborhood lights at night
           float ang = atan(d.z, d.x);
           float r1 = 0.048 + 0.022 * (0.55 * sin(ang * 3.0 + 1.3) + 0.3 * sin(ang * 7.0 + 2.7) + 0.15 * sin(ang * 17.0 + 4.3));
           float r2 = 0.024 + 0.012 * (0.55 * sin(ang * 3.0 + 4.1) + 0.3 * sin(ang * 7.0 + 8.6) + 0.15 * sin(ang * 17.0 + 13.5));
-          vec3 m1 = mix(mix(vec3(0.02, 0.04, 0.08), vec3(0.38, 0.48, 0.58), dayT), vec3(0.32, 0.24, 0.28), goldT);
-          vec3 m2 = mix(mix(vec3(0.01, 0.02, 0.045), vec3(0.28, 0.38, 0.34), dayT), vec3(0.20, 0.16, 0.18), goldT);
+          vec3 m1 = mix(mix(vec3(0.022, 0.042, 0.082), vec3(0.38, 0.48, 0.58), dayT), vec3(0.32, 0.24, 0.28), goldT);
+          vec3 m2 = mix(mix(vec3(0.012, 0.024, 0.048), vec3(0.28, 0.38, 0.34), dayT), vec3(0.20, 0.16, 0.18), goldT);
           if (d.y < r1) col = mix(col, m1, smoothstep(r1, r1 - 0.004, d.y));
           if (d.y < r2) col = mix(col, m2, smoothstep(r2, r2 - 0.003, d.y));
+          if (nightT > 0.05 && d.y > -0.006 && d.y < r2 * 0.85) {
+            vec2 tg = vec2(ang * 180.0, d.y * 420.0), tid = floor(tg), tf = fract(tg) - 0.5;
+            float rt = hash(tid + 73.1);
+            float town = smoothstep(0.18, 0.03, length(tf)) * step(0.958, rt);
+            col += mix(vec3(1.0, 0.72, 0.34), vec3(1.0, 0.88, 0.62), hash(tid + 11.7)) * town * nightT * 1.4;
+          }
           if (d.y < 0.0) col = mix(m2, mix(vec3(0.01, 0.015, 0.025), vec3(0.24, 0.27, 0.18), dayT), smoothstep(0.0, -0.18, d.y));
           gl_FragColor = vec4(col, 1.0);
         }`
@@ -3142,6 +3281,8 @@
     requestAnimationFrame(() => {
       queued = false;
       if (physSky.visible) physSky.position.copy(camera.position);
+      if (starField.visible) starField.position.copy(camera.position);
+      if (moonSprite.visible) moonSprite.position.copy(camera.position).addScaledVector(MOON_DIR, 850);
       if (hqParams.on) post.render(hqParams.exposure, hqParams.bloom, hqParams.thresh);
       else renderer.render(scene, camera);
     });
@@ -3192,12 +3333,14 @@
     if (real) {
       if (isNight) {
         scene.background = skyNight; scene.environment = envNight; scene.fog = hazeNight;
-        sun.position.set((nx * 0.4 + ex * 0.6) * 120, 70, (nz * 0.4 + ez * 0.6) * 120 - 8);
-        sun.color.set(0x8fb0e6); sun.intensity = 0.12;
-        hemi.color.set(0x2a4570); hemi.groundColor.set(0x0a0e16); hemi.intensity = 0.12;
-        renderer.toneMappingExposure = 0.92;
+        sun.position.copy(MOON_DIR).multiplyScalar(120);
+        sun.color.set(0x9ab8e8); sun.intensity = 0.095;
+        hemi.color.set(0x243d66); hemi.groundColor.set(0x080d16); hemi.intensity = 0.095;
+        renderer.toneMappingExposure = 0.88;
         sunSprite.visible = false;
-        hqParams = { on: hq, exposure: 1.08, bloom: 0.48, thresh: 0.64 };
+        moonSprite.visible = !hq;
+        starField.visible = !hq;
+        hqParams = { on: hq, exposure: 0.98, bloom: 0.38, thresh: 0.74 };
       } else if (isGold) {
         const t = Math.max(0, Math.min(1, (elDeg + 2) / 16));
         scene.background = skyGold; scene.environment = envGold; scene.fog = hazeGold;
@@ -3207,6 +3350,8 @@
         hemi.color.set(0xffd6b0); hemi.groundColor.set(0x52453b); hemi.intensity = 0.14 + 0.06 * (1 - t);
         renderer.toneMappingExposure = 0.88;
         sunSprite.visible = !hq && elDeg > -1;
+        moonSprite.visible = false;
+        starField.visible = false;
         sunSprite.position.copy(solar.vec).multiplyScalar(850);
         sunSprite.material.color.setRGB(1, 0.68 + 0.28 * t, 0.38 + 0.48 * t);
         hqParams = { on: hq, exposure: 0.98, bloom: 0.34, thresh: 0.80 };
@@ -3219,6 +3364,8 @@
         hemi.color.set(0xdbeaff); hemi.groundColor.set(0xb2a694); hemi.intensity = hq ? 0.22 : 0.06;
         renderer.toneMappingExposure = 0.82;
         sunSprite.visible = !hq;
+        moonSprite.visible = false;
+        starField.visible = false;
         sunSprite.position.copy(solar.vec).multiplyScalar(850);
         sunSprite.material.color.set(0xffffff);
         hqParams = { on: hq, exposure: 0.92, bloom: 0.18, thresh: 0.98 };
@@ -3230,6 +3377,8 @@
       hemi.color.set(0xffffff); hemi.groundColor.set(0xb8b0a2); hemi.intensity = 0.62;
       renderer.toneMappingExposure = 0.80;
       sunSprite.visible = false;
+      moonSprite.visible = false;
+      starField.visible = false;
       hqParams = { on: false, exposure: 0.8, bloom: 0, thresh: 1 };
     }
 
@@ -3244,13 +3393,13 @@
     wallMat.normalScale.set(hq ? 0.45 : 0.55, hq ? 0.45 : 0.55);
     wallMat.needsUpdate = true;
     cutMat.color.set(real ? 0xc4b9a2 : 0x343a40);      // plan view: dark top reads as the section cut
-    glassMat.color.set(lightsOn ? 0xffd58a : 0x9cc3d8);
-    glassMat.emissive.set(lightsOn ? 0xffa63d : 0x000000);
-    glassMat.emissiveIntensity = lightsOn ? (hq ? 0.52 : 0.36) : 0;
-    glassMat.opacity = lightsOn ? 0.56 : (real ? 0.5 : 0.38);
-    lensMat.color.set(lightsOn ? 0xfff0cc : 0x55524c);
-    lensMat.emissive.set(lightsOn ? 0xffc66e : 0x000000);
-    lensMat.emissiveIntensity = lightsOn ? (hq ? 4.8 : 3.5) : 0;
+    glassMat.color.set(lightsOn ? 0xf2c276 : 0x9cc3d8);
+    glassMat.emissive.set(lightsOn ? 0xe69238 : 0x000000);
+    glassMat.emissiveIntensity = lightsOn ? (hq ? 0.44 : 0.32) : 0;
+    glassMat.opacity = lightsOn ? 0.54 : (real ? 0.5 : 0.38);
+    lensMat.color.set(lightsOn ? 0xffebb8 : 0x55524c);
+    lensMat.emissive.set(lightsOn ? 0xffc062 : 0x000000);
+    lensMat.emissiveIntensity = lightsOn ? (hq ? 3.8 : 2.8) : 0;
     if (carDrlMat) carDrlMat.emissiveIntensity = lightsOn ? (hq ? 2.4 : 1.8) : 0.75;
     if (carClawMat) carClawMat.emissiveIntensity = lightsOn ? (hq ? 1.35 : 1.15) : 0.45;
     if (tone !== prevTone) {                           // only recompile shaders when toneMapping mode flips (60 fps slider!)
