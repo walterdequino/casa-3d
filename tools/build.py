@@ -3,12 +3,37 @@
 Usage: python -I build.py <template.html> <data.json> <three.min.js> <OrbitControls.js> <out.html> [extra-script.js]
 The optional extra script is appended for automated checks only (never for the deliverable).
 """
-import hashlib, os, sys
+import base64, glob, hashlib, io, json, os, sys
 
 tpl, data, three, orbit, out = sys.argv[1:6]
 read = lambda p: open(p, encoding="utf-8").read()
-pbr_path = os.path.join(os.path.dirname(os.path.abspath(tpl)), "pbr_pack.json")
+tools_dir = os.path.dirname(os.path.abspath(tpl))
+proj_dir = os.path.dirname(tools_dir)
+pbr_path = os.path.join(tools_dir, "pbr_pack.json")
 pbr_json = read(pbr_path) if os.path.exists(pbr_path) else "{}"
+
+def pack_renders(folder):
+    packed = {}
+    try:
+        from PIL import Image
+    except Exception:
+        Image = None
+    for path in sorted(glob.glob(os.path.join(folder, "render-*.jpg"))):
+        name = os.path.basename(path)
+        if Image is not None:
+            with Image.open(path) as im:
+                im = im.convert("RGB")
+                if im.width > 1280:
+                    im = im.resize((1280, round(im.height * 1280 / im.width)), Image.LANCZOS)
+                buf = io.BytesIO()
+                im.save(buf, format="JPEG", quality=84, optimize=True)
+                raw = buf.getvalue()
+        else:
+            raw = open(path, "rb").read()
+        packed[name] = "data:image/jpeg;base64," + base64.b64encode(raw).decode("ascii")
+    return json.dumps(packed)
+
+renders_json = pack_renders(proj_dir)
 
 # Pinned three@0.147.0 from the npm registry tarball (npm verifies its integrity on pack).
 PINNED = {
@@ -22,6 +47,7 @@ for path, want in PINNED.items():
 parts = {
     "__PLAN_JSON__": read(data).replace("<", "\\u003c"),     # cannot close the script element
     "__PBR_JSON__": pbr_json.replace("<", "\\u003c"),
+    "__RENDERS_JSON__": renders_json.replace("<", "\\u003c"),
     "/*__THREE__*/": read(three),
     "/*__ORBIT__*/": read(orbit),
 }

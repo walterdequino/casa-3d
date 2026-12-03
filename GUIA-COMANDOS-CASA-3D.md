@@ -4,34 +4,53 @@ Referencia rápida para navegar, inspeccionar medidas, controlar iluminación/so
 
 ---
 
-## 1. Navegación con Mouse
+## 1. Modos de Navegación (Orbital vs. 1ª Persona)
+
+En el panel izquierdo (bloque **🧭 Navegación**) o presionando la tecla **`F`** podés alternar al instante entre dos modos:
+
+### A. Modo **1ª Persona (360°)** — *Recomendado para interiores y espacios reducidos*
+Abre la lente a `64°` (estilo gran angular arquitectónico sin recortes de paredes cercanas) y te permite **girar sobre tu propio eje sin desplazarte**:
+
+| Acción | Qué hace |
+|---|---|
+| **Arrastrar (clic izquierdo)** | **Gira 360° sobre tu propio eje** (horizontal y arriba/abajo) sin moverte del lugar ni atravesar paredes. |
+| **Rueda del mouse** | **Camina adelante / atrás** pasos suaves (`0,42 m`) en la dirección que mirás (sin necesidad de apretar `Ctrl`). Con **`Alt` + rueda** da pasos finos (`0,16 m`). |
+| **`W` / `S` o `↑` / `↓`** | Caminar hacia adelante / atrás suavemente. |
+| **`←` / `→`** | **Girar sobre tu eje** a izquierda / derecha con una sola mano. |
+| **`A` / `D`** | Paso lateral a izquierda / derecha. |
+| **`E` / `Q`** | Subir / bajar altura de ojos. |
+| **Clic derecho + arrastrar** | Deslizamiento lateral / frontal suave sin cambiar hacia dónde mirás (`Shift` + arrastrar: subir/bajar). |
+| **Doble clic** en el piso o mueble | Te **teletransporta suavemente** parado ahí a altura de ojos (`+1,56 m`) o a `1 m` frente al mueble mirándolo de frente. |
+| **📍 Ir adentro de un ambiente…** | Menú desplegable en el panel: **1 clic** y te para dentro del Vestidor, Baño Principal, Dormitorio, Cocina, Quincho, etc., en Modo 1ª Persona listo para girar 360°. |
+
+### B. Modo **Orbital** — *Ideal para vistas aéreas, exteriores y planta*
 
 | Acción | Qué hace |
 |---|---|
 | **Arrastrar (clic izquierdo)** | Rota la cámara alrededor del punto de mira actual. |
-| **Rueda del mouse** | Acerca o aleja (zoom) respecto al punto de mira (hasta `0,40 m` para entrar en ambientes chicos). |
-| **`Ctrl` + arrastrar (clic izquierdo)** | **Movimiento libre horizontal** por toda la planta y el terreno (desplaza cámara y punto de mira juntos). Aparece el cursor de mover y un aviso abajo. |
-| **`Ctrl` + rueda** | **Avanzar / retroceder libremente** en la dirección hacia donde estás mirando. Permite atravesar puertas y entrar a cualquier ambiente sin trabarse en un punto fijo (y evita el zoom accidental del navegador). |
-| **Clic derecho + arrastrar** | Desplazamiento horizontal libre (equivalente a `Ctrl` + arrastrar). |
-| **`Shift` + arrastrar (clic izquierdo)** | **Desplazamiento vertical y lateral** (subir o bajar la altura de la cámara). |
-| **Doble clic** en cualquier lugar | Centra suavemente el punto de giro sobre ese punto o ambiente (ideal para orbitar alrededor de un dormitorio, baño o quincho). |
+| **Rueda del mouse** | Acerca o aleja (zoom) respecto al punto de mira (hasta `0,25 m`). |
+| **`Ctrl` + arrastrar** (o clic derecho) | **Movimiento libre horizontal** por toda la planta y el terreno. |
+| **`Ctrl` + rueda** | **Avanzar / retroceder libremente** en la dirección hacia donde estás mirando. |
+| **`Shift` + arrastrar (clic izquierdo)** | **Desplazamiento vertical y lateral** (subir o bajar altura). |
+| **Doble clic** en cualquier lugar | Centra suavemente el punto de giro sobre ese punto o ambiente. |
 
 ### En celular / pantalla táctil
-- **1 dedo:** rotar.
-- **2 dedos (pellizcar / mover):** zoom y desplazamiento libre.
+- **Modo 1ª Persona:** 1 dedo gira 360° en el lugar · 2 dedos (pellizcar) camina adelante/atrás.
+- **Modo Orbital:** 1 dedo rota · 2 dedos zoom y desplazamiento libre.
 
 ---
 
-## 2. Navegación con Teclado
+## 2. Atajos de Teclado
 
 | Tecla | Qué hace |
 |---|---|
-| **`W` / `S`** | Avanzar / retroceder horizontalmente hacia donde mirás. |
+| **`F`** | Alternar instantáneamente entre **1ª Persona (360°)** y **Orbital**. |
+| **`W` / `S`** (y **`↑` / `↓`** en 1ª Persona) | Avanzar / retroceder horizontalmente hacia donde mirás. |
 | **`A` / `D`** | Desplazarse lateralmente a izquierda / derecha. |
+| **`←` / `→`** | En **1ª Persona:** girar sobre tu eje · En **Orbital:** desplazar vista. |
 | **`E` / `Q`** | Subir / bajar altura de la cámara. |
 | **`Shift` + `WASD`/`QE`** | Acelerar movimiento (**×2,2**). |
-| **`Alt` + `WASD`/`QE`** | Movimiento lento de alta precisión (**×0,35**, ideal dentro de baños o para encuadres finos). |
-| **`Flechas` (`↑ ↓ ← →`)** | Desplazar la vista horizontalmente paso a paso. |
+| **`Alt` + `WASD`/`QE`** | Movimiento lento de alta precisión (**×0,35**, ideal en baños o vestidor). |
 | **`Esc`** | Cerrar la ficha de medidas y quitar la selección celeste. |
 
 > **Nota:** Cuando el foco está en un control deslizante (como la hora del sol), hacé clic en el modelo para volver a usar el teclado.
@@ -62,6 +81,7 @@ Referencia rápida para navegar, inspeccionar medidas, controlar iluminación/so
   - **Verano / Equinoccio / Invierno:** ajusta inclinación solar según época del año.
   - **Brújula (arriba a la derecha):** rota en tiempo real con la cámara y marca el **Norte (`N`)** y la posición del sol (punto naranja).
 - **Techo:** muestra u oculta la cubierta para inspeccionar el interior desde arriba.
+- **Paredes (`Sólidas` · `Transp.` · `Ocultas`):** deja las paredes normales, semitransparentes tipo rayos X (para ver interiores a través de muros sin perder referencia de aberturas) o totalmente ocultas. Además en modo `Transp.` u `Ocultas` los clics atraviesan las paredes para seleccionar muebles directamente.
 - **Medidas de aberturas:** muestra u oculta etiquetas de aberturas (`P1`, `P2`, `V1`, `V4`, etc.).
 - **Botones de vista rápida:**
   - **Perspectiva:** vista aérea general en 3/4.
