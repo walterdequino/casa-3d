@@ -869,7 +869,6 @@
   .load-fill {
     height: 100%; width: 0%; border-radius: 999px;
     background: linear-gradient(90deg, #0ea5e9, #2dd4bf, #38bdf8);
-    transition: width .16s ease-out;
   }
   .load-meta {
     width: 100%; display: flex; justify-content: space-between; margin-top: 7px;
@@ -10834,25 +10833,115 @@
     save();
   }
 
-  // ---- Real Progress Loading Overlay for Smooth Plano -> Realista -> HD (PBR/HDR) Transitions ----
-  const nextPaint = () => new Promise(res => requestAnimationFrame(() => setTimeout(res, 16)));
+  // ---- Real Progress Loading Overlay with Chunked Texture Upload & Incremental Shader Compilation ----
+  // Two rAFs guarantee the browser paints the exact bar width & spinner before the next WebGL work chunk runs.
+  const nextPaint = () => new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
   let modeTransitionId = 0;
   function setLoadingUI(show, title = '', step = '', pct = 0) {
     const ov = $('loadingOverlay');
     if (!ov) return;
     if (!show) {
       ov.classList.remove('show');
-      setTimeout(() => { if (!ov.classList.contains('show')) ov.hidden = true; }, 220);
+      setTimeout(() => { if (!ov.classList.contains('show')) ov.hidden = true; }, 180);
       return;
     }
     ov.hidden = false;
-    requestAnimationFrame(() => ov.classList.add('show'));
+    ov.classList.add('show');
     if (title) $('loadTitle').textContent = title;
     if (step) $('loadStep').textContent = step;
     const p = Math.max(0, Math.min(100, Math.round(pct)));
-    $('loadBarFill').style.width = p + '%';
+    const fill = $('loadBarFill');
+    fill.style.width = p + '%';
     $('loadPct').textContent = p + '%';
+    void fill.offsetWidth;
   }
+
+  // Build a lightweight staging scene matching scene's exact fog, environment & active lights
+  // so renderer.compile() compiles the EXACT WebGL shader cache keys incrementally in small non-blocking batches.
+  async function compileSceneChunked(myId, title, pctStart, pctEnd) {
+    const stage = new THREE.Scene();
+    stage.fog = scene.fog;
+    stage.environment = scene.environment;
+    scene.traverseVisible(o => {
+      if (!o.isLight || !o.layers.test(camera.layers)) return;
+      let lc = null;
+      if (o.isPointLight) lc = new THREE.PointLight(o.color, o.intensity, o.distance, o.decay);
+      else if (o.isDirectionalLight) lc = new THREE.DirectionalLight(o.color, o.intensity);
+      else if (o.isHemisphereLight) lc = new THREE.HemisphereLight(o.color, o.groundColor, o.intensity);
+      else if (o.isAmbientLight) lc = new THREE.AmbientLight(o.color, o.intensity);
+      if (lc) {
+        lc.castShadow = o.castShadow;
+        stage.add(lc);
+      }
+    });
+
+    // Collect one lightweight proxy per unique (material, instanced, receiveShadow) combination
+    const seen = new Set();
+    const proxies = [];
+    scene.traverseVisible(o => {
+      if (!o.material || (!o.isMesh && !o.isPoints && !o.isLine && !o.isSprite)) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!m) continue;
+        const key = `${m.uuid}|${o.isInstancedMesh ? 1 : 0}|${o.instanceColor ? 1 : 0}|${o.receiveShadow ? 1 : 0}|${o.isPoints ? 'p' : o.isLine ? 'l' : o.isSprite ? 's' : 'm'}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        let proxy;
+        if (o.isInstancedMesh) {
+          proxy = new THREE.InstancedMesh(o.geometry, m, 1);
+          if (o.instanceColor) proxy.instanceColor = o.instanceColor;
+        } else if (o.isPoints) proxy = new THREE.Points(o.geometry, m);
+        else if (o.isLine) proxy = new THREE.Line(o.geometry, m);
+        else if (o.isSprite) proxy = new THREE.Sprite(m);
+        else proxy = new THREE.Mesh(o.geometry, m);
+        proxy.receiveShadow = o.receiveShadow;
+        proxies.push(proxy);
+      }
+    });
+
+    const total = Math.max(1, proxies.length);
+    const BATCH = 4;
+    let done = 0;
+    for (let i = 0; i < proxies.length; i += BATCH) {
+      if (myId !== modeTransitionId) return false;
+      const slice = proxies.slice(i, i + BATCH);
+      for (const p of slice) stage.add(p);
+      try { renderer.compile(stage, camera); } catch (e) { /* ignore driver warnings */ }
+      for (const p of slice) stage.remove(p);
+      done += slice.length;
+      const frac = done / total;
+      const pct = pctStart + frac * (pctEnd - pctStart);
+      setLoadingUI(true, title, `Compilando shaders WebGL (${done}/${total})…`, pct);
+      await nextPaint();
+    }
+    return myId === modeTransitionId;
+  }
+
+  async function uploadPbrTexturesChunked(myId, title, pctStart, pctEnd) {
+    if (!pbrReal) return true;
+    const texList = [];
+    for (const [k, v] of Object.entries(pbrReal)) {
+      for (const ch of ['d', 'n', 'r']) {
+        if (v && v[ch]) texList.push({ k, tex: v[ch] });
+      }
+    }
+    const total = Math.max(1, texList.length);
+    const BATCH = 3;
+    let done = 0;
+    for (let i = 0; i < texList.length; i += BATCH) {
+      if (myId !== modeTransitionId) return false;
+      const slice = texList.slice(i, i + BATCH);
+      for (const item of slice) {
+        try { renderer.initTexture(item.tex); } catch (e) { /* ignore */ }
+        done++;
+      }
+      const pct = pctStart + (done / total) * (pctEnd - pctStart);
+      setLoadingUI(true, title, `Subiendo texturas a GPU (${done}/${total})…`, pct);
+      await nextPaint();
+    }
+    return myId === modeTransitionId;
+  }
+
   async function transitionVisualMode(targetReal, targetHq, opts = {}) {
     const myId = ++modeTransitionId;
     const prevReal = $('real').checked, prevHq = $('hq').checked;
@@ -10881,42 +10970,44 @@
     const title = wantHq
       ? 'Activando Calidad HD (PBR + HDR)'
       : 'Activando Modo Realista 3D';
-    setLoadingUI(true, title, 'Preparando escena arquitectónica…', 6);
+    setLoadingUI(true, title, 'Preparando escena arquitectónica…', 3);
     await nextPaint();
     if (myId !== modeTransitionId) return;
 
     if (wantHq && !pbrReady) {
-      setLoadingUI(true, title, 'Leyendo paquete de texturas PBR…', 12);
+      setLoadingUI(true, title, 'Leyendo paquete de texturas PBR…', 6);
       await nextPaint();
       if (myId !== modeTransitionId) return;
       await loadRealPbrAsync((done, total, label) => {
         if (myId !== modeTransitionId) return;
-        const pct = 14 + (done / Math.max(1, total)) * 54;
+        const pct = 6 + (done / Math.max(1, total)) * 22;
         setLoadingUI(true, title, label, pct);
       });
       if (myId !== modeTransitionId) return;
+      await nextPaint();
+      const upOk = await uploadPbrTexturesChunked(myId, title, 28, 42);
+      if (!upOk) return;
     } else if (wantHq) {
-      setLoadingUI(true, title, 'Cargando materiales PBR en caché…', 55);
+      setLoadingUI(true, title, 'Texturas PBR listas en caché…', 20);
       await nextPaint();
     } else {
-      setLoadingUI(true, title, 'Activando terreno, vegetación e iluminación natural…', 42);
+      setLoadingUI(true, title, 'Preparando terreno, vegetación e iluminación natural…', 15);
       await nextPaint();
     }
     if (myId !== modeTransitionId) return;
 
-    setLoadingUI(true, title, 'Aplicando iluminación natural y materiales…', 74);
+    const applyPct = wantHq ? 45 : 22;
+    setLoadingUI(true, title, 'Aplicando iluminación natural y materiales…', applyPct);
     await nextPaint();
     if (myId !== modeTransitionId) return;
     apply(true);
 
-    setLoadingUI(true, title, wantHq ? 'Compilando shaders PBR, SSAO y sombras 4K…' : 'Compilando shaders WebGL y sombras…', 86);
-    await nextPaint();
-    if (myId !== modeTransitionId) return;
-    try { renderer.compile(scene, camera); } catch (e) { /* ignore driver warnings */ }
+    const compileOk = await compileSceneChunked(myId, title, applyPct + 3, 93);
+    if (!compileOk) return;
     if (wantReal) compiledReal = true;
     if (wantHq) compiledHq = true;
 
-    setLoadingUI(true, title, wantHq ? 'Renderizando primer cuadro HD…' : 'Renderizando escena realista…', 95);
+    setLoadingUI(true, title, wantHq ? 'Renderizando primer cuadro HD + SSAO…' : 'Renderizando escena realista…', 96);
     await nextPaint();
     if (myId !== modeTransitionId) return;
     if (physSky.visible) physSky.position.copy(camera.position);
@@ -10926,7 +11017,8 @@
     else renderer.render(scene, camera);
 
     setLoadingUI(true, title, '¡Listo!', 100);
-    await new Promise(r => setTimeout(r, 140));
+    await nextPaint();
+    await new Promise(r => setTimeout(r, 120));
     if (myId === modeTransitionId) setLoadingUI(false);
   }
 
