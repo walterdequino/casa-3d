@@ -14,7 +14,7 @@ materials keep the colours they were tuned with.
 | `deck` | Deck boards | [Wood Floor Deck](https://polyhaven.com/a/wood_floor_deck), Poly Haven | Dimitrios Savva | CC0 1.0 |
 | `grass` | Terrain grass detail | [Sparse Grass](https://polyhaven.com/a/sparse_grass), Poly Haven | Amal Kumar | CC0 1.0 |
 | `concrete` | Copings, slab edges, steps | [Granular Concrete](https://polyhaven.com/a/granular_concrete), Poly Haven | Michael Jenkins (photography), Dario Barresi (processing) | CC0 1.0 |
-| `floor` | Interior porcelain floor | [Marble 01](https://polyhaven.com/a/marble_01), Poly Haven | Rob Tuytel | CC0 1.0 |
+| `floor` | Interior porcelain floor (albedo only: one slab cropped into the 60 × 120 tile) | [Marble 01](https://polyhaven.com/a/marble_01), Poly Haven | Rob Tuytel | CC0 1.0 |
 | `roof` | Sheet-metal roof | [Box Profile Metal Sheet](https://polyhaven.com/a/box_profile_metal_sheet), Poly Haven | Amal Kumar | CC0 1.0 |
 | `bark` | Tree trunks | [Tree Bark 03](https://polyhaven.com/a/tree_bark_03), Poly Haven | Rob Tuytel | CC0 1.0 |
 | `cobble` | Driveway cobblestones | [Cobblestone Pavement](https://polyhaven.com/a/cobblestone_pavement), Poly Haven | Charlotte Baglioni | CC0 1.0 |

@@ -340,7 +340,15 @@
     shadowRoof.add(noPick(sr));
     coping.push([x - 0.03, z - 0.03, w + 0.06, d + 0.06, y1 - 0.08, y1 - 0.02, 0x101112]);
     // Structural floor slab is visual only (noPick); per-room interior floor footprints below handle room selection & exact dimensions
-    noPick(block(realView, [concMat, concMat, floorMat, concMat, concMat, concMat], [x, z, w, d, -0.18, 0], 0.6));
+    // The roof outline leaves hairline gaps between pieces (z 26.09 / 26.10, x 13.471 / 13.472) that show as a light line
+    // on the floor: the slab grows up to the next piece starting < 2 cm away (ponytail: matches on one axis only; fine
+    // for this plan, check the other axis too if pieces ever stop lining up)
+    const gap = (end, starts) => Math.max(0, ...starts.map(s => s - end).filter(g => g > 0 && g < 0.02));
+    const gx = gap(x + w, D.roof.map(r => r[0])), gz = gap(z + d, D.roof.map(r => r[1]));
+    const slab = noPick(block(realView, [concMat, concMat, floorMat, concMat, concMat, concMat], [x, z, w + gx, d + gz, -0.18, 0], 0.6));
+    // Top face in plan-anchored UVs (0.6 m per unit): one straight-stack tile grid runs unbroken across every slab
+    const pos = slab.geometry.attributes.position, uv = slab.geometry.attributes.uv;
+    for (let i = 8; i < 12; i++) uv.setXY(i, (slab.position.x + pos.getX(i) - X0) / 0.6, (Z0 - slab.position.z - pos.getZ(i)) / 0.6);
   }
   shadowRoof.visible = false;
   noPick(boxes(roofView, plainMat, coping));     // metal flashing: sits inside the roof block, only its 3 cm rim shows

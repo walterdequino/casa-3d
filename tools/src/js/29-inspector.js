@@ -97,6 +97,7 @@
       meta.appendChild(div);
     }
     $('inspector').hidden = false;
+    raisePanel($('inspector'));                // a fresh card opens on top of the menu and the HUDs
     render();
   }
 

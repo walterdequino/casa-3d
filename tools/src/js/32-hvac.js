@@ -24,6 +24,7 @@
       cocina:     'Cocina',
       comedor:    'Comedor',
       estar:      'Estar',
+      quincho:    'Quincho',
     };
     const ROOM_MAP = Object.fromEntries(INT_ROOMS.map(r => [r.key, r]));
 
@@ -86,6 +87,10 @@
       extTemp: 36.0,
       estKw: 0,
       activeFg: 16500,
+      // Winter heat source: radiant floor fed by the electric dual boiler (the splits only as an optional backup)
+      rad: { on: true, ins: true, quincho: true, closed: false, backup: false },
+      floorOn: true,        // the floor thermostats (preset "Off" stops them)
+      floor: null,          // last solve: boiler, floor and quincho numbers (heat mode with the radiant floor)
     };
 
     // ---- 3. 2D Thermal Diffusion Grid (Interior Footprint) ----
@@ -104,6 +109,7 @@
     const tmpT      = new Float32Array(N);         // smoothing buffer
     const jetPull   = new Float32Array(N);         // jet plume strength (heatmap shimmer)
     const glassU    = new Float32Array(N);         // conductive glass exposure to T_ext
+    const isQ       = new Uint8Array(N);           // quincho floor (outside the interior grid; painted in heat mode)
     const DOORS = [];                              // { idx, type, cells, ext, open } built while carving the grid
     const SPANS = [];                              // always-open interior spans: { cells, w, h }
 
@@ -135,6 +141,11 @@
             }
           }
         }
+      }
+
+      for (let k = 0; k < N; k++) {
+        const wx = cellX(k % NX), wz = cellZ((k / NX) | 0);
+        if (cellType[k] === 0 && wx > 13.56 && wx < 17.70 && wz > 20.51 && wz < 26.08) isQ[k] = 1;
       }
 
       // 3b) Rasterize interior partition walls (low thermal conductivity barriers)
@@ -312,30 +323,128 @@
     // through undamped, and almost all the mass is the concrete slab.
     const RHO_CP = 0.335;                          // W/K per m³/h of air (1.2 kg/m³ × 1005 J/kgK / 3600)
     const FG_W = 1.163;                            // 1 frigoría/h = 1.163 W
-    // Steel frame house (W/m²K). Walls and roof at IRAM 11605 summer level A for zones III-IV (0.50 / 0.19), the
-    // level INCOSE recommends for steel framing; clear double glazing 4/12/4 (U 2.8); partitions of gypsum board
-    // with 50 mm glass wool (IRAM 11601 method ≈ 0.7); hollow-core doors; slab on ground.
-    const U_WALL = 0.50, U_GLASS = 2.8, U_ROOF = 0.19, U_PART = 0.7, U_DOOR = 2.5, U_FLOOR = 0.4;
+    // Envelope as contracted (Marcsuar steel frame "obra gris"; Abest quote S-1157), W/m²K. Layers by the IRAM 11601
+    // method: Rse 0.04, Rsi 0.13 horizontal / 0.10 up / 0.17 down (Tabla 2); λ from Tabla A.1: EPS 25 kg/m³ 0.033,
+    // gypsum board 0.37, OSB 0.11 (not listed: plywood / particle board of its density); glass wool 0.043 (Isover
+    // Rolac Plata, EPD S-P-00736). IRAM 11601 has no rule for steel studs: their bridge comes from INTI test
+    // 101-21405 (INCOSE: PGC 100 × 0.9 at 400 mm, 70 mm wool), its stud share applied to these layers. No credit for
+    // the wool's aluminium foil: the contracted layers leave no air gap next to it.
+    //  - Wall: EIFS + EPS 30 mm + OSB 11.5 + wool 80 mm between PGC 100 studs at 0.40 m (as in the builder's 3D
+    //    model) + gypsum 12.5. Between studs 0.32, with studs 0.51 (INTI: 0.56 with 25 mm EPS). IRAM 11605: summer level B (A ≤ 0.50 in zones III-IV, 0.45 in I-II), A if
+    //    the finish is light (§5.3.2, +20 %); winter level B (t_ed ≈ -5.5 °C: B ≤ 0.81).
+    //  - Roof (framing from the builder's 3D model WALTER.skp): steel lattice trusses every 0.60 m, mono-pitch 3°;
+    //    gypsum ceiling under the 35 mm bottom chords; OSB 11.5 + membrane + black trapezoidal sheet on the top
+    //    chords. Parapets hide it and no vents are drawn: unventilated attic, 0.07-0.55 m deep over the rooms.
+    //    ESTIMATE, most probable build-up: wool laid on the ceiling, half rolls covering the chords, foil down
+    //    against the gypsum (vapour barrier: no air gap, no credit). IRAM 11601 Anexo B.1 attic, RT = 0.85·(Rf + Rc):
+    //    0.46 down (summer) / 0.50 up (winter), plus the steel bridge (estimated: chords screwed to the gypsum, 0.9 mm
+    //    diagonals as fins in the attic air) +0.28 / +0.33. Other cases: foil facing the attic (low-e cavity, Tabla 3,
+    //    only if kept dust-free) 0.69 / 0.82; wool only between the chords 0.93 / 1.17. IRAM 11605: winter level C
+    //    (≤ 1.00); summer C only in zones III-IV (≤ 0.76), none once corrected for the black roof (§5.3.3: ≤ 0.58-0.61).
+    //  - Partitions: NOT in the contract; gypsum board + 50 mm glass wool assumed (≈ 0.7), pending. Hollow-core doors.
+    //  - Floor: slab on grade, no insulation. ISO 13370 eq. 3 with the interior area 110 m², exposed perimeter 60 m
+    //    (walls to quincho and garage included), walls 0.16 m, unknown soil λ 2.0: U 1.0, relative to the annual mean
+    //    outdoor air. IRAM 11604 Tabla 2 (1.28 W/mK of perimeter, zones I-II) gives 0.7.
+    const U_WALL = 0.51, U_ROOF = { cool: 0.74, heat: 0.83 }, U_PART = 0.7, U_DOOR = 2.5, U_FLOOR = 1.0;
+    // Black prepainted sheet: IRAM 11605 Anexo B Tabla 8, "negro" 0.95 (IRAM 11601 has no absorptance table)
+    const ALPHA_ROOF = 0.95;
+    // Abest windows by plan label (same sizes, different numbering): [window solar factor, Uw W/m²K].
+    // Uw = (Ag·Ug + Af·Uf + lg·Ψ) / Aw (ISO 10077-1). Clear DVH 4/12/4 (5/12/5 tempered in PV1, PV2; 6/12/6 in PF1),
+    // no low-e: Ug 2.8 (EN 673: Saint-Gobain Climalit, VASA); chamber width not stated, 12 mm assumed (9 mm: 3.0).
+    // Glass g 0.78 (4/12/4, Climalit) / 0.70 (6/12/6, VASA) / 0.74 (5/12/5, interpolated); window g = g × Ag/Aw.
+    // The window maker publishes no Uf: TYPICAL values, not manufacturer data: casement/fixed 1.8 (3-chamber PVC, IDAE per
+    // ISO 10077-1), sliding 2.4 (REHAU Euro-Design Slide; Tecnoperfiles Jumbo, INTI: 2.38). Ψ 0.06: aluminium spacer,
+    // PVC frame (ISO 10077-1 Annex E). Frame+sash sight lines ESTIMATED (REHAU): 116 mm casement, 114/131 mm
+    // sliding window/door, 100 mm interlock, 70 mm fixed frame, 90 mm mullion. Black frames (α 0.95) add
+    // α·Uf·Rse × Af/Aw ≈ 0.02 to the window g: ignored. Plan PV1 (×2) are the quote's PV2 (3-leaf sliding) and PF1
+    // (fixed with mullion), which is which is not drawn: averaged.
+    const WINDOWS = {
+      PV1: [0.60, 2.81], PV2: [0.53, 2.84], V1: [0.29, 2.46], V2: [0.46, 2.58], V3: [0.42, 2.55],
+      V4: [0.54, 2.85], V5: [0.40, 2.53], V6: [0.36, 2.49],
+    };
     const Y_SLAB = 5.0, Y_LIGHT = 0.8;             // admittance: tiled concrete slab / gypsum board walls and ceiling
-    const T_GROUND = { cool: 20, heat: 14 };       // soil under the slab, °C
+    // Ground-coupled temperature that goes with ISO 13370's U: annual mean outdoor air plus the seasonal swing the
+    // ground passes on (periodic coefficient Hpe/Hg ≈ 0.75, about a month late). ESTIMATE: Córdoba Aero SMN 1991-2020
+    // (annual mean 17.3 °C, Jan 23.5 / Jul 9.8) moved to Villa Carlos Paz's 661 m at -0.65 °C/100 m (IRAM 11603 A.1.2).
+    const T_GROUND = { cool: 20.5, heat: 11.5 };
     const DIVERSITY = 0.6;                         // share of the internal gains that is present on average over a day
     const SOLAR_ALT = 0.55;                        // alternating solar gain factor (CIBSE): sun on the slab is partly stored
-    const ACH_INF = 0.5;                           // infiltration with wind barrier and IRAM 11507 windows, air changes/h
-    const SHGC = 0.75;                             // solar factor of clear double glazing (no low-e coating)
+    // Infiltration, air changes/h. ESTIMATE, kept: IRAM 11507-1 classes give ≤ 2-6 m³/h per m of joint at 100 Pa,
+    // well under 0.2 ACH from the windows at normal pressures; the rest leaks through the envelope's joints.
+    const ACH_INF = 0.5;
     const SHR = 0.75;                              // sensible share of a split's cooling capacity (the rest dries the air)
     const FAN_CAP = { low: 0.72, med: 0.88, high: 1.0, turbo: 1.1 };   // capacity and airflow relative to high fan
     // Sensible internal gains, W (Manual J: 67 W per person, 350 W of kitchen appliances; office PCs as specified)
     const INTERNAL_W = { cocina: 350, estar: 250, comedor: 70, oficina2: 770, oficina1: 200, dormitorio: 70, lavadero: 120 };
 
+    // ---- Radiant floor (losa radiante) + electric dual boiler: the heat source in heat mode, every room and the quincho;
+    // the splits stay for cooling and are only an optional backup in winter ----
+    // EN 1264-2 basic characteristic curve, the same for every covering: q = 8.92·(θF − θi)^1.1 W/m² (θF mean floor
+    // surface, θi room air). EN 1264 limit surface temperatures: 29 °C occupied zone, 33 °C bathrooms, 35 °C peripheral
+    // strip (≤ 1 m wide along outer glazing). A floor colder than the air takes heat back at ~7 W/m²K (EN 1264-5 cooling).
+    // Proposed build-up over the contract's platea + carpeta (ESTIMATE, to agree with the builder): PE film, EPS 30 kg/m³
+    // 50 mm (λ 0.035: R 1.43, meets EN 1264-4's R ≥ 1.25 m²K/W over the ground; 30 mm, R 0.86, is the usual local practice),
+    // 8-10 mm perimeter strip, PE-RT 16 × 2 every 10-20 cm, cement screed 45 mm over the pipes (EN 1264-4 minimum),
+    // porcelain on adhesive: ≈ +8 cm over the contract's floor (the radiant screed takes the leveling screed's place).
+    const RAD_Q = dT => (dT > 0 ? 8.92 * Math.pow(dT, 1.1) : 7 * dT);          // W/m², floor surface minus room air
+    const RAD_DT = q => (q > 0 ? Math.pow(q / 8.92, 1 / 1.1) : q / 7);         // inverse: ΔT for a flux
+    // Per room: share of the floor with pipes (no pipes under placards, counters, fixtures: ESTIMATE from the furniture
+    // drawn), peripheral strip m² at 35 °C (1 m along the big glazing), surface limit of the rest
+    const RAD_ROOMS = {
+      vestidor: [0.45, 0, 29], bano_ppal: [0.70, 0, 33], dormitorio: [0.92, 2.2, 29], oficina1: [0.92, 2.2, 29],
+      oficina2: [0.92, 2.2, 29], bano_serv: [0.60, 0, 33], pasillo: [0.95, 2.0, 29], lavadero: [0.67, 0, 29],
+      cocina: [0.55, 0, 29], comedor: [0.95, 8.0, 29], estar: [0.92, 0, 29],
+    };
+    // Below the pipes: ISO 13370 eq. 3 as for U_FLOOR (B' 3,65 m, w 0,16, soil λ 2,0) with the platea + carpeta
+    // (R 0,12) and the EPS, no inner surface film: the downward loss from the pipe plane. uRoom: room air to ground through
+    // the same floor where it has no pipes (and in summer). k: share of the daily swing of the floor temperature the
+    // thermostat can impose (first order, amplitude at 24 h): screed + tile on EPS ≈ 150 kJ/m²K over ~9,5 W/m²K, τ ≈ 4,4 h;
+    // without EPS the pipes also heat the platea and the soil, τ ≈ 9 h (ESTIMATES; phase lag not modelled).
+    const RAD_BUILD = {
+      ins:  { uDown: 0.40, uRoom: 0.37, k: 0.66 },        // EPS 50 mm: R 1.43 (eq. 3: dt 3.34 / 3.78 m)
+      bare: { uDown: 1.08, uRoom: U_FLOOR, k: 0.40 },
+    };
+    const R_UP = 0.05;            // pipe plane → floor surface: 45 mm screed (λ 1.2, EN 1264) + porcelain and adhesive
+    const T_DESIGN = -5.5;        // winter design outdoor temperature (t_ed, see the wall notes)
+    const BOILER_EFF = 0.99, PUMP_W = 45;          // electric boiler (resistive), circulator pump
+    const BOILER_STEPS = [8, 10, 12, 16, 24];      // electric boiler sizes sold in Argentina (Peisa 8/24 CM, Flowing 8/10/16), kW
+    // The chosen boiler: 10 kW three-phase (circuit C14 in the electrical plan). The quincho zone (M3) never runs together
+    // with the house: its zone valve opens only when every house thermostat is satisfied (house priority).
+    const BOILER_KW = 10;
+    // EN 1264-2 Type A, 45 mm screed, tile R 0.01: heat output per K of mean water-to-room difference by pipe spacing
+    // (ESTIMATE in line with manufacturers' tables); loops run 5 K between flow and return
+    const K_H = { 10: 6.9, 15: 6.0, 20: 5.2 };
+    const spacingFor = q => (q > 80 ? 10 : q > 55 ? 15 : 20);
+    // Quincho: its own zone (manifold branch + thermostat), one air node outside the interior grid. Roof 23,1 m² (U as the
+    // house's: ASSUMED, not in the contract), steel frame walls to the Cochera and behind the asador (14,6 m²), PV1 and walls
+    // to Comedor/Cocina and Baño Serv. (one-way: the house model keeps them as envelope). East side open above a 0,78 m
+    // glass railing (22-exterior-lights.js): 3,67 m² of 10 mm laminated glass (U 5,7) + 4,7 × 1,78 m open. Open: two-way
+    // buoyancy flow (doorwayFlow) combined with single-sided wind ventilation 0,025·A·v (BS 5925), v 1,5 m/s (ESTIMATE).
+    // Closed (proposal): sliding DVH 4,7 × 2,56 m (Uw 2,84 like PV2) and 1 air change/h.
+    const QN = { x0: 13.554, x1: 17.700, z0: 20.509, z1: 26.087, A: 23.13, act: 0.80, wall: 14.6, gCom: 27.3, gBs: 3.4,
+      rail: 5.7 * 3.67, ow: 4.7, oh: 1.78, wind: 0.025 * 4.7 * 1.78 * 1.5 * 3600, glass: 2.84 * 4.7 * 2.56, ach: 1.0 };
+    const radRunning = () => state.mode === 'heat' && state.rad.on;
+    const unitOn = u => u.on && (!radRunning() || state.rad.backup);
+    function floorMax(key, set) {                  // effective limit temperature of the whole piped area
+      const [f, per, lim] = RAD_ROOMS[key], A = ROOM_MAP[key].area * f;
+      return set + RAD_DT(((A - per) * RAD_Q(lim - set) + per * RAD_Q(35 - set)) / A);
+    }
+
     // Two-way buoyancy flow through a vertical opening (orifice model, neutral plane at mid-height), m³/h
     const doorwayFlow = (w, h, dT) => 720 * w * h * Math.sqrt(9.81 * h * Math.max(0.2, Math.abs(dT)) / 296);
 
-    let net = null;                                // room network, built once on first solve (doors are labelled by then)
-    function buildNetwork() {
+    let net = null;                                // room network, built on first solve (doors are labelled by then) and per mode
+    const netKey = (mode = state.mode) => `${mode}|${mode === 'heat' && state.rad.on}|${state.rad.ins}`;
+    function buildNetwork(mode = state.mode, radOn = state.rad.on) {
       const R = INT_ROOMS.length;
-      const rooms = INT_ROOMS.map(rm => ({
-        gEnv: 0, gRoof: U_ROOF * rm.area, gFloor: U_FLOOR * rm.area, gMass: (Y_SLAB + Y_LIGHT * 2) * rm.area, links: [], extDoors: [],
-      }));
+      // The floor build-up is the same all year: with EPS the ground cools the rooms less in summer too. With the radiant
+      // floor running, the piped area is an emitter (below), not passive slab mass or a loss to the ground.
+      const rb = RAD_BUILD[state.rad.ins ? 'ins' : 'bare'], rad = mode === 'heat' && radOn;
+      const rooms = INT_ROOMS.map(rm => {
+        const f = rad ? RAD_ROOMS[rm.key][0] : 0;
+        return { gEnv: 0, gRoof: U_ROOF[mode] * rm.area, gFloor: rb.uRoom * rm.area * (1 - f), aRad: rm.area * f,
+          gMass: (Y_SLAB * (1 - f) + Y_LIGHT * 2) * rm.area, links: [], extDoors: [] };
+      });
       const links = new Map();
       const link = (a, b) => {
         const key = Math.min(a, b) * 64 + Math.max(a, b);
@@ -348,7 +457,7 @@
         }
         return L;
       };
-      const perim = new Float64Array(R), glassA = new Float64Array(R);
+      const perim = new Float64Array(R), glassA = new Float64Array(R), glassUA = new Float64Array(R);
       for (let j = 1; j < NZ - 1; j++) {
         for (let i = 1; i < NX - 1; i++) {
           const k = j * NX + i, ra = cellRoom[k];
@@ -384,13 +493,13 @@
         let k = idxAt(cx - gl.fnx * 0.35, cz - gl.fnz * 0.35);
         if (k < 0 || cellRoom[k] < 0) k = idxAt(cx - gl.fnx * 0.6, cz - gl.fnz * 0.6);
         gl.room = k >= 0 ? cellRoom[k] : -1;
-        if (gl.room >= 0) glassA[gl.room] += gl.area;
+        if (gl.room >= 0) { glassA[gl.room] += gl.area; glassUA[gl.room] += WINDOWS[gl.type][1] * gl.area; }
       }
       INT_ROOMS.forEach((rm, r) => {
         const wallA = Math.max(0, perim[r] * rm.h - glassA[r]);
-        rooms[r].gEnv = U_WALL * wallA + U_GLASS * glassA[r] + RHO_CP * ACH_INF * rm.area * rm.h;
+        rooms[r].gEnv = U_WALL * wallA + glassUA[r] + RHO_CP * ACH_INF * rm.area * rm.h;
       });
-      return { rooms };
+      return { rooms, key: netKey(mode) };
     }
     // Conductance (W/K) between two linked rooms at temperature difference dT
     function linkG(L, dT) {
@@ -407,11 +516,12 @@
     function solveThermalField() {
       const cool = state.mode === 'cool';
       const Text = state.extTemp = computeOutdoorTemp();
-      if (!net) net = buildNetwork();
+      if (!net || net.key !== netKey()) net = buildNetwork();   // the roof's U depends on the heat flow direction
       const R = INT_ROOMS.length;
 
       // 5a) Heat gains (W): sun through glass at the chosen hour and averaged over the day; internal loads.
-      //     The roof sees the sol-air temperature (dark roof: absorptance 0.7, outside film 20 W/m²K).
+      //     Only the glazed part of each opening lets sun in (WINDOWS). The roof sees the sol-air temperature:
+      //     ALPHA_ROOF × 900 W/m² (clear-sky horizontal peak) / 20 W/m²K outside film = ALPHA_ROOF × 45 K at full sun.
       const season = cool ? 'summer' : 'winter';
       const sunGains = (hour, out, patches) => {
         const sp = solarPos(hour, season);
@@ -419,7 +529,7 @@
         const sinEl = Math.sin(sp.el), sunElev = Math.min(1, sp.el * 2.6);
         for (const gl of glazedOpenings) {
           const direct = Math.max(0, gl.fnx * sp.vec.x + gl.fnz * sp.vec.z) * sunElev * gl.shade;
-          if (gl.room >= 0) out[gl.room] += SHGC * gl.area * (850 * direct + 110 * sinEl * gl.shade);
+          if (gl.room >= 0) out[gl.room] += WINDOWS[gl.type][0] * gl.area * (850 * direct + 110 * sinEl * gl.shade);
           if (patches && direct > 0.02) patches.push([gl, direct]);
         }
         return sinEl;
@@ -434,8 +544,8 @@
         meanGain[r] += DIVERSITY * (INTERNAL_W[rm.key] || 0);
       });
       const TeMean = cool ? 30.0 : 5.2;                         // daily mean of computeOutdoorTemp's curve
-      const Tsa = Text + 31.5 * sinEl - (sinEl > 0 ? 0 : 3);    // clear night sky cools the roof ~3 K below air
-      const TsaMean = TeMean + 31.5 * meanSin - 1.5;
+      const Tsa = Text + 45 * ALPHA_ROOF * sinEl - (sinEl > 0 ? 0 : 3);   // clear night sky cools the roof ~3 K below air
+      const TsaMean = TeMean + 45 * ALPHA_ROOF * meanSin - 1.5;
       const Tg = T_GROUND[state.mode];
 
       // 5b) Each unit's supply air is shared among the rooms its jet sweeps
@@ -468,7 +578,7 @@
             if (w < 0.02) continue;
             share[r] += w; tot += w;
             cells.push(k, w);
-            if (u.on) jetPull[k] = Math.max(jetPull[k], 0.3 * w);
+            if (unitOn(u)) jetPull[k] = Math.max(jetPull[k], 0.3 * w);
           }
         }
         for (let r = 0; r < R; r++) share[r] /= tot || 1;
@@ -477,16 +587,18 @@
         units.push({ u, room, share, cells, capW, flow: u.cmh * fc, Q: 0 });
       }
 
-      // 5c) Heat balance per room (Gauss-Seidel) with every inverter closing its loop on the return air
+      // 5c) Heat balance per room (Gauss-Seidel) with every inverter closing its loop on the return air, and in heat mode
+      //     each room's floor loop on its own thermostat (fl)
       const gSum = new Float64Array(R);
-      const balance = (Te, Troof, gains, Tmass, units) => {
+      const balance = (Te, Troof, gains, Tmass, units, fl) => {
         const Tr = new Float64Array(R).fill(cool ? state.setpoint + 2 : state.setpoint - 3);
         for (const un of units) un.Q = 0;
         for (let it = 0; it < 400; it++) {
           for (let r = 0; r < R; r++) {
             const n = net.rooms[r];
             let G = n.gEnv + n.gRoof + n.gFloor;
-            let S = n.gEnv * Te + n.gRoof * Troof + n.gFloor * Tg + gains[r];
+            // Ceiling under the solar panels: the shaded sheet's sol-air excess over the air shrinks (pvShade from 33c-solar.js)
+            let S = n.gEnv * Te + n.gRoof * (Troof - (INT_ROOMS[r].pvShade || 0) * (Troof - Te)) + n.gFloor * Tg + gains[r];
             if (Tmass) { G += n.gMass; S += n.gMass * Tmass[r]; }
             for (const d of n.extDoors) {
               if (!d.dr.open) continue;
@@ -498,6 +610,16 @@
               G += g; S += g * Tr[o];
             }
             for (const un of units) S += un.share[r] * un.Q;
+            const A = n.aRad;
+            if (fl && A > 0) {
+              // The surface temperature that would hold the setpoint right now; the screed follows it only in part (fl.k)
+              // around its daily mean (fl.mean). The floor then gives q(θF − θi): it self-regulates as the room warms.
+              const hold = fl.off ? Tr[r] : Math.min(fl.max[r], fl.set + RAD_DT(Math.max(0, G * fl.set - S) / A));
+              const tf = fl.mean ? Math.min(fl.max[r], fl.mean[r] + fl.k * (hold - fl.mean[r])) : hold;
+              const d = tf - Tr[r], h = d > 0.05 ? RAD_Q(d) / d : (d > 0 ? RAD_Q(0.05) / 0.05 : 7);
+              fl.tf[r] = tf; fl.call[r] = hold > fl.set + 0.02 ? 1 : 0;
+              G += A * h; S += A * h * tf;
+            }
             gSum[r] = G;
             Tr[r] = S / G;
           }
@@ -512,9 +634,43 @@
       // Daily mean (the units run all day at the same settings), then the chosen hour around it
       // The house is normally conditioned at these settings, so the mass sits at that daily mean; units switched
       // off now show the room drifting away from it over the next hours (air and furniture, not the slab)
-      const Tmass = balance(TeMean, TsaMean, meanGain, null, units);
-      const onUnits = units.filter(un => un.u.on);
-      const Tr = balance(Text, Tsa, gain, Tmass, onUnits);
+      // With the radiant floor the mass sits at the floor-heated daily mean and the splits are a backup that does not run
+      // all day; preset "Off" stops the floor now (hold = room air), the warm screed keeps giving heat for hours.
+      const rad = radRunning(), set = state.setpoint, fMax = new Float64Array(R);
+      if (rad) INT_ROOMS.forEach((rm, r) => { fMax[r] = floorMax(rm.key, set); });
+      const flo = k => ({ set, max: fMax, k, off: false, mean: null, tf: new Float64Array(R), call: new Uint8Array(R) });
+      const flMean = rad ? flo(1) : null;
+      const Tmass = balance(TeMean, TsaMean, meanGain, null, rad ? [] : units, flMean);
+      const onUnits = units.filter(un => unitOn(un.u));
+      const flHour = rad ? Object.assign(flo(RAD_BUILD[state.rad.ins ? 'ins' : 'bare'].k), { mean: flMean.tf, off: !state.floorOn }) : null;
+      const Tr = balance(Text, Tsa, gain, Tmass, onUnits, flHour);
+
+      // 5c') Radiant floor results: emission per room, loss to the ground below the pipes, boiler output (a loop draws on
+      //      the boiler only while its thermostat calls; otherwise the screed gives back stored heat), and the quincho zone
+      state.floor = null;
+      if (rad) {
+        const rb = RAD_BUILD[state.rad.ins ? 'ins' : 'bare'], q = {}, tf = {};
+        let up = 0, down = 0, boil = 0;
+        INT_ROOMS.forEach((rm, r) => {
+          const A = net.rooms[r].aRad, t = flHour.tf[r], Q = A * RAD_Q(t - Tr[r]);
+          const Dn = rb.uDown * A * (t + Math.max(0, Q / A) * R_UP - Tg);
+          q[rm.key] = Q; tf[rm.key] = t;
+          up += Math.max(0, Q); down += Dn;
+          if (flHour.call[r]) boil += Q + Dn;
+        });
+        const ci = INT_ROOMS.findIndex(rm => rm.key === 'comedor'), bi = INT_ROOMS.findIndex(rm => rm.key === 'bano_serv');
+        let qn = null;
+        if (state.rad.quincho) {
+          const m = quinchoSolve(TeMean, TsaMean, Tmass[ci], Tmass[bi], Tg, null, 1, false);
+          qn = quinchoSolve(Text, Tsa, Tr[ci], Tr[bi], Tg, m.tf, rb.k, !state.floorOn);
+          if (qn.call) boil += qn.up + qn.down;
+        }
+        // House priority: the quincho takes the boiler only in the house loops' gaps, so over the hour the boiler never
+        // gives more than its rating
+        const design = radDesign();
+        boil = Math.min(boil, 1000 * design.boiler);
+        state.floor = { up, down, boil, el: boil > 0 ? (boil / BOILER_EFF + PUMP_W) / 1000 : 0, q, tf, quincho: qn, design };
+      }
 
       // 5d) Floor-level field: room air plus local detail (cold jet, sunlit floor, glass, outer walls, appliances)
       devT.fill(0);
@@ -581,6 +737,8 @@
         T.set(tmpT);
       }
       for (let k = 0; k < N; k++) if (Number.isNaN(T[k])) T[k] = Text;
+      const qn = state.floor && state.floor.quincho;
+      if (qn) for (let k = 0; k < N; k++) if (isQ[k]) T[k] = qn.T;
 
       // 5e) Room temperatures, average and electric power (inverters are most efficient at part load)
       let areaSum = 0, tempAreaSum = 0;
@@ -596,9 +754,63 @@
         const cop = (cool ? 3.3 : 3.7) + 1.1 * (1 - plr);
         kw += Math.abs(un.Q) / (cool ? SHR : 1) / cop / 1000 + 0.04 * (FAN_CAP[un.u.fan] || FAN_CAP.med);
       }
-      state.estKw = kw;
+      state.estKw = kw + (state.floor ? state.floor.el : 0);
       state.activeFg = activeFg;
       state.avgTemp = areaSum > 0 ? tempAreaSum / areaSum : state.setpoint;
+    }
+
+    // Quincho zone: one air node, its own floor loop and thermostat (QN). Returns air and floor temperatures, emission,
+    // loss below the pipes and whether its thermostat calls for heat.
+    function quinchoSolve(Te, Troof, Tcom, Tbs, Tg, tfMean, k, off, set = state.setpoint) {
+      const rb = RAD_BUILD[state.rad.ins ? 'ins' : 'bare'], A = QN.A * QN.act, closed = state.rad.closed;
+      const gFix = U_WALL * QN.wall + (closed ? QN.glass : QN.rail), gRoof = U_ROOF.heat * QN.A, gGnd = rb.uRoom * QN.A * (1 - QN.act);
+      let T = (Te + set) / 2, tf = set, hold = set;
+      for (let it = 0; it < 80; it++) {
+        const air = RHO_CP * (closed ? QN.ach * QN.A * 2.56 : Math.hypot(doorwayFlow(QN.ow, QN.oh, T - Te), QN.wind));
+        const G = gFix + gRoof + gGnd + air + QN.gCom + QN.gBs;
+        const S = (gFix + air) * Te + gRoof * Troof + gGnd * Tg + QN.gCom * Tcom + QN.gBs * Tbs;
+        hold = off ? T : Math.min(29, set + RAD_DT(Math.max(0, G * set - S) / A));
+        tf = tfMean == null ? hold : Math.min(29, tfMean + k * (hold - tfMean));
+        const d = tf - T, h = d > 0.05 ? RAD_Q(d) / d : (d > 0 ? RAD_Q(0.05) / 0.05 : 7);
+        T = 0.5 * T + 0.5 * (S + A * h * tf) / (G + A * h);      // relaxed: the open side's flow depends on T
+      }
+      const up = A * RAD_Q(tf - T), down = rb.uDown * A * (tf + Math.max(0, up / A) * R_UP - Tg);
+      // Operative temperature (what a person feels): air and mean radiant temperature, the warm floor ~35 % of the view,
+      // the open side ~20 % (ESTIMATE)
+      const mrt = 0.35 * tf + (closed ? 0.65 * T : 0.45 * T + 0.2 * Te);
+      return { T, tf, up, down, top: (T + mrt) / 2, call: !off && hold > set + 0.02 };
+    }
+
+    // Design heat load (EN 12831 style): steady state at T_DESIGN, no sun, no internal gains, every room at `set`. Gives
+    // each room's floor flux, surface and water temperatures, pipe spacing, the loss below the pipes and the boiler size.
+    // Also read by the hydraulic plan (33b-agua.js) for the loops.
+    let designCache = null;
+    function radDesign(set = 22) {
+      const key = `${state.rad.ins}|${state.rad.quincho}|${state.rad.closed}|${set}`;
+      if (designCache && designCache.key === key) return designCache;
+      const nd = buildNetwork('heat', true), rb = RAD_BUILD[state.rad.ins ? 'ins' : 'bare'], Tg = T_GROUND.heat;
+      const rooms = {};
+      let up = 0, down = 0, short = 0, tw = 0;
+      INT_ROOMS.forEach((rm, r) => {
+        const n = nd.rooms[r], A = n.aRad;
+        const Q = (n.gEnv + n.gRoof) * (set - T_DESIGN) + n.gFloor * (set - Tg);
+        const cap = A * RAD_Q(floorMax(rm.key, set) - set), give = Math.min(Q, cap), q = give / A;
+        const tf = set + RAD_DT(q), dn = rb.uDown * A * (tf + q * R_UP - Tg), sp = spacingFor(q);
+        const tm = set + q / K_H[sp];                              // mean water temperature of the loop
+        rooms[rm.key] = { A: rm.area, Aa: A, Q, cap, q, tf, down: dn, sp, tm };
+        up += give; down += dn; short += Math.max(0, Q - cap); tw = Math.max(tw, tm);
+      });
+      let quincho = null;
+      if (state.rad.quincho) {
+        const r = quinchoSolve(T_DESIGN, T_DESIGN, set, set, Tg, null, 1, false, set);
+        const A = QN.A * QN.act, q = r.up / A, sp = spacingFor(q);
+        quincho = Object.assign(r, { A: QN.A, Aa: A, q, sp, tm: r.T + q / K_H[sp] });   // own mean water temperature
+      }
+      const house = (up + down) / 1000;
+      const need = BOILER_STEPS.find(s => s >= house * 1.1) || BOILER_STEPS[BOILER_STEPS.length - 1];   // +10 % margin
+      designCache = { key, set, ins: state.rad.ins, rooms, up, down, short, quincho, house, boiler: BOILER_KW, need,
+        supply: Math.ceil(tw + 2.5) };
+      return designCache;
     }
 
     // ---- 6. 3D Visuals inside hvacGroup (attached to world -> visible in Plan & Real modes!) ----
@@ -632,15 +844,15 @@
     const tmpRGB = [0, 0, 0];
     function paintHeatmap(shimmerPhase = 0) {
       const dst = hmImg.data;
-      const hasShimmer = shimmerPhase !== 0;
+      const hasShimmer = shimmerPhase !== 0, qShow = !!(state.floor && state.floor.quincho);
       for (let j = 0; j < NZ; j++) {
         const row = j * NX;
         for (let i = 0; i < NX; i++) {
           const k = row + i;
           const ct = cellType[k];
           const o = k * 4;
-          // Draw interior air & doorway bridges; mask exterior strictly transparent
-          if (ct === 0 || (ct === 4 && cellRoom[k] < 0)) {
+          // Draw interior air & doorway bridges (and the heated quincho); mask exterior strictly transparent
+          if ((ct === 0 && !(qShow && isQ[k])) || (ct === 4 && cellRoom[k] < 0)) {
             dst[o] = dst[o + 1] = dst[o + 2] = dst[o + 3] = 0;
             continue;
           }
@@ -816,11 +1028,14 @@
     function buildRibbonGeo(u, spread, cool) {
       const segs = 22, halfW = 0.085;
       const pos = [], uvs = [], idx = [];
-      const pt = [0, 0, 0];
+      const pts = [];
+      for (let s = 0; s <= segs; s++) pts.push(evalJet(u, s / segs * (cool ? 0.66 : 0.56), spread, 0, cool, [0, 0, 0]));
+      // East-blowing units: squeeze the ribbon along the throw so it ends ~0.2 m before the window wall instead of touching the glass
+      const xEnd = u.dir ? Infinity : unitXMax(u) - 0.12, xFar = Math.max(...pts.map(p => p[0]));
+      const k = xFar > xEnd ? (xEnd - u.dx) / (xFar - u.dx) : 1;
       for (let s = 0; s <= segs; s++) {
-        const f = s / segs;
-        const t = f * (cool ? 0.66 : 0.56);
-        evalJet(u, t, spread, 0, cool, pt);
+        const f = s / segs, pt = pts[s];
+        pt[0] = u.dx + (pt[0] - u.dx) * k;
         const w = halfW * (0.55 + 0.9 * Math.sin(f * Math.PI));
         pos.push(pt[0], pt[1], pt[2] - w, pt[0], pt[1], pt[2] + w);
         uvs.push(f * 1.4, 0, f * 1.4, 1);
@@ -863,7 +1078,8 @@
     const badgeGroup = new THREE.Group();
     hvacGroup.add(badgeGroup);
     const roomBadges = {};
-    for (const rm of INT_ROOMS) {
+    const BADGE_ROOMS = INT_ROOMS.concat(ROOM_BOUNDS.filter(r => r.key === 'quincho'));   // quincho: heat mode only
+    for (const rm of BADGE_ROOMS) {
       const [bc, bg] = sheet(256, 84);
       const bTex = new THREE.CanvasTexture(bc);
       bTex.colorSpace = THREE.SRGBColorSpace;
@@ -874,14 +1090,17 @@
       badgeGroup.add(sp);
       roomBadges[rm.key] = { sp, c: bc, g: bg, tex: bTex, lastTxt: '' };
     }
+    { const items = BADGE_ROOMS.map(rm => spriteLabel(roomBadges[rm.key].sp)); labelSources.push(() => items); }
 
     function updateRoomBadges() {
       const roofOn = $('roof') && $('roof').checked;
-      const yBadge = roofOn ? 3.72 : 2.75;
-      for (const rm of INT_ROOMS) {
+      const yBadge = roofOn ? 3.72 : 2.75, qn = state.floor && state.floor.quincho;
+      for (const rm of BADGE_ROOMS) {
         const b = roomBadges[rm.key];
-        b.sp.position.y = yBadge;
-        const t = state.roomTemps[rm.key];
+        b.sp.position.y = rm.key === 'quincho' ? (roofOn ? 3.25 : 2.75) : yBadge;
+        b.sp.visible = rm.key !== 'quincho' || !!qn;
+        if (!b.sp.visible) continue;
+        const t = rm.key === 'quincho' ? qn.T : state.roomTemps[rm.key];
         const tTxt = t.toFixed(1).replace('.', ',') + '°C';
         const key = `${tTxt}_${state.mode}`;
         if (b.lastTxt === key) continue;
@@ -946,6 +1165,10 @@
       cb.checked = u.on;
       cb.addEventListener('change', () => {
         u.on = cb.checked;
+        if (u.on && radRunning() && !state.rad.backup) {   // switching a split on in winter makes just that one a backup
+          for (const o of AC_UNITS) o.on = o === u;
+          state.rad.backup = true;
+        }
         state.preset = '';
         recompute();
       });
@@ -1044,6 +1267,53 @@
     });
 
     function fmtT(v) { return v.toFixed(1).replace('.', ',') + ' °C'; }
+    const fmtKw = w => (w / 1000).toFixed(1).replace('.', ',') + ' kW';
+
+    // ---- 7a. Radiant floor + boiler block (winter only), built here so shell.html stays untouched ----
+    const radBox = document.createElement('div');
+    radBox.id = 'hvacRad';
+    radBox.hidden = true;
+    radBox.innerHTML = `
+      <div class="hv-sec"><span>Losa radiante · caldera eléctrica dual</span><span id="hvacRadSet"></span></div>
+      <div class="hv-layers" role="group" aria-label="Opciones de la losa radiante">
+        <label><input type="checkbox" data-rad="on"> Losa radiante</label>
+        <label><input type="checkbox" data-rad="ins"> EPS 50 mm bajo los caños</label>
+        <label><input type="checkbox" data-rad="quincho"> Quincho (zona propia)</label>
+        <label><input type="checkbox" data-rad="closed"> Quincho cerrado con vidrio</label>
+        <label><input type="checkbox" data-rad="backup"> Splits de apoyo</label>
+      </div>
+      <div class="hv-kpis">
+        <div class="hv-kpi"><small>Pide ahora</small><strong id="hvacRadNow">—</strong></div>
+        <div class="hv-kpi"><small>A la tierra</small><strong id="hvacRadDown">—</strong></div>
+        <div class="hv-kpi"><small>Diseño −5,5 °C</small><strong id="hvacRadDesign">—</strong></div>
+      </div>
+      <div class="hv-diag" id="hvacRadNote"></div>`;
+    hud.insertBefore(radBox, $('hvacDiag').previousElementSibling);
+    for (const cb of radBox.querySelectorAll('[data-rad]')) {
+      cb.addEventListener('change', () => { state.rad[cb.dataset.rad] = cb.checked; recompute(); });
+    }
+    function syncRadBox() {
+      const heat = state.mode === 'heat';
+      radBox.hidden = !heat;
+      if (!heat) return;
+      for (const cb of radBox.querySelectorAll('[data-rad]')) {
+        cb.checked = state.rad[cb.dataset.rad];
+        cb.disabled = cb.dataset.rad !== 'on' && !state.rad.on || (cb.dataset.rad === 'closed' && !state.rad.quincho);
+      }
+      const fl = state.floor, d = fl ? fl.design : radDesign();
+      $('hvacRadSet').textContent = state.rad.on ? `termostatos ${fmtT(state.setpoint)}` : 'apagada';
+      $('hvacRadNow').textContent = fl ? fmtKw(fl.boil) : '—';
+      $('hvacRadDown').textContent = fl ? fmtKw(fl.down + (fl.quincho ? fl.quincho.down : 0)) : '—';
+      $('hvacRadDesign').textContent = fmtKw(1000 * d.house);
+      const n = v => v.toFixed(0);
+      const qn = d.quincho;
+      $('hvacRadNote').textContent = `A −5,5 °C y ${n(d.set)} °C la casa pide ${fmtKw(1000 * d.house)} (${fmtKw(d.down)} se pierden bajo los caños${d.ins ? ', sobre EPS 50 mm' : ', sin aislación'})`
+        + (qn ? `; el quincho ${state.rad.closed ? 'cerrado' : 'abierto'} pide ${fmtKw(qn.up + qn.down)} y se calienta solo cuando la casa está satisfecha (válvula de zona con prioridad casa)` : '')
+        + `. Caldera eléctrica ${d.boiler} kW trifásica 3 × 380 V (EPEC da monofásico solo hasta 5 kW)`
+        + (d.need > d.boiler ? `: no alcanza, esta carga pide una de ${d.need} kW` : '') + '. '
+        + `Ida ≈ ${d.supply} °C, salto 5 K. ACS: tanque de 150 L con prioridad (se recarga en ~${Math.round(150 * 35 * 1.163 / (d.boiler * 1000) * 60)} min).`
+        + (d.short > 50 ? ` A −5,5 °C faltan ${fmtKw(d.short)} en ambientes con mucho vidrio (piso al límite): Split de apoyo.` : '');
+    }
 
     function applyPreset(name) {
       state.preset = name;
@@ -1077,6 +1347,7 @@
       } else if (name === 'off') {
         for (const u of AC_UNITS) { u.on = false; }
       }
+      state.floorOn = name !== 'off';                    // in winter the presets drive the floor thermostats
       for (let i = 0; i < AC_UNITS.length; i++) rebuildUnitRibbon(i);
       recompute();
     }
@@ -1136,6 +1407,25 @@
         if (!items.length) {
           items.push({ cls: 'ok', txt: 'Confort térmico homogéneo en los ambientes principales (≤ 26,5 °C).' });
         }
+      } else if (radRunning()) {
+        // Winter with the radiant floor: rooms the floor cannot hold, overheating from sun + screed inertia, quincho, EPS
+        const fl = state.floor, set = state.setpoint;
+        if (!state.floorOn) items.push({ cls: 'warn', txt: 'Losa apagada: el contrapiso sigue entregando el calor guardado durante horas mientras la casa se enfría.' });
+        if (fl && !state.rad.ins) items.push({ cls: 'crit', txt: `Sin aislación bajo los caños: ${fmtKw(fl.down)} se van a la tierra (${Math.round(100 * fl.down / Math.max(1, fl.up + fl.down))} % de lo que entrega la losa) → EPS 50 mm y banda perimetral.` });
+        const cold = INT_ROOMS.filter(r => rt[r.key] < set - 1).sort((a, b) => rt[a.key] - rt[b.key]);
+        for (const rm of cold.slice(0, 2)) {
+          const atMax = fl && fl.tf[rm.key] >= floorMax(rm.key, set) - 0.05;
+          items.push({ cls: rt[rm.key] < set - 3 ? 'cold' : 'warn', txt: `${SHORT_NAME[rm.key]} (${fmtT(rt[rm.key])}): ` + (atMax
+            ? `piso al límite (${fmtT(fl.tf[rm.key])}): poca superficie con caños para su pérdida → Split de apoyo o DVH de baja emisividad.`
+            : 'la losa sigue solo en parte la helada de la noche (inercia) → termostato con sonda exterior, sin cortes nocturnos.') });
+        }
+        const qn = fl && fl.quincho;
+        if (qn) items.push({ cls: state.rad.closed ? 'ok' : 'warn', txt: state.rad.closed
+          ? `Quincho cerrado: aire ${fmtT(qn.T)} con el piso a ${fmtT(qn.tf)} (${fmtKw(qn.up)}).`
+          : `Quincho abierto: la losa da ${fmtKw(qn.up)} con el piso a ${fmtT(qn.tf)} y el aire queda en ${fmtT(qn.T)} (sensación ≈ ${fmtT(qn.top)}): piso tibio, no 20 °C → cerrarlo con vidrio o prender su zona solo al usarlo.` });
+        const hot = INT_ROOMS.filter(r => rt[r.key] > set + 1.5).sort((a, b) => rt[b.key] - rt[a.key]);
+        if (hot.length) items.push({ cls: 'warn', txt: `${SHORT_NAME[hot[0].key]} (${fmtT(rt[hot[0].key])}): sol + inercia: con el termostato cortado la losa sigue entregando calor → cortinas, o curva climática que baje la ida los días de sol.` });
+        if (!items.length) items.push({ cls: 'ok', txt: `Losa radiante: todos los ambientes a ±1 °C del termostato (${fmtT(set)}).` });
       } else {
         // Winter heating diagnostics
         const coldRooms = INT_ROOMS.filter(r => rt[r.key] < 18.5).sort((a, b) => rt[a.key] - rt[b.key]);
@@ -1156,7 +1446,7 @@
       }
 
       host.innerHTML = '';
-      for (const it of items.slice(0, 4)) {
+      for (const it of items.slice(0, radRunning() ? 5 : 4)) {
         const div = document.createElement('div');
         div.className = 'hv-diag-item';
         const dot = document.createElement('span');
@@ -1179,7 +1469,7 @@
         ? (cool ? '❄️ Aires AC: ON' : '🔥 Calefacción: ON')
         : '❄️ Aires AC';
 
-      $('hvacTitle').textContent = cool ? '❄️ Control Aires Inverter' : '🔥 Calefacción Inverter';
+      $('hvacTitle').textContent = cool ? '❄️ Control Aires Inverter' : radRunning() ? '🔥 Losa radiante + caldera' : '🔥 Calefacción Inverter';
       $('hvacSub').textContent = `Ext. ${fmtT(state.extTemp)} · Sol ${fmtHour(sunHour)}`;
       $('hvacSet').value = state.setpoint;
       $('hvacSetTxt').textContent = `${state.setpoint.toFixed(1).replace('.0', '').replace('.', ',')} °C`;
@@ -1193,10 +1483,10 @@
 
       let onCnt = 0;
       for (const u of AC_UNITS) {
-        if (u.on) onCnt++;
+        if (unitOn(u)) onCnt++;
         const el = unitEls[u.id];
-        el.cb.checked = u.on;
-        el.row.classList.toggle('off', !u.on);
+        el.cb.checked = unitOn(u);
+        el.row.classList.toggle('off', !unitOn(u));
         const rT = state.roomTemps[u.roomKey] ?? u.targetTemp;
         el.pill.textContent = rT.toFixed(1).replace('.', ',') + '°';
         el.pill.style.background = rgbCss(rT);
@@ -1207,24 +1497,28 @@
         el.vaneBtn.textContent = VANE_LABELS[u.vane] || '↕ Auto';
       }
       $('hvacActiveCnt').textContent = `${onCnt} / ${AC_UNITS.length} ON`;
+      $('hvacUnitsTitle').textContent = radRunning() ? 'Splits de apoyo (opcional)' : 'Control Individual · 4 Splits';
       $('hvacAvg').textContent = fmtT(state.avgTemp);
       $('hvacPower').textContent = `~${state.estKw.toFixed(1).replace('.', ',')} kW`;
-      if ($('hvacFgActive')) $('hvacFgActive').textContent = state.activeFg ? `${(state.activeFg / 1000).toFixed(1).replace('.0', '').replace('.', ',')}k fg` : '0 fg';
+      if ($('hvacFgActive')) $('hvacFgActive').textContent = state.floor ? `caldera ${state.floor.design.boiler} kW`
+        : state.activeFg ? `${(state.activeFg / 1000).toFixed(1).replace('.0', '').replace('.', ',')}k fg` : '0 fg';
 
       // Sync 3D layer visibility
       hmMesh.visible = state.showMap;
       flowGroup.visible = state.showFlow;
       badgeGroup.visible = state.showBadges;
       for (let i = 0; i < AC_UNITS.length; i++) {
-        unitRibbons[i].gCool.visible = AC_UNITS[i].on && cool;
-        unitRibbons[i].gHeat.visible = AC_UNITS[i].on && !cool;
+        unitRibbons[i].gCool.visible = unitOn(AC_UNITS[i]) && cool;
+        unitRibbons[i].gHeat.visible = unitOn(AC_UNITS[i]) && !cool;
       }
+      syncRadBox();
 
       updateRoomBadges();
       updateDiagnostics();
     }
 
     function recompute() {
+      stillDirty = true;
       solveThermalField();
       paintHeatmap(0);
       syncHudUI();
@@ -1277,12 +1571,17 @@
     // ---- 8. Lightweight rAF Animation Loop (ZERO cost when OFF) ----
     let rafId = 0, lastTs = 0, simTime = 0, lastShimmer = 0;
     const tmpPt = [0, 0, 0];
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    let stillDirty = true;                         // reduced motion: the jets are drawn still, once per change
 
     function stepHvac(now) {
       if (!state.active) { rafId = 0; return; }
       rafId = requestAnimationFrame(stepHvac);
       if (document.hidden) { lastTs = now; return; }
-      const dt = lastTs ? Math.min(0.05, (now - lastTs) / 1000) : 0.016;
+      const still = reduceMotion.matches;
+      if (still && !stillDirty) return;
+      stillDirty = false;
+      const dt = still ? 0 : lastTs ? Math.min(0.05, (now - lastTs) / 1000) : 0.016;
       lastTs = now;
       simTime += dt;
 
@@ -1301,7 +1600,7 @@
           const m = pMeta[i];
           const u = AC_UNITS[m.uIdx];
           const o3 = i * 3;
-          if (!u.on) {
+          if (!unitOn(u)) {
             pPos[o3] = 0; pPos[o3 + 1] = -999; pPos[o3 + 2] = 0;
             continue;
           }
@@ -1332,7 +1631,7 @@
       }
 
       // Subtle live convective shimmer on floor heatmap (~8 Hz)
-      if (state.showMap && simTime - lastShimmer > 0.12) {
+      if (state.showMap && !still && simTime - lastShimmer > 0.12) {
         lastShimmer = simTime;
         paintHeatmap(simTime);
       }
@@ -1347,16 +1646,19 @@
       state.active = next;
 
       if (next) {
-        if (typeof elecPlan !== 'undefined' && elecPlan && elecPlan.isActive()) elecPlan.setActive(false);
+        closeOverlays(hvacSim);
+        // The °C badges name each room: the room tags would sit right under them
+        state.prevRoomTags = $('roomTags').checked;
+        $('roomTags').checked = false;
         // In orbit mode with roof ON, auto-open roof so interior heatmap & jets are immediately visible
         const roofCb = $('roof');
         if (roofCb && roofCb.checked && navMode === 'orbit') {
           state.prevRoof = true;
           roofCb.checked = false;
-          apply();
         } else {
           state.prevRoof = null;
         }
+        apply();
         hvacGroup.visible = true;
         hud.hidden = false;
         syncDoorLeaves();
@@ -1368,14 +1670,10 @@
         hvacGroup.visible = false;
         hud.hidden = true;
         syncDoorLeaves();
-        if (state.prevRoof === true && $('roof') && !$('roof').checked) {
-          $('roof').checked = true;
-          state.prevRoof = null;
-          apply();
-        } else {
-          state.prevRoof = null;
-          render();
-        }
+        if (state.prevRoof === true && $('roof') && !$('roof').checked) $('roof').checked = true;
+        if (state.prevRoomTags) $('roomTags').checked = true;
+        state.prevRoof = state.prevRoomTags = null;
+        apply();
         syncHudUI();
       }
     }
@@ -1418,12 +1716,13 @@
         else recompute();
       });
     }
+    $('roomTags').addEventListener('change', () => { state.prevRoomTags = null; });   // the user's choice wins on close
     if ($('roof')) $('roof').addEventListener('change', () => {
       state.prevRoof = null; // user manually changed roof, don't override on close
       if (state.active) { updateRoomBadges(); render(); }
     });
     if ($('reset')) $('reset').addEventListener('click', () => { if (state.active) setActive(false); });
 
-    return { setActive, isActive: () => state.active, recompute, setMode };
+    return { setActive, isActive: () => state.active, recompute, setMode, radDesign };
   })();
 

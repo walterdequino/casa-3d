@@ -1,46 +1,381 @@
-  // ---- Interactive Electrical, Outlets, Cat6A & Wi-Fi Floorplan ----
-// ============================================================================
-  // INTERACTIVE ELECTRICAL, OUTLETS, ETHERNET CAT6A & WI-FI FLOORPLAN OVERLAY
-  // Runs inside the main (() => { ... })() scope of the app, right
-  // after apply(), view(), flyTo(), tagInfo(), clearSelection() & render().
+  // ============================================================================
+  // POINT PLANS: the electrical plan (power: boards, circuits, outlets, switches) and the network plan (33d-red.js:
+  // fibre, rack, Cat6A, PoE and Wi-Fi coverage) are two independent overlays built by pointPlan(). Each point is a plate
+  // at its real mounting height, a leader stem and a flat CAD badge at y 2.685 m (clickable; badges are spread apart in
+  // plan when built and decluttered on screen, 05-rooms-tags.js). Runs inside the main IIFE after apply(), flyTo(),
+  // tagInfo(), clearSelection() and render().
+  // ============================================================================
+  const PLAN_CAT = {
+    tablero: { color: '#e11d48', hex: 0xe11d48, shape: 'square',  label: 'Tablero' },
+    toma10:  { color: '#2563eb', hex: 0x2563eb, shape: 'circle',  label: 'Toma 10A / USB-C' },
+    toma20:  { color: '#ea580c', hex: 0xea580c, shape: 'oct',     label: 'Toma 20A / Especial' },
+    ac:      { color: '#0891b2', hex: 0x0891b2, shape: 'diamond', label: 'Split AC 20A' },
+    llave:   { color: '#10b981', hex: 0x10b981, shape: 'pill',    label: 'Llave de Luz' },
+    techo:   { color: '#64748b', hex: 0x64748b, shape: 'circle',  label: 'Caja de techo' },
+    net:     { color: '#9333ea', hex: 0x9333ea, shape: 'hex',     label: 'Red Cat6A / Wi-Fi' },
+  };
+  const PLAN_ROOM_NAMES = { ...Object.fromEntries(ROOM_BOUNDS.map(r => [r.key, r.name])), oficina1: 'Oficina 1 (Daniela)', exterior: 'Exterior' };
+
+  // One plan overlay at a time: opening one closes the others (each puts back the view it saved)
+  function closeOverlays(keep) {
+    for (const p of [hvacSim, elecPlan, redPlan, aguaPlan, solarPlan]) if (p !== keep && p.isActive()) p.setActive(false);
+  }
+
+  // ---- Crisp high-DPI 2D architectural CAD symbol textures (cached by key) ----
+  const badgeTexCache = new Map();
+  function makeBadgeTex(cat, code, isHighlight = false) {
+    const key = `${cat}|${code}|${isHighlight ? 1 : 0}`;
+    if (badgeTexCache.has(key)) return badgeTexCache.get(key);
+    const st = PLAN_CAT[cat] || PLAN_CAT.toma10;
+    const S = 256, [c, g] = sheet(S, S);
+    g.clearRect(0, 0, S, S);
+    const cx = S / 2, cy = S / 2;
+
+    // Soft outer halo for legibility against both light floors and dark wood
+    g.save();
+    g.shadowColor = 'rgba(10, 18, 26, 0.42)';
+    g.shadowBlur = 16;
+    g.shadowOffsetY = 3;
+
+    g.fillStyle = st.color;
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = isHighlight ? 16 : 13;
+
+    const drawShape = () => {
+      g.beginPath();
+      if (st.shape === 'square') {
+        const r = 34, p = 26, w = S - p * 2;
+        if (g.roundRect) g.roundRect(p, p, w, w, r); else g.rect(p, p, w, w);
+      } else if (st.shape === 'diamond') {
+        g.moveTo(cx, 18); g.lineTo(S - 18, cy); g.lineTo(cx, S - 18); g.lineTo(18, cy); g.closePath();
+      } else if (st.shape === 'hex') {
+        const rad = 108;
+        for (let i = 0; i < 6; i++) {
+          const a = -Math.PI / 2 + i * Math.PI / 3;
+          const px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad;
+          if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+        }
+        g.closePath();
+      } else if (st.shape === 'oct') {
+        const rad = 104;
+        for (let i = 0; i < 8; i++) {
+          const a = Math.PI / 8 + i * Math.PI / 4;
+          const px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad;
+          if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+        }
+        g.closePath();
+      } else if (st.shape === 'pill') {
+        const r = 56, p = 26, w = S - p * 2;
+        if (g.roundRect) g.roundRect(p, p + 12, w, w - 24, r); else g.rect(p, p + 12, w, w - 24);
+      } else {
+        g.arc(cx, cy, 100, 0, Math.PI * 2);
+      }
+    };
+
+    drawShape();
+    g.fill();
+    g.restore();
+    drawShape();
+    g.stroke();
+
+    // Subtle inner ring for boards, the boiler and the network core / AP
+    if (['HUB', 'AP2', 'TP', 'TS', 'CAL', 'PL'].includes(code)) {
+      g.strokeStyle = 'rgba(255,255,255,0.45)';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.arc(cx, cy, 80, 0, Math.PI * 2);
+      g.stroke();
+    }
+
+    // Draw tiny Wi-Fi waves above HUB / AP2 label
+    if (code === 'HUB' || code === 'AP2') {
+      g.strokeStyle = '#ffffff';
+      g.lineCap = 'round';
+      g.lineWidth = 7;
+      for (const r of [22, 40]) {
+        g.beginPath();
+        g.arc(cx, cy - 10, r, -Math.PI * 0.78, -Math.PI * 0.22);
+        g.stroke();
+      }
+      g.fillStyle = '#ffffff';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = '800 58px system-ui, "Segoe UI", Arial, sans-serif';
+      g.fillText(code, cx, cy + 34, 175);
+    } else {
+      g.fillStyle = '#ffffff';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const fontSize = code.length >= 4 ? 62 : (code.length === 3 ? 72 : 84);
+      g.font = `800 ${fontSize}px system-ui, "Segoe UI", Arial, sans-serif`;
+      g.fillText(code, cx, cy + 3, 180);
+    }
+
+    const tex = texture(c, false, true);
+    tex.needsUpdate = true;
+    badgeTexCache.set(key, tex);
+    return tex;
+  }
+
+
+  // ---- Room names on the floor (y 0.068 m, non-pickable): one set, moved into whichever plan is open ----
+  const planFloorMarks = new THREE.Group(), planMarkItems = [];
+  for (const r of ROOM_BOUNDS) {
+    const rw = r.x1 - r.x0;
+    const lbl = (r.key === 'oficina1') ? 'OFICINA 1 (DANIELA)' : r.name.toUpperCase();
+    const [c, g] = sheet(512, 128);
+    g.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    if (g.roundRect) { g.beginPath(); g.roundRect(14, 18, 484, 92, 18); g.fill(); }
+    else g.fillRect(14, 18, 484, 92);
+    g.strokeStyle = 'rgba(30, 58, 78, 0.35)';
+    g.lineWidth = 4;
+    g.stroke();
+    g.fillStyle = '#142b3b';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '800 36px system-ui, "Segoe UI", Arial, sans-serif';
+    g.fillText(lbl, 256, 65, 456);
+    const sw = Math.min(rw * 0.86, 2.55), sh = sw * (128 / 512);
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(sw, sh),
+      new THREE.MeshBasicMaterial({ map: texture(c, false, true), transparent: true, depthWrite: false, toneMapped: false })
+    );
+    m.rotation.x = -Math.PI / 2;
+    m.position.set((r.x0 + r.x1) / 2, 0.068, (r.z0 + r.z1) / 2);
+    m.renderOrder = 4;
+    planFloorMarks.add(noPick(m));
+    // lowest priority: a point badge over it wins (the visible card is ~92 of its 128 px tall)
+    planMarkItems.push(flatLabel(planFloorMarks, m.position.x, 0.068, m.position.z, sw * 0.95, sh * 0.72, 1, on => { m.visible = on; }));
+  }
+  labelSources.push(() => planMarkItems);
+
+  // ---- One plan overlay: points, layers, HUD (filter, views, counts, layer toggles) and its open / close lifecycle ----
+  // cfg: btn, hud, id (HUD ids: <id>RoomFilter, <id>Close, <id>Center, <id>3d, <id>TotalBadge), cnt (layer counters
+  // <cnt>_<cat>), flag (tagInfo flag), plan (card title), unit, points, cats (point layers), extra (other layers, drawn
+  // first), onOpen(), onRefresh(perCircuit, room).
+  function pointPlan({ btn, hud, id, cnt, flag, plan, unit, points, cats, extra = [], onOpen, onRefresh }) {
+    const group = new THREE.Group();
+    group.visible = false;
+    world.add(group);
+    const LAYERS = {};
+    for (const k of [...extra, ...cats]) group.add(LAYERS[k] = new THREE.Group());
+
+    // ---- 3D wall plates + vertical CAD leader stems + clickable 2D plan symbols ----
+    const entries = [], labels = [];               // entries: { pt, group, badgeMat, stemMat }
+    const faceOffset = {
+      north: [0, -0.022], south: [0, 0.022],
+      east:  [0.022, 0],  west:  [-0.022, 0],
+      ceil:  [0, 0],      island:[0, 0]
+    };
+    const faceNames = {
+      north: 'muro Sur (mirando al Norte)', south: 'muro Norte (mirando al Sur)',
+      east: 'muro Oeste (mirando al Este)', west: 'muro Este (mirando al Oeste)',
+      ceil: 'cielorraso', island: 'isla central'
+    };
+    const stemGeo = new THREE.CylinderGeometry(0.011, 0.011, 1, 8);
+    const dotGeo  = new THREE.SphereGeometry(0.028, 10, 8);
+    const plateMatDark = new THREE.MeshStandardMaterial({ color: 0x1d232a, roughness: 0.4, metalness: 0.3 });
+    // Badge spots (dx/dz shift only the plan symbol), pushed apart so no two symbols touch (visible shape ~0.86 of the quad)
+    const spots = points.map(pt => ({ x: pt.x + (pt.dx || 0), z: pt.z + (pt.dz || 0), s: 0.86 * (pt.size || 0.40) }));
+    spreadBadges(spots);
+
+    points.forEach((pt, idx) => {
+      const st = PLAN_CAT[pt.cat] || PLAN_CAT.toma10;
+      const g = new THREE.Group();
+      const [bw, bh, bd] = pt.box || [0.12, 0.08, 0.04];
+      tagInfo(g, {
+        [flag]: true,
+        elecId: pt.id,
+        name: pt.title,
+        cat: `${plan} · ${st.label} (${pt.circ})`,
+        w: bw, h: bh, d: bd,
+        y0: Math.max(0, pt.y - bh / 2),
+        y1: pt.y + bh / 2,
+        notes: [
+          `Ambiente: ${PLAN_ROOM_NAMES[pt.room] || pt.room}`,
+          `${pt.circ === 'NET' ? 'Especificación' : 'Circuito y Especificación'}: ${pt.spec}`,
+          `Altura de montaje NPT: ${pt.y < 0 ? '' : '+'}${num(pt.y)} m (${faceNames[pt.face] || pt.face}) · Código plano: [${pt.code}]`,
+          `Uso: ${pt.use}`
+        ]
+      });
+
+      // 1) Physical 3D wall outlet / box / AP at its EXACT real wall mounting height
+      const [oxf, ozf] = faceOffset[pt.face] || [0, 0];
+      const px = pt.x + oxf, pz = pt.z + ozf;
+      const accentMat = new THREE.MeshStandardMaterial({
+        color: st.hex, emissive: st.hex, emissiveIntensity: 0.35, roughness: 0.35, metalness: 0.2
+      });
+      let boxGeo;
+      if (pt.face === 'ceil') boxGeo = new THREE.CylinderGeometry(bw / 2, bw / 2, bh, 18);
+      else if (pt.face === 'east' || pt.face === 'west') boxGeo = new THREE.BoxGeometry(bd, bh, bw);
+      else boxGeo = new THREE.BoxGeometry(bw, bh, bd);
+      const wallPlate = new THREE.Mesh(boxGeo, accentMat);
+      wallPlate.position.set(px, pt.y, pz);
+      g.add(wallPlate);
+
+      // Slim dark faceplate detail on standard wall outlets/switches
+      if (!pt.box && pt.face !== 'ceil') {
+        const trimGeo = (pt.face === 'east' || pt.face === 'west')
+          ? new THREE.BoxGeometry(0.014, bh * 0.65, bw * 0.72)
+          : new THREE.BoxGeometry(bw * 0.72, bh * 0.65, 0.014);
+        const trim = new THREE.Mesh(trimGeo, plateMatDark);
+        trim.position.set(px + oxf * 0.85, pt.y, pz + ozf * 0.85);
+        g.add(trim);
+      }
+
+      // 2) Architectural CAD 2D plan badge floating at y = 2.685 m (clickable mesh, NOT sprite)
+      const badgeY = 2.685 + (idx % 9) * 0.0022;
+      const { x: bx, z: bz, s: bs } = spots[idx];
+      const badgeSize = pt.size || 0.40;
+      const badgeMat = new THREE.MeshBasicMaterial({
+        map: makeBadgeTex(pt.cat, pt.code, pt.size > 0.45),
+        transparent: true, alphaTest: 0.12, side: THREE.DoubleSide, toneMapped: false
+      });
+      const badge = new THREE.Mesh(new THREE.PlaneGeometry(badgeSize, badgeSize), badgeMat);
+      badge.rotation.x = -Math.PI / 2;
+      badge.position.set(bx, badgeY, bz);
+      badge.renderOrder = 14;
+      g.add(badge);
+
+      // 3) Leader stem from the exact 3D plate (px, pt.y, pz) up to the badge (bx, badgeY - 0.01, bz).
+      // `elbow` points (under a window) run level into the room first, then straight up, clear of the sash swing.
+      const p0 = new THREE.Vector3(px, pt.y, pz);
+      const p1 = new THREE.Vector3(bx, badgeY - 0.01, bz);
+      const pe = new THREE.Vector3(bx, pt.y, bz);
+      const stemMat = new THREE.MeshBasicMaterial({ color: st.hex, transparent: true, opacity: 0.78, toneMapped: false });
+      const stems = [];
+      for (const [a, b] of pt.elbow ? [[p0, pe], [pe, p1]] : [[p0, p1]]) {
+        const seg = b.clone().sub(a), len = seg.length();
+        if (len <= 0.04) continue;
+        const stem = new THREE.Mesh(stemGeo, stemMat);
+        stem.scale.set(1, len, 1);
+        stem.position.copy(a).addScaledVector(seg, 0.5);
+        stem.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), seg.normalize());
+        stem.renderOrder = 10;
+        g.add(stem);
+        stems.push(stem);
+      }
+      const anchorDot = new THREE.Mesh(dotGeo, stemMat);
+      anchorDot.position.copy(p0);
+      g.add(anchorDot);
+
+      LAYERS[pt.cat].add(g);
+      entries.push({ pt, group: g, badgeMat, stemMat });
+      // bigger symbols (boards, rack, AP) win over plain outlets; a hidden symbol takes its stem with it
+      labels.push(flatLabel(g, bx, badgeY, bz, bs, bs, 12 + badgeSize, on => { badge.visible = on; for (const s of stems) s.visible = on; }));
+    });
+    labelSources.push(() => labels);
+
+    // ---- HUD counts and room filter ----
+    const filter = $(`${id}RoomFilter`);
+    function refresh() {
+      const room = filter.value, counts = {}, perCirc = {};
+      let total = 0;
+      for (const e of entries) {
+        const match = !room || e.pt.room === room;
+        e.group.visible = match;
+        if (!match) continue;
+        counts[e.pt.cat] = (counts[e.pt.cat] || 0) + 1;
+        perCirc[e.pt.circ] = (perCirc[e.pt.circ] || 0) + 1;
+        total++;
+      }
+      for (const k of cats) { const el = $(`${cnt}_${k}`); if (el) el.textContent = counts[k] || 0; }
+      $(`${id}TotalBadge`).textContent = `${total} ${unit}`;
+      if (onRefresh) onRefresh(perCirc, room);
+      render();
+    }
+
+    // ---- Camera views: top-down plan (North up) and angled 3D heights ----
+    function centerPlanView(roomKey = '') {
+      const r = roomKey && ROOM_BOUNDS.find(b => b.key === roomKey);
+      if (r) {
+        const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+        const dist = Math.max(7.2, Math.max(r.x1 - r.x0, r.z1 - r.z0) * 2.1);
+        flyTo(new THREE.Vector3(cx + world.position.x, dist, cz + 0.25 + world.position.z),
+          new THREE.Vector3(cx + world.position.x, 0.2, cz + world.position.z), 'orbit', 380);
+        return;
+      }
+      // Full house plan, centred between #panel and the HUD
+      flyTo(new THREE.Vector3(14.0 + world.position.x, 38.0, 19.3 + world.position.z),
+        new THREE.Vector3(14.0 + world.position.x, 0, 18.8 + world.position.z), 'orbit', 420);
+    }
+    function view3dHeights() {
+      const r = filter.value && ROOM_BOUNDS.find(b => b.key === filter.value);
+      if (r) {
+        const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+        flyTo(new THREE.Vector3(cx - 4.2 + world.position.x, 6.2, cz + 5.6 + world.position.z),
+          new THREE.Vector3(cx + world.position.x, 1.1, cz + world.position.z), 'orbit', 420);
+        return;
+      }
+      flyTo(new THREE.Vector3(4.5 + world.position.x, 18.5, 34.0 + world.position.z),
+        new THREE.Vector3(13.8 + world.position.x, 1.0, 18.5 + world.position.z), 'orbit', 420);
+    }
+
+    // ---- Open / close (saves and restores roof and tags) ----
+    let active = false, saved = null;
+    const api = { setActive, isActive: () => active, centerPlanView, view3dHeights, refresh, LAYERS, entries, points };
+    function setActive(on) {
+      on = !!on;
+      if (active === on) return;
+      if (on) closeOverlays(api);
+      active = on;
+      group.visible = on;
+      hud.hidden = !on;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', on);
+      if (on) {
+        group.add(planFloorMarks);
+        saved = { roof: $('roof').checked, tags: $('tags').checked, roomTags: $('roomTags').checked };
+        $('roof').checked = $('tags').checked = $('roomTags').checked = false;
+        apply();
+        if (onOpen) onOpen();
+        refresh();
+        centerPlanView(filter.value);
+      } else {
+        const info = selTarget && selTarget.userData && selTarget.userData.info;
+        if (info && info[flag]) clearSelection();
+        if (saved) {
+          $('roof').checked = saved.roof; $('tags').checked = saved.tags; $('roomTags').checked = saved.roomTags;
+          saved = null;
+        }
+        apply();
+      }
+    }
+
+    btn.addEventListener('click', () => setActive(!active));
+    $(`${id}Close`).addEventListener('click', () => setActive(false));
+    $(`${id}Center`).addEventListener('click', () => {
+      if ($('roof').checked) { $('roof').checked = false; apply(); }
+      centerPlanView(filter.value);
+    });
+    $(`${id}3d`).addEventListener('click', () => {
+      if ($('roof').checked) { $('roof').checked = false; apply(); }
+      view3dHeights();
+    });
+    filter.addEventListener('change', () => {
+      refresh();
+      centerPlanView(filter.value);
+      filter.blur();
+    });
+    for (const cb of hud.querySelectorAll('input[data-elayer]')) {
+      cb.addEventListener('change', () => {
+        if (LAYERS[cb.dataset.elayer]) LAYERS[cb.dataset.elayer].visible = cb.checked;
+        render();
+      });
+    }
+    $('reset').addEventListener('click', () => { if (active) setActive(false); });
+    refresh();
+    return api;
+  }
+
+  // ============================================================================
+  // ELECTRICAL PLAN (power only): TP, TS, pilar, circuits C1-C15 + CFV, outlets, split feeds, switches, ceiling boxes
   // ============================================================================
   const elecPlan = (() => {
-    const btnToggle = $('btnElecPlan');
-    const hud = $('elecHud');
-    if (!btnToggle || !hud) return { setActive() {}, isActive: () => false };
+    const btn = $('btnElecPlan'), hud = $('elecHud');
+    if (!btn || !hud) return { setActive() {}, isActive: () => false };
 
-    const ox = world.position.x, oz = world.position.z;
-    const elecGroup = new THREE.Group();
-    elecGroup.visible = false;
-    world.add(elecGroup);
-
-    // Layer sub-groups inside elecGroup (plan coordinates directly)
-    const LAYERS = {
-      tablero: new THREE.Group(),
-      toma10:  new THREE.Group(),
-      toma20:  new THREE.Group(),
-      ac:      new THREE.Group(),
-      llave:   new THREE.Group(),
-      net:     new THREE.Group(),
-      cables:  new THREE.Group(),
-      wifi:    new THREE.Group(),
-    };
-    const floorMarksGroup = new THREE.Group();
-    elecGroup.add(LAYERS.wifi, floorMarksGroup, LAYERS.cables, LAYERS.tablero, LAYERS.toma10, LAYERS.toma20, LAYERS.ac, LAYERS.llave, LAYERS.net);
-
-    const CAT_STYLE = {
-      tablero: { color: '#e11d48', hex: 0xe11d48, shape: 'square',  label: 'Tablero Principal' },
-      toma10:  { color: '#2563eb', hex: 0x2563eb, shape: 'circle',  label: 'Toma 10A / USB-C' },
-      toma20:  { color: '#ea580c', hex: 0xea580c, shape: 'oct',     label: 'Toma 20A / Especial' },
-      ac:      { color: '#0891b2', hex: 0x0891b2, shape: 'diamond', label: 'Split AC 20A' },
-      llave:   { color: '#10b981', hex: 0x10b981, shape: 'pill',    label: 'Llave de Luz' },
-      net:     { color: '#9333ea', hex: 0x9333ea, shape: 'hex',     label: 'Red Cat6A / Wi-Fi' },
-    };
-
-    const ROOM_NAMES = Object.fromEntries(ROOM_BOUNDS.map(r => [r.key, r.name]));
-    ROOM_NAMES.oficina1 = 'Oficina 1 (Daniela)';
-
-    // Circuit directory for the TP 36-module panelboard summary table
+    // Circuit directory for the TP panelboard summary table (phase noted where a single-phase load was assigned one)
     const CIRCUITS = [
       { id: 'C1',  name: 'Iluminación Privada',     spec: '1,5 mm² · C10A' },
       { id: 'C2',  name: 'Iluminación Social',      spec: '1,5 mm² · C10A' },
@@ -54,12 +389,13 @@
       { id: 'C10', name: 'Lavadero + Baños GFCI',   spec: '2,5 mm² · C20A' },
       { id: 'C11', name: 'Quincho + Deck IP55',     spec: '2,5 mm² · C20A' },
       { id: 'C12', name: 'Aires Split AC (×4)',     spec: '4× 2,5–4 · C20A' },
-      { id: 'C13', name: 'Cochera Taller IP55',     spec: '2,5 mm² · C20A' },
-      { id: 'C14', name: 'Wallbox EV 7,4 kW',       spec: '6,0 mm² · C32A' },
-      { id: 'NET', name: 'Red Cat6A + Fibra + PoE', spec: 'Cat6A F/UTP' },
+      { id: 'C13', name: 'Tomas Cochera IP55',      spec: '2,5 mm² · C20A' },
+      { id: 'C14', name: 'Caldera Eléctrica 10 kW 3F', spec: '4×4 mm² · 4P C20A + ID' },
+      { id: 'C15', name: 'Bomba ½ HP Cisterna (L2)', spec: '2,5 mm² · C10A + ID' },
+      { id: 'CFV', name: 'Tablero Solar TS (L1)',   spec: '2×6 mm² · 2P C32A + ID' },
     ];
 
-    // ---- Exhaustive, zero-collision electrical, switch, AC & Cat6A inventory ----
+    // ---- Electrical inventory (power) ----
     // Coordinates verified against ROOM_BOUNDS, D.openings & 3D furniture in tools/src/js/.
     // Optional dx/dz shifts ONLY the top-down 2D CAD badge so stacked outlets at different
     // heights never overlap on the blueprint while the 3D wall plate stays at exact (x, y, z).
@@ -70,39 +406,54 @@
         x: 12.26, z: 19.02, y: 1.55, face: 'west', dx: -0.22, dz: -0.05, size: 0.56,
         box: [0.42, 0.54, 0.14],
         title: 'Tablero Principal (TP) · 36 Módulos DIN',
-        spec: 'IGA 2×40A · 2× ID 40A/30mA Clase A · SPD Tipo 2 · 14 Térmicas · Acometida 10 mm² + PAT < 5 Ω',
+        spec: `IGA 4P 40A (trifásico 3×380/220 V) · 2× ID 40A/30mA Clase A + ID 4P 25A/30mA caldera + ID 2P 25A/30mA bomba + ID 2P 40A/30mA solar · SPD Tipo 2 · ${CIRCUITS.length} térmicas · Acometida 4×10 mm² + PAT < 5 Ω`,
         use: 'Centro de distribución en muro Este de Lavadero (eje geométrico de cargas: Cocina, Oficinas, Dormitorio, Living y Cochera, oculto de zona social).'
       },
 
-      // === OFICINA 1 (DANIELA) — HUB PRINCIPAL DE FIBRA, RED CAT6A Y WI-FI ===
+      // === CALDERA ELÉCTRICA DUAL (losa radiante + ACS) — módulo técnico del placard Norte del Lavadero ===
       {
-        id: 'of1_hub', room: 'oficina1', cat: 'net', code: 'HUB', circ: 'NET',
-        x: 13.60, z: 13.20, y: 1.85, face: 'east', dx: 0.34, dz: 0.05, size: 0.58,
-        box: [0.50, 0.34, 0.32],
-        title: 'Rack Red 6U + ONT Fibra + Router Wi-Fi 6/7 Principal',
-        spec: 'Entrada Fibra Óptica + Switch PoE+ 8p 2,5G + Patch Panel 12p Cat6A + Router Wi-Fi Principal',
-        use: 'Núcleo central de Internet y Wi-Fi de toda la vivienda en muro Oeste sólido de Oficina 1 (libre de puerta P3 y ventana V4).'
+        id: 'lav_cal', room: 'lavadero', cat: 'toma20', code: 'CAL', circ: 'C14',
+        x: 11.50, z: 17.86, y: 1.60, face: 'south', dx: 0.12, dz: 0.34, size: 0.54,
+        box: [0.20, 0.30, 0.12],
+        title: 'Caldera Eléctrica Dual 10 kW · Seccionador 4P + Bornera (Circuito Exclusivo C14 Trifásico)',
+        spec: 'Circuito EXCLUSIVO C14 · 4×4 mm² + PE 4 mm² (AEA 90364-7-771, cañería embutida: admite ~28 A) · Térmica 4P C20A + Diferencial 4P 25A/30mA Clase A en el TP · 10 kW = 15 A por fase (3 × 380 V) · el quincho (M3) nunca calienta junto con la casa: válvula de zona con prioridad casa',
+        use: 'Dentro del módulo técnico del placard Norte del Lavadero, al lado de la caldera (fondo del módulo, libre de V2 y del TP) · ≈ 3 m de cable por cielorraso desde el TP · termostatos y sonda exterior por cable de baja tensión.'
       },
+      // === PILAR DE LUZ (esquina SO del lote sobre la L.M., ya construido según las fotos) ===
       {
-        id: 'of1_ups', room: 'oficina1', cat: 'toma10', code: 'UPS', circ: 'C4',
-        x: 13.60, z: 12.82, y: 1.85, face: 'east', dx: 0.25, dz: -0.06,
-        title: 'Toma Doble 10A + UPS Rack/Router',
-        spec: 'Circuito C4 · 2,5 mm² · 10A · Protección sobretensión',
-        use: 'Alimentación ininterrumpida dedicada para ONT Fibra, Router Wi-Fi Principal y Switch PoE.'
+        id: 'pilar', room: 'exterior', cat: 'tablero', code: 'PL', circ: 'ACO',
+        x: 4.74, z: 33.52, y: groundAt(4.74, 33.52) + 1.30, face: 'south', dx: 0, dz: 0.40, size: 0.56,
+        box: [0.40, 0.55, 0.20],
+        title: 'Pilar de Luz EPEC · Medidor Trifásico + Tablero de Acometida',
+        spec: 'Caja de medidor trifásico 3×380/220 V + caja de toma + IGA 4P 40A + jabalina · acometida subterránea 4×10 mm² (≈ 25 m) hasta el TP del Lavadero',
+        use: 'Trifásico porque la caldera eléctrica dual supera los 5 kW que EPEC da en monofásico (Reglamento de Comercialización §1.3) · verificar que el pilar ya construido admita el medidor trifásico · sin medidor bidireccional: el inversor solar trabaja con inyección cero.'
       },
+
+      // === TABLERO SOLAR (casilla técnica del muro Oeste del Lavadero, 33c-solar.js: TS centre = cabinet floor + 0,99 m) ===
+      {
+        id: 'ts_solar', room: 'exterior', cat: 'tablero', code: 'TS', circ: 'CFV',
+        x: 8.21, z: 18.90, y: -0.02, face: 'west', dx: -0.34, dz: 0, size: 0.50,
+        box: [0.28, 0.38, 0.12],
+        title: 'Tablero Solar (TS) · Casilla técnica muro Oeste Lavadero',
+        spec: 'Circuito exclusivo FV: 2×6 mm² + PE 6 mm² ~8 m (sube embutido por el muro Oeste del Lavadero, cielorraso, baja al TP) · en el TP: térmica 2P C32A + ID 2P 40A/30mA clase A, en una fase (L1) · pinza CT del inversor en esa fase de la acometida, cable por la misma cañería',
+        use: 'Protecciones CC y CA del inversor híbrido y la batería, al costado de la batería dentro de la casilla · el puerto GEN del inversor alimenta la resistencia de 2 kW del interacumulador de ACS (sobrante solar): sale del TS, no es un circuito del TP.'
+      },
+      // === BOMBA DE LA CISTERNA (opción A, recomendada: gabinete junto a la cisterna enterrada del lateral Oeste) ===
+      {
+        id: 'bomba', room: 'exterior', cat: 'toma20', code: 'BOM', circ: 'C15',
+        x: 6.25, z: 26.40, y: groundAt(6.25, 26.40) + 0.40, face: 'north', dx: 0, dz: -0.36,
+        box: [0.16, 0.20, 0.10],
+        title: 'Alimentación Bomba ½ HP + Presscontrol (caja estanca junto a la bomba)',
+        spec: 'Circuito exclusivo C15 · 3×2,5 mm² (L2 + N + PE) ≈ 16 m: cielorraso, baja por el muro Oeste del Lavadero y sigue enterrado en caño · térmica 2P C10A + ID 2P 25A/30mA en el TP, en la fase L2 (la caldera reparte en las tres) · caja estanca IP65 con seccionador',
+        use: 'Bomba periférica ½ HP (0,37 kW) con presscontrol (ver plano sanitario) · con la reserva B la bomba va al sótano técnico Norte y el circuito la sigue.'
+      },
+      // === OFICINA 1 (DANIELA) ===
       {
         id: 'of1_desk_w', room: 'oficina1', cat: 'toma10', code: 'T3', circ: 'C4',
         x: 14.55, z: 12.60, y: 0.45, face: 'south', dx: -0.08, dz: 0.28,
         title: 'Toma Triple 10A Bajo Escritorio (Oficina Daniela)',
         spec: 'Circuito C4 · 2,5 mm² · 10A (3 módulos)',
         use: 'Computadora / notebook dock, monitores e impresora.'
-      },
-      {
-        id: 'of1_rj45', room: 'oficina1', cat: 'net', code: 'RJ45', circ: 'NET',
-        x: 15.08, z: 12.60, y: 0.45, face: 'south', dx: 0.04, dz: 0.28,
-        title: 'Doble Boca Red Cat6A Escritorio Daniela',
-        spec: '2× RJ45 Cat6A F/UTP · 2,5/10 Gbps directo al Rack Of. 1',
-        use: 'Conexión cableada estable para puesto de trabajo y dock/impresora de red.'
       },
       {
         id: 'of1_desk_e', room: 'oficina1', cat: 'toma10', code: 'T2+U', circ: 'C4',
@@ -135,6 +486,13 @@
 
       // === OFICINA WALTER (OFICINA 2) ===
       {
+        id: 'of2_ups', room: 'oficina2', cat: 'toma10', code: 'UPS', circ: 'C4',
+        x: 13.60, z: 15.84, y: 1.85, face: 'east', dx: 0.26, dz: -0.02,
+        title: 'Toma Doble 10A + UPS del Rack de Red (Oficina Walter)',
+        spec: 'Circuito C4 · 2,5 mm² · 10A · Protección sobretensión',
+        use: 'Al lado del rack de red del muro Oeste (+1,85 m): UPS para ONT de fibra, router Wi-Fi principal y switch PoE (ver plano de Red / Wi-Fi).'
+      },
+      {
         id: 'of2_pc1', room: 'oficina2', cat: 'toma10', code: 'T3', circ: 'C4',
         x: 14.12, z: 15.75, y: 0.45, face: 'south', dx: -0.05, dz: 0.28,
         title: 'Toma Triple 10A Torre PC Izquierda (Oficina Walter)',
@@ -149,13 +507,6 @@
         use: 'Alimentación de 3 monitores 24", hub USB, parlantes de estudio e iluminación escritorio.'
       },
       {
-        id: 'of2_rj45_desk', room: 'oficina2', cat: 'net', code: 'RJ45', circ: 'NET',
-        x: 15.22, z: 15.75, y: 0.65, face: 'south', dx: 0.14, dz: 0.46,
-        title: 'Doble Boca Cat6A Escritorio Walter (2× PC)',
-        spec: '2× RJ45 Cat6A F/UTP · 10 Gbps directo a Hub Oficina 1',
-        use: 'Baja latencia cableada para ambas torres PC (tramo corto ~4 m desde Oficina 1).'
-      },
-      {
         id: 'of2_pc2', room: 'oficina2', cat: 'toma10', code: 'T3', circ: 'C4',
         x: 16.05, z: 15.75, y: 0.45, face: 'south', dx: 0.05, dz: 0.28,
         title: 'Toma Triple 10A Torre PC Derecha (Oficina Walter)',
@@ -168,13 +519,6 @@
         title: 'Toma Triple 10A TV 65" OLED + PS5 + Soundbar',
         spec: 'Circuito C4 · 2,5 mm² · +1,15 m tras TV + caño pasacables Ø 50 mm a rack (+0,42 m)',
         use: 'TV 65" OLED, PlayStation 5, soundbar y tira LED rack flotante sin cables a la vista.'
-      },
-      {
-        id: 'of2_rj45_tv', room: 'oficina2', cat: 'net', code: 'RJ45', circ: 'NET',
-        x: 15.72, z: 18.77, y: 1.15, face: 'north', dx: 0.12, dz: -0.26,
-        title: 'Boca Cat6A TV 65" OLED / PlayStation 5',
-        spec: 'RJ45 Cat6A F/UTP · Cableado directo a Hub Oficina 1',
-        use: 'Gaming online sin lag y streaming 4K HDR directo por cable.'
       },
       {
         id: 'of2_shelf', room: 'oficina2', cat: 'toma10', code: 'T2', circ: 'C4',
@@ -221,13 +565,6 @@
         use: 'TV OLED 55" LG C4, Apple TV/deco y barra de sonido ocultos.'
       },
       {
-        id: 'dor_rj45', room: 'dormitorio', cat: 'net', code: 'RJ45', circ: 'NET',
-        x: 15.38, z: 12.42, y: 1.15, face: 'north', dx: 0.14, dz: -0.26,
-        title: 'Boca Cat6A Detrás TV OLED 55" (Dormitorio)',
-        spec: 'RJ45 Cat6A F/UTP · Cableado directo a Hub Oficina 1',
-        use: 'Streaming 4K estable en Smart TV (justo del otro lado del muro de Oficina 1).'
-      },
-      {
         id: 'dor_aux_w', room: 'dormitorio', cat: 'toma10', code: 'T2', circ: 'C4',
         x: 12.44, z: 10.12, y: 0.35, face: 'east', dx: 0.24, dz: 0,
         title: 'Toma Doble 10A Cortesía Oeste (Dormitorio)',
@@ -259,7 +596,7 @@
       // === VESTIDOR ===
       {
         id: 'ves_t2', room: 'vestidor', cat: 'toma10', code: 'T2', circ: 'C4',
-        x: 12.44, z: 7.20, y: 0.35, face: 'east', dx: 0.26, dz: 0,
+        x: 12.44, z: 7.20, y: 0.35, face: 'east', dx: 0.70, dz: 0, elbow: true,
         title: 'Toma Doble 10A Bajo Ventana V5 (Vestidor)',
         spec: 'Circuito C4 · 2,5 mm² · 10A (libre bajo antepecho V5 +1,05 m)',
         use: 'Plancha a vapor vertical, aspiradora o cargador junto a banqueta.'
@@ -305,14 +642,14 @@
       },
       {
         id: 'bs_led', room: 'bano_serv', cat: 'toma10', code: 'LED', circ: 'C1',
-        x: 13.95, z: 18.95, y: 1.68, face: 'south', dx: 0.04, dz: 0.24,
+        x: 13.95, z: 18.95, y: 1.68, face: 'south', dx: 0.04, dz: 0.14,
         title: 'Caja Oculta Espejo Circular LED (Baño Servicio)',
         spec: 'Circuito C1 · 1,5 mm² · Punto oculto tras espejo Ø 70 cm',
         use: 'Retroiluminación LED cálida del espejo circular y tira inferior vanitory.'
       },
       {
         id: 'bs_sw', room: 'bano_serv', cat: 'llave', code: 'L2', circ: 'C1',
-        x: 13.58, z: 19.48, y: 1.15, face: 'east', dx: 0.24, dz: 0.22,
+        x: 13.58, z: 19.48, y: 1.15, face: 'east', dx: 0.28, dz: 0.02,
         title: 'Llave 2 Puntos Ingreso Baño Servicio (junto a P2)',
         spec: 'Circuito C1 · 1,5 mm² · +1,15 m NPT',
         use: 'Spots techo IP44 + espejo LED.'
@@ -365,10 +702,10 @@
       },
       {
         id: 'lav_sw', room: 'lavadero', cat: 'llave', code: 'L2', circ: 'C2',
-        x: 12.25, z: 19.48, y: 1.15, face: 'west', dx: -0.24, dz: 0.14,
+        x: 12.25, z: 19.39, y: 1.15, face: 'west', dx: -0.24, dz: 0.14,
         title: 'Llave 2 Puntos Ingreso Lavadero (junto a P2)',
         spec: 'Circuito C2 · 1,5 mm² · +1,15 m NPT',
-        use: 'Plafón/spots techo + tira LED bajo alacena y placard Norte.'
+        use: 'Plafón/spots techo + tira LED bajo alacena.'
       },
 
       // === COCINA ===
@@ -439,7 +776,7 @@
       },
       {
         id: 'com_t2_e', room: 'comedor', cat: 'toma10', code: 'T2', circ: 'C5',
-        x: 13.37, z: 25.45, y: 0.35, face: 'west', dx: -0.28, dz: -0.28,
+        x: 13.37, z: 25.45, y: 0.35, face: 'west', dx: -0.70, dz: 0,
         title: 'Toma Doble 10A Cortesía Comedor Este',
         spec: 'Circuito C5 · 2,5 mm² · 10A · +0,35 m NPT (pilar Sur de PV1 Este)',
         use: 'Toma auxiliar en zona Comedor / transición Quincho.'
@@ -451,14 +788,6 @@
         spec: 'Circuito C2 · 1,5 mm² · +1,15 m NPT',
         use: 'Colgante lineal LED 1,60 m sobre mesa 8 personas + 4 spots Comedor.'
       },
-      {
-        id: 'com_ap2', room: 'comedor', cat: 'net', code: 'AP2', circ: 'NET',
-        x: 12.90, z: 24.00, y: 2.60, face: 'ceil', dx: 0, dz: 0, size: 0.56,
-        box: [0.22, 0.045, 0.22], isAp2: true,
-        title: 'Punto de Acceso Wi-Fi 6/7 PoE Secundario (AP2 Mesh)',
-        spec: 'Cat6A PoE+ desde Hub Oficina 1 · Montaje cielorraso +2,60 m (cero enchufe 220V)',
-        use: 'Cobertura 5 GHz al 100 % para Living, Comedor, Cocina, Quincho y Cochera (roaming automático Mesh).'
-      },
 
       // === ESTAR / LIVING ===
       {
@@ -467,13 +796,6 @@
         title: 'Toma Triple 10A Detrás Smart TV 65" OLED (Estar)',
         spec: 'Circuito C5 · 2,5 mm² · +1,18 m tras placa Calacatta + pasacables Ø 50 mm a rack',
         use: 'Smart TV 65" OLED + bias LED trasero 3000K.'
-      },
-      {
-        id: 'est_rj45', room: 'estar', cat: 'net', code: 'RJ45', circ: 'NET',
-        x: 10.62, z: 28.83, y: 1.15, face: 'north', dx: 0.02, dz: -0.58,
-        title: 'Doble Boca Cat6A Estar (TV 65" OLED + Rack)',
-        spec: '2× RJ45 Cat6A F/UTP · Cableado directo desde Hub Oficina 1',
-        use: 'Smart TV 4K + consola / Apple TV / deco en rack flotante.'
       },
       {
         id: 'est_rack', room: 'estar', cat: 'toma10', code: 'T3', circ: 'C5',
@@ -510,13 +832,6 @@
         spec: 'Circuito C2 · 1,5 mm² · +1,15 m NPT',
         use: 'Colgante doble aro Estar + garganta LED cielorraso + luces exteriores frente/ingreso.'
       },
-      {
-        id: 'est_cam', room: 'estar', cat: 'net', code: 'CAM', circ: 'NET',
-        x: 12.12, z: 28.98, y: 1.45, face: 'south', dx: -0.06, dz: 0.30,
-        title: 'Portero Visor IP / Cámara Ingreso Puerta P1',
-        spec: 'Cat6A PoE exterior IP65 · Cableado directo a Switch PoE Oficina 1',
-        use: 'Videoportero inteligente con apertura remota y monitoreo de acceso principal.'
-      },
 
       // === QUINCHO ===
       {
@@ -548,39 +863,33 @@
         use: 'Ventilador exterior, calefactor portátil o equipo de música junto al carro bar.'
       },
       {
-        id: 'qui_sw', room: 'quincho', cat: 'llave', code: 'L3', circ: 'C3',
+        id: 'qui_sw', room: 'quincho', cat: 'llave', code: 'L4', circ: 'C3',
         x: 13.58, z: 25.48, y: 1.15, face: 'east', dx: 0.28, dz: 0,
-        title: 'Llaves 3 Puntos IP55 Quincho (junto a PV1)',
+        title: 'Llaves 4 Puntos IP55 Quincho (junto a PV1)',
         spec: 'Circuito C3 · 1,5 mm² · Caja estanca IP55 · +1,15 m NPT',
-        use: 'Colgantes isla + luz asador + colgante lineal comedor + apliques/LED muro Sur.'
+        use: 'Colgantes isla + luz asador + colgante lineal comedor + apliques/LED muro Sur + corte del ventilador de techo (su control remoto va en el soporte de pared al lado, z 25,70).'
+      },
+
+      {
+        id: 'qui_fan', room: 'quincho', cat: 'techo', code: 'VT', circ: 'C3',
+        x: 15.55, z: 23.66, y: 2.56, face: 'ceil', dx: 0, dz: 0,
+        box: [0.10, 0.04, 0.10],
+        title: 'Boca de Techo Ventilador DC 52" · Caja Octogonal con Gancho (Quincho)',
+        spec: 'Circuito C3 · 1,5 mm² · Caja octogonal reforzada para ventilador con gancho (apta ≥ 15 kg) · Cielorraso +2,56 m',
+        use: 'Ventilador de techo entre isla y mesa (x 15,55 · z 23,66) · fase cortada por el 4º módulo de la llave del Quincho · velocidad, giro y temporizador por control remoto.'
       },
 
       // === COCHERA DOBLE ===
       {
-        id: 'coc_ev', room: 'cochera', cat: 'toma20', code: 'EV', circ: 'C14',
-        x: 18.30, z: 26.28, y: 1.25, face: 'south', dx: -0.10, dz: 0.34, size: 0.54,
-        box: [0.34, 0.44, 0.14],
-        title: 'Cargador Wallbox EV 7,4 kW · Circuito Dedicado 32A',
-        spec: 'Circuito EXCLUSIVO C14 · Cable 6,0 mm² · Térmica C32A + Diferencial Clase A/B dedicado',
-        use: 'Carga inteligente Modo 3 (32A monofásico) en bahía Este de Cochera Doble.'
-      },
-      {
-        id: 'coc_ev_net', room: 'cochera', cat: 'net', code: 'RJ45', circ: 'NET',
-        x: 18.72, z: 26.28, y: 1.25, face: 'south', dx: 0.22, dz: 0.34,
-        title: 'Boca Cat6A Wallbox EV Smart / Cámara IP Cochera',
-        spec: 'RJ45 Cat6A exterior · Cableado directo desde Hub Oficina 1',
-        use: 'Balanceo dinámico de carga del Wallbox y cámara IP de seguridad en cochera.'
-      },
-      {
         id: 'coc_bench', room: 'cochera', cat: 'toma20', code: 'IP55', circ: 'C13',
         x: 14.38, z: 26.28, y: 1.05, face: 'south', dx: 0, dz: 0.32,
-        title: 'Toma Doble 20A IP55 Banco Taller (Cochera Oeste)',
-        spec: 'Circuito C13 · 2,5 mm² · Térmica C20A · Estanco IP55 sobre granito',
-        use: 'Hidrolavadora, aspiradora vehicular, compresor y herramientas de taller.'
+        title: 'Toma Doble 20A IP55 Uso General (Cochera Oeste)',
+        spec: 'Circuito C13 · 2,5 mm² · Térmica C20A · Estanco IP55 · +1,05 m NPT',
+        use: 'Hidrolavadora, aspiradora vehicular, compresor y herramientas eléctricas.'
       },
       {
         id: 'coc_sw_g', room: 'cochera', cat: 'llave', code: 'L2', circ: 'C3',
-        x: 13.59, z: 28.60, y: 1.15, face: 'east', dx: 0.28, dz: 0,
+        x: 13.59, z: 28.72, y: 1.15, face: 'east', dx: 0.28, dz: 0,
         title: 'Llave 2 Puntos IP55 Cochera + Bolardos Rampa',
         spec: 'Circuito C3 · 1,5 mm² · Estanco IP55 + sensor crepuscular/movimiento',
         use: 'Líneas LED cielorraso lapacho + cenefa frontal + apliques + placa dirección LED "283".'
@@ -596,606 +905,23 @@
       },
     ];
 
-    // ---- Cat6A Structured Cabling Routes from Hub Oficina 1 (y = 2.655 m ceiling plenum) ----
-    const CAT6_ROUTES = [
-      { id: 'c_of1',   name: 'Oficina 1 Escritorio (2× Cat6A)',    pts: [[13.60, 13.20], [13.60, 12.64], [15.08, 12.64]], dropY: 0.45 },
-      { id: 'c_dorm',  name: 'Dormitorio TV 55" (Cat6A)',          pts: [[13.60, 13.20], [13.60, 12.44], [15.38, 12.44]], dropY: 1.15 },
-      { id: 'c_of2d',  name: 'Oficina Walter Escritorio (2× Cat6A)',pts: [[13.60, 13.20], [13.48, 13.20], [13.48, 15.78], [15.22, 15.78]], dropY: 0.65 },
-      { id: 'c_of2t',  name: 'Oficina Walter TV/PS5 (Cat6A)',      pts: [[13.48, 15.78], [13.48, 18.75], [15.72, 18.75]], dropY: 1.15 },
-      { id: 'c_ap2',   name: 'AP2 Wi-Fi PoE Comedor/Quincho',      pts: [[13.48, 18.75], [13.48, 24.00], [12.90, 24.00]], dropY: 2.60, isAp2: true },
-      { id: 'c_estar', name: 'Estar TV 65" + Rack (2× Cat6A)',     pts: [[13.48, 24.00], [13.48, 28.80], [10.62, 28.80]], dropY: 1.15 },
-      { id: 'c_cam',   name: 'Portero / Cámara IP P1 (PoE)',       pts: [[13.48, 28.80], [12.12, 28.80], [12.12, 28.98]], dropY: 1.45 },
-      { id: 'c_ev',    name: 'Cochera Wallbox Smart / Cámara',     pts: [[13.48, 24.00], [13.48, 26.28], [18.72, 26.28]], dropY: 1.25 },
-    ];
-
-    // ---- Crisp high-DPI 2D architectural CAD symbol textures (cached by key) ----
-    const badgeTexCache = new Map();
-    function makeBadgeTex(cat, code, isHighlight = false) {
-      const key = `${cat}|${code}|${isHighlight ? 1 : 0}`;
-      if (badgeTexCache.has(key)) return badgeTexCache.get(key);
-      const st = CAT_STYLE[cat] || CAT_STYLE.toma10;
-      const S = 256, [c, g] = sheet(S, S);
-      g.clearRect(0, 0, S, S);
-      const cx = S / 2, cy = S / 2;
-
-      // Soft outer halo for legibility against both light floors and dark wood
-      g.save();
-      g.shadowColor = 'rgba(10, 18, 26, 0.42)';
-      g.shadowBlur = 16;
-      g.shadowOffsetY = 3;
-
-      g.fillStyle = st.color;
-      g.strokeStyle = '#ffffff';
-      g.lineWidth = isHighlight ? 16 : 13;
-
-      const drawShape = () => {
-        g.beginPath();
-        if (st.shape === 'square') {
-          const r = 34, p = 26, w = S - p * 2;
-          if (g.roundRect) g.roundRect(p, p, w, w, r); else g.rect(p, p, w, w);
-        } else if (st.shape === 'diamond') {
-          g.moveTo(cx, 18); g.lineTo(S - 18, cy); g.lineTo(cx, S - 18); g.lineTo(18, cy); g.closePath();
-        } else if (st.shape === 'hex') {
-          const rad = 108;
-          for (let i = 0; i < 6; i++) {
-            const a = -Math.PI / 2 + i * Math.PI / 3;
-            const px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad;
-            if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
-          }
-          g.closePath();
-        } else if (st.shape === 'oct') {
-          const rad = 104;
-          for (let i = 0; i < 8; i++) {
-            const a = Math.PI / 8 + i * Math.PI / 4;
-            const px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad;
-            if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
-          }
-          g.closePath();
-        } else if (st.shape === 'pill') {
-          const r = 56, p = 26, w = S - p * 2;
-          if (g.roundRect) g.roundRect(p, p + 12, w, w - 24, r); else g.rect(p, p + 12, w, w - 24);
-        } else {
-          g.arc(cx, cy, 100, 0, Math.PI * 2);
+    $('elecCircBadge').textContent = `${CIRCUITS.length} circ.`;
+    return pointPlan({
+      btn, hud, id: 'elec', cnt: 'ec', flag: 'isElec', plan: 'Plano Eléctrico', unit: 'bocas', points: ELEC_POINTS,
+      cats: ['tablero', 'toma10', 'toma20', 'ac', 'llave', 'techo'],
+      onRefresh(perCirc, room) {
+        const tbody = $('elecCircBody');
+        tbody.innerHTML = '';
+        for (const c of CIRCUITS) {
+          const n = perCirc[c.id] || 0;
+          if (room && n === 0) continue;
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td><strong>${c.id}</strong> ${c.name}</td><td>${c.spec}</td><td>${n || '—'}</td>`;
+          tbody.appendChild(tr);
         }
-      };
-
-      drawShape();
-      g.fill();
-      g.restore();
-      drawShape();
-      g.stroke();
-
-      // Subtle inner ring for high-power or HUB/AP2 icons
-      if (code === 'HUB' || code === 'AP2' || code === 'TP' || code === 'EV') {
-        g.strokeStyle = 'rgba(255,255,255,0.45)';
-        g.lineWidth = 4;
-        g.beginPath();
-        g.arc(cx, cy, 80, 0, Math.PI * 2);
-        g.stroke();
+        // The ACS heating element is not a TP circuit: the inverter's GEN port feeds it with solar surplus
+        if (!room || room === 'exterior') tbody.insertAdjacentHTML('beforeend',
+          '<tr><td><strong>GEN</strong> Resistencia ACS 2 kW</td><td>Puerto GEN del inversor, en el TS (sin térmica en el TP)</td><td>—</td></tr>');
       }
-
-      // Draw tiny Wi-Fi waves above HUB / AP2 label
-      if (code === 'HUB' || code === 'AP2') {
-        g.strokeStyle = '#ffffff';
-        g.lineCap = 'round';
-        g.lineWidth = 7;
-        for (const r of [22, 40]) {
-          g.beginPath();
-          g.arc(cx, cy - 10, r, -Math.PI * 0.78, -Math.PI * 0.22);
-          g.stroke();
-        }
-        g.fillStyle = '#ffffff';
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.font = '800 58px system-ui, "Segoe UI", Arial, sans-serif';
-        g.fillText(code, cx, cy + 34, 175);
-      } else {
-        g.fillStyle = '#ffffff';
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        const fontSize = code.length >= 4 ? 62 : (code.length === 3 ? 72 : 84);
-        g.font = `800 ${fontSize}px system-ui, "Segoe UI", Arial, sans-serif`;
-        g.fillText(code, cx, cy + 3, 180);
-      }
-
-      const tex = texture(c, false, true);
-      tex.needsUpdate = true;
-      badgeTexCache.set(key, tex);
-      return tex;
-    }
-
-    // ---- Build 3D wall outlet plates + vertical CAD leader stems + clickable 2D plan symbols ----
-    const pointEntries = []; // { pt, group, badgeMat, stemMat }
-    const faceOffset = {
-      north: [0, -0.022], south: [0, 0.022],
-      east:  [0.022, 0],  west:  [-0.022, 0],
-      ceil:  [0, 0],      island:[0, 0]
-    };
-
-    const stemGeo = new THREE.CylinderGeometry(0.011, 0.011, 1, 8);
-    const dotGeo  = new THREE.SphereGeometry(0.028, 10, 8);
-    const plateMatDark = new THREE.MeshStandardMaterial({ color: 0x1d232a, roughness: 0.4, metalness: 0.3 });
-
-    ELEC_POINTS.forEach((pt, idx) => {
-      const st = CAT_STYLE[pt.cat] || CAT_STYLE.toma10;
-      const g = new THREE.Group();
-      const [bw, bh, bd] = pt.box || [0.12, 0.08, 0.04];
-      const faceName = {
-        north: 'muro Sur (mirando al Norte)', south: 'muro Norte (mirando al Sur)',
-        east: 'muro Oeste (mirando al Este)', west: 'muro Este (mirando al Oeste)',
-        ceil: 'cielorraso', island: 'isla central'
-      }[pt.face] || pt.face;
-      const nptTxt = `+${pt.y.toFixed(2).replace('.', ',')} m`;
-
-      tagInfo(g, {
-        isElec: true,
-        elecId: pt.id,
-        name: pt.title,
-        cat: `Plano Eléctrico · ${st.label} (${pt.circ})`,
-        w: bw, h: bh, d: bd,
-        y0: Math.max(0, pt.y - bh / 2),
-        y1: pt.y + bh / 2,
-        notes: [
-          `Ambiente: ${ROOM_NAMES[pt.room] || pt.room}`,
-          `Circuito y Especificación: ${pt.spec}`,
-          `Altura de montaje NPT: ${nptTxt} (${faceName}) · Código plano: [${pt.code}]`,
-          `Uso: ${pt.use}`
-        ]
-      });
-
-      // 1) Physical 3D wall outlet / box / AP at its EXACT real wall mounting height
-      const [oxf, ozf] = faceOffset[pt.face] || [0, 0];
-      const px = pt.x + oxf, pz = pt.z + ozf;
-      const accentMat = new THREE.MeshStandardMaterial({
-        color: st.hex, emissive: st.hex, emissiveIntensity: 0.35, roughness: 0.35, metalness: 0.2
-      });
-      let boxGeo;
-      if (pt.face === 'ceil') {
-        boxGeo = new THREE.CylinderGeometry(bw / 2, bw / 2, bh, 18);
-      } else if (pt.face === 'east' || pt.face === 'west') {
-        boxGeo = new THREE.BoxGeometry(bd, bh, bw);
-      } else {
-        boxGeo = new THREE.BoxGeometry(bw, bh, bd);
-      }
-      const wallBox = new THREE.Mesh(boxGeo, accentMat);
-      wallBox.position.set(px, pt.y, pz);
-      g.add(wallBox);
-
-      // Slim dark faceplate detail on standard wall outlets/switches
-      if (!pt.box && pt.face !== 'ceil') {
-        const trimGeo = (pt.face === 'east' || pt.face === 'west')
-          ? new THREE.BoxGeometry(0.014, bh * 0.65, bw * 0.72)
-          : new THREE.BoxGeometry(bw * 0.72, bh * 0.65, 0.014);
-        const trim = new THREE.Mesh(trimGeo, plateMatDark);
-        trim.position.set(px + oxf * 0.85, pt.y, pz + ozf * 0.85);
-        g.add(trim);
-      }
-
-      // 2) Architectural CAD 2D plan badge floating cleanly at y = 2.685 m (clickable mesh, NOT sprite!)
-      const badgeY = 2.685 + (idx % 9) * 0.0022;
-      const bx = pt.x + (pt.dx || 0);
-      const bz = pt.z + (pt.dz || 0);
-      const badgeSize = pt.size || 0.40;
-      const badgeMat = new THREE.MeshBasicMaterial({
-        map: makeBadgeTex(pt.cat, pt.code, pt.size > 0.45),
-        transparent: true, alphaTest: 0.12, side: THREE.DoubleSide, toneMapped: false
-      });
-      const badge = new THREE.Mesh(new THREE.PlaneGeometry(badgeSize, badgeSize), badgeMat);
-      badge.rotation.x = -Math.PI / 2;
-      badge.position.set(bx, badgeY, bz);
-      badge.renderOrder = 14;
-      g.add(badge);
-
-      // 3) Crisp leader stem connecting exact 3D wall plate (px, pt.y, pz) up to 2D CAD badge (bx, badgeY - 0.01, bz)
-      const p0 = new THREE.Vector3(px, pt.y, pz);
-      const p1 = new THREE.Vector3(bx, badgeY - 0.01, bz);
-      const seg = p1.clone().sub(p0);
-      const len = seg.length();
-      const stemMat = new THREE.MeshBasicMaterial({ color: st.hex, transparent: true, opacity: 0.78, toneMapped: false });
-      if (len > 0.04) {
-        const stem = new THREE.Mesh(stemGeo, stemMat);
-        stem.scale.set(1, len, 1);
-        stem.position.copy(p0).addScaledVector(seg, 0.5);
-        stem.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), seg.clone().normalize());
-        stem.renderOrder = 10;
-        g.add(stem);
-      }
-      const anchorDot = new THREE.Mesh(dotGeo, stemMat);
-      anchorDot.position.copy(p0);
-      g.add(anchorDot);
-
-      LAYERS[pt.cat].add(g);
-      pointEntries.push({ pt, group: g, badgeMat, stemMat });
     });
-
-    // ---- Build Cat6A Structured Cabling Conduits (elevated crisp 3D pipes at y = 2.655 m) ----
-    const cableY = 2.655;
-    const cableMatMain = new THREE.MeshBasicMaterial({ color: 0x9333ea, transparent: true, opacity: 0.92, toneMapped: false });
-    const cableMatAp2  = new THREE.MeshBasicMaterial({ color: 0x0d9488, transparent: true, opacity: 0.92, toneMapped: false });
-    const pipeGeoUnit  = new THREE.CylinderGeometry(0.022, 0.022, 1, 8);
-    const dropGeoUnit  = new THREE.CylinderGeometry(0.014, 0.014, 1, 8);
-    const jointGeo     = new THREE.SphereGeometry(0.032, 10, 8);
-    let ap2CableGroup = null;
-
-    function addPipeSegment(parent, a, b, geo, mat) {
-      const dir = b.clone().sub(a);
-      const len = dir.length();
-      if (len < 0.01) return;
-      const m = new THREE.Mesh(geo, mat);
-      m.scale.set(1, len, 1);
-      m.position.copy(a).addScaledVector(dir, 0.5);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-      m.renderOrder = 9;
-      parent.add(m);
-    }
-
-    for (const r of CAT6_ROUTES) {
-      const rg = new THREE.Group();
-      const mat = r.isAp2 ? cableMatAp2 : cableMatMain;
-      for (let i = 0; i < r.pts.length - 1; i++) {
-        const [x0, z0] = r.pts[i], [x1, z1] = r.pts[i + 1];
-        addPipeSegment(rg, new THREE.Vector3(x0, cableY, z0), new THREE.Vector3(x1, cableY, z1), pipeGeoUnit, mat);
-        const j = new THREE.Mesh(jointGeo, mat);
-        j.position.set(x1, cableY, z1);
-        j.renderOrder = 9;
-        rg.add(j);
-      }
-      // Vertical drop into endpoint
-      const [ex, ez] = r.pts[r.pts.length - 1];
-      if (Number.isFinite(r.dropY) && r.dropY < cableY - 0.06) {
-        addPipeSegment(rg, new THREE.Vector3(ex, cableY, ez), new THREE.Vector3(ex, r.dropY, ez), dropGeoUnit, mat);
-      }
-      noPick(rg);
-      LAYERS.cables.add(rg);
-      if (r.isAp2) ap2CableGroup = rg;
-    }
-    // Hub vertical riser from Rack (y 1.85) up to ceiling plenum (y 2.655)
-    {
-      const riserG = new THREE.Group();
-      addPipeSegment(riserG, new THREE.Vector3(13.60, 1.85, 13.20), new THREE.Vector3(13.60, cableY, 13.20), pipeGeoUnit, cableMatMain);
-      const hubNode = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), cableMatMain);
-      hubNode.position.set(13.60, cableY, 13.20);
-      riserG.add(hubNode);
-      LAYERS.cables.add(noPick(riserG));
-    }
-
-    // ---- Subtle Blueprint Room Watermarks on Floor (y = 0.068 m, non-pickable) ----
-    for (const r of ROOM_BOUNDS) {
-      const rw = r.x1 - r.x0, rd = r.z1 - r.z0;
-      const lbl = (r.key === 'oficina1') ? 'OFICINA 1 (DANIELA)' : r.name.toUpperCase();
-      const [c, g] = sheet(512, 128);
-      g.fillStyle = 'rgba(255, 255, 255, 0.72)';
-      if (g.roundRect) { g.beginPath(); g.roundRect(14, 18, 484, 92, 18); g.fill(); }
-      else g.fillRect(14, 18, 484, 92);
-      g.strokeStyle = 'rgba(30, 58, 78, 0.35)';
-      g.lineWidth = 4;
-      g.stroke();
-      g.fillStyle = '#142b3b';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.font = '800 36px system-ui, "Segoe UI", Arial, sans-serif';
-      g.fillText(lbl, 256, 65, 456);
-      const sw = Math.min(rw * 0.86, 2.55);
-      const sh = sw * (128 / 512);
-      const m = new THREE.Mesh(
-        new THREE.PlaneGeometry(sw, sh),
-        new THREE.MeshBasicMaterial({ map: texture(c, false, true), transparent: true, depthWrite: false, toneMapped: false })
-      );
-      m.rotation.x = -Math.PI / 2;
-      m.position.set((r.x0 + r.x1) / 2, 0.068, (r.z0 + r.z1) / 2);
-      m.renderOrder = 4;
-      floorMarksGroup.add(noPick(m));
-    }
-
-    // ---- Real Wall-Crossing Wi-Fi 5 GHz Signal Coverage Heatmap (y = 0.055 m) ----
-    // Extract centerline masonry segments from D.walls + Quincho/Cochera solid wall
-    const wifiWalls = [];
-    for (const [wx, wz, ww, wd] of D.walls) {
-      if (Math.max(ww, wd) < 0.25) continue; // ignore tiny corner stub pillars
-      if (ww >= wd) wifiWalls.push([wx, wz + wd / 2, wx + ww, wz + wd / 2]);
-      else          wifiWalls.push([wx + ww / 2, wz, wx + ww / 2, wz + wd]);
-    }
-    // Quincho / Cochera dividing solid wall (z = 26.15)
-    wifiWalls.push([13.55, 26.16, 19.55, 26.16]);
-
-    // Footprint mask rectangles (D.roof + Deck Oeste) so heatmap clips neatly to architecture
-    const maskRects = D.roof.map(([x, z, w, d]) => [x - 0.08, z - 0.08, x + w + 0.08, z + d + 0.08]);
-    maskRects.push([10.18, 13.52, 12.32, 17.75]); // Deck Oeste
-
-    function inFootprint(x, z) {
-      for (let i = 0; i < maskRects.length; i++) {
-        const r = maskRects[i];
-        if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) return true;
-      }
-      return false;
-    }
-
-    function segsIntersect(ax, az, bx, bz, cx, cz, dx, dz) {
-      const r1x = bx - ax, r1z = bz - az;
-      const r2x = dx - cx, r2z = dz - cz;
-      const denom = r1x * r2z - r1z * r2x;
-      if (Math.abs(denom) < 1e-7) return false;
-      const qpx = cx - ax, qpz = cz - az;
-      const t = (qpx * r2z - qpz * r2x) / denom;
-      if (t <= 0.02 || t >= 0.98) return false;
-      const u = (qpx * r1z - qpz * r1x) / denom;
-      return u >= 0 && u <= 1;
-    }
-
-    const AP1 = { x: 13.85, z: 13.35, tx: -36 }; // Oficina 1 (Daniela) Principal Router Wi-Fi 6/7
-    const AP2 = { x: 12.90, z: 24.00, tx: -37 }; // Comedor / Quincho Recommended PoE Mesh AP2
-
-    function rssiFromAp(ap, x, z) {
-      const dist = Math.hypot(x - ap.x, z - ap.z);
-      const pathLoss = 22.5 * Math.log10(Math.max(0.65, dist));
-      let wallsCrossed = 0;
-      for (let i = 0; i < wifiWalls.length; i++) {
-        const w = wifiWalls[i];
-        if (segsIntersect(ap.x, ap.z, x, z, w[0], w[1], w[2], w[3])) wallsCrossed++;
-      }
-      return ap.tx - pathLoss - wallsCrossed * 6.0;
-    }
-
-    function rssiAt(x, z, useAp2) {
-      const s1 = rssiFromAp(AP1, x, z);
-      return useAp2 ? Math.max(s1, rssiFromAp(AP2, x, z)) : s1;
-    }
-
-    function rssiToRgba(dbm) {
-      // Smooth RF color ramp: Emerald (-42) -> Lime (-58) -> Amber (-67) -> Orange (-75) -> Crimson (-84)
-      const stops = [
-        [-42,  16, 185, 129, 148],
-        [-58, 132, 204,  22, 138],
-        [-67, 245, 158,  11, 142],
-        [-75, 249, 115,  22, 150],
-        [-84, 239,  68,  68, 156],
-      ];
-      if (dbm >= stops[0][0]) return stops[0].slice(1);
-      const last = stops[stops.length - 1];
-      if (dbm <= last[0]) return last.slice(1);
-      for (let i = 0; i < stops.length - 1; i++) {
-        const a = stops[i], b = stops[i + 1];
-        if (dbm <= a[0] && dbm >= b[0]) {
-          const t = (a[0] - dbm) / (a[0] - b[0]);
-          return [
-            Math.round(a[1] + (b[1] - a[1]) * t),
-            Math.round(a[2] + (b[2] - a[2]) * t),
-            Math.round(a[3] + (b[3] - a[3]) * t),
-            Math.round(a[4] + (b[4] - a[4]) * t),
-          ];
-        }
-      }
-      return last.slice(1);
-    }
-
-    const hmX0 = 8.15, hmX1 = 19.75, hmZ0 = 5.45, hmZ1 = 32.15;
-    const hmW = 148, hmH = 340;
-    const [hmCanvas, hmCtx] = sheet(hmW, hmH);
-    const hmTex = new THREE.CanvasTexture(hmCanvas);
-    hmTex.colorSpace = THREE.SRGBColorSpace;
-    hmTex.minFilter = THREE.LinearFilter;
-    hmTex.magFilter = THREE.LinearFilter;
-
-    const hmMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(hmX1 - hmX0, hmZ1 - hmZ0),
-      new THREE.MeshBasicMaterial({ map: hmTex, transparent: true, depthWrite: false, toneMapped: false })
-    );
-    hmMesh.rotation.x = -Math.PI / 2;
-    hmMesh.position.set((hmX0 + hmX1) / 2, 0.055, (hmZ0 + hmZ1) / 2);
-    hmMesh.renderOrder = 2;
-    LAYERS.wifi.add(noPick(hmMesh));
-
-    // Concentric emission rings around AP1 and AP2 (flat at y = 0.064 m)
-    function makeApRings(cx, cz, hexCol) {
-      const g = new THREE.Group();
-      const mat = new THREE.MeshBasicMaterial({ color: hexCol, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
-      for (const [r0, r1] of [[0.45, 0.52], [1.15, 1.21], [2.05, 2.10]]) {
-        const ring = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 36), mat);
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.set(cx, 0.064, cz);
-        ring.renderOrder = 3;
-        g.add(ring);
-      }
-      return noPick(g);
-    }
-    const ap1Rings = makeApRings(AP1.x, AP1.z, 0x9333ea);
-    const ap2Rings = makeApRings(AP2.x, AP2.z, 0x0d9488);
-    LAYERS.wifi.add(ap1Rings, ap2Rings);
-
-    function updateWifiHeatmap() {
-      const useAp2 = $('elecAp2').checked;
-      const img = hmCtx.createImageData(hmW, hmH);
-      const data = img.data;
-      for (let py = 0; py < hmH; py++) {
-        const z = hmZ0 + (py + 0.5) / hmH * (hmZ1 - hmZ0);
-        for (let px = 0; px < hmW; px++) {
-          const x = hmX0 + (px + 0.5) / hmW * (hmX1 - hmX0);
-          const off = (py * hmW + px) * 4;
-          if (!inFootprint(x, z)) { data[off + 3] = 0; continue; }
-          const [r, g, b, a] = rssiToRgba(rssiAt(x, z, useAp2));
-          data[off] = r; data[off + 1] = g; data[off + 2] = b; data[off + 3] = a;
-        }
-      }
-      hmCtx.putImageData(img, 0, 0);
-      hmTex.needsUpdate = true;
-
-      // Toggle AP2 rings, cable, and badge visibility
-      ap2Rings.visible = useAp2;
-      if (ap2CableGroup) ap2CableGroup.visible = useAp2;
-      for (const e of pointEntries) {
-        if (e.pt.isAp2) {
-          e.badgeMat.opacity = useAp2 ? 1.0 : 0.30;
-          e.stemMat.opacity  = useAp2 ? 0.78 : 0.22;
-        }
-      }
-
-      // Compute real live average dBm in 3 key zones to show inside #elecHud
-      const avgZone = pts => Math.round(pts.reduce((s, [x, z]) => s + rssiAt(x, z, useAp2), 0) / pts.length);
-      const dbPriv = avgZone([[15.0, 13.8], [15.0, 17.2], [15.0, 10.4]]);
-      const dbSoc  = avgZone([[10.5, 21.4], [10.8, 24.2], [10.5, 27.6]]);
-      const dbExt  = avgZone([[15.5, 23.2], [16.5, 28.5]]);
-      const grade = v => v >= -58 ? 'Óptimo' : (v >= -67 ? 'Bueno' : (v >= -74 ? 'Regular' : 'Débil'));
-
-      $('elecWifiStats').innerHTML =
-        `<div><strong>Privada (Of.1/2 · Dorm.):</strong> ${dbPriv} dBm (${grade(dbPriv)})</div>` +
-        `<div><strong>Social (Coc. · Com. · Estar):</strong> ${dbSoc} dBm (${grade(dbSoc)})</div>` +
-        `<div><strong>Quincho &amp; Cochera:</strong> ${dbExt} dBm (${grade(dbExt)})</div>`;
-      render();
-    }
-
-    // ---- HUD Counts, Circuit Table & Room Filter ----
-    function refreshCountsAndVisibility() {
-      const roomFilter = $('elecRoomFilter').value;
-      const counts = { tablero: 0, toma10: 0, toma20: 0, ac: 0, llave: 0, net: 0 };
-      const circCounts = {};
-      let visibleTotal = 0;
-
-      for (const e of pointEntries) {
-        const match = !roomFilter || e.pt.room === roomFilter;
-        e.group.visible = match;
-        if (match) {
-          counts[e.pt.cat] = (counts[e.pt.cat] || 0) + 1;
-          circCounts[e.pt.circ] = (circCounts[e.pt.circ] || 0) + 1;
-          visibleTotal++;
-        }
-      }
-      for (const k of Object.keys(counts)) {
-        const el = $(`ec_${k}`);
-        if (el) el.textContent = counts[k];
-      }
-      const cEl = $('ec_cables');
-      if (cEl) cEl.textContent = `${CAT6_ROUTES.length} tr.`;
-      $('elecTotalBadge').textContent = `${visibleTotal} bocas`;
-
-      const tbody = $('elecCircBody');
-      tbody.innerHTML = '';
-      for (const c of CIRCUITS) {
-        const n = circCounts[c.id] || 0;
-        if (roomFilter && n === 0) continue;
-        const tr = document.createElement('tr');
-        tr.innerHTML = `<td><strong>${c.id}</strong> ${c.name}</td><td>${c.spec}</td><td>${n || '—'}</td>`;
-        tbody.appendChild(tr);
-      }
-      render();
-    }
-
-    // ---- Camera Views: Crisp Top-Down Plan View (North UP) & Angled 3D Height View ----
-    function centerPlanView(roomKey = '') {
-      if (roomKey) {
-        const r = ROOM_BOUNDS.find(b => b.key === roomKey);
-        if (r) {
-          const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
-          const spanR = Math.max(r.x1 - r.x0, r.z1 - r.z0);
-          const dist = Math.max(7.2, spanR * 2.1);
-          flyTo(
-            new THREE.Vector3(cx + ox, dist, cz + 0.25 + oz),
-            new THREE.Vector3(cx + ox, 0.2, cz + oz),
-            'orbit', 380
-          );
-          return;
-        }
-      }
-      // Full house cenital CAD blueprint view (North UP, centered cleanly between #panel & #elecHud)
-      flyTo(
-        new THREE.Vector3(14.0 + ox, 38.0, 19.3 + oz),
-        new THREE.Vector3(14.0 + ox, 0, 18.8 + oz),
-        'orbit', 420
-      );
-    }
-
-    function view3dHeights() {
-      const roomKey = $('elecRoomFilter').value;
-      if (roomKey) {
-        const r = ROOM_BOUNDS.find(b => b.key === roomKey);
-        if (r) {
-          const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
-          flyTo(
-            new THREE.Vector3(cx - 4.2 + ox, 6.2, cz + 5.6 + oz),
-            new THREE.Vector3(cx + ox, 1.1, cz + oz),
-            'orbit', 420
-          );
-          return;
-        }
-      }
-      flyTo(
-        new THREE.Vector3(4.5 + ox, 18.5, 34.0 + oz),
-        new THREE.Vector3(13.8 + ox, 1.0, 18.5 + oz),
-        'orbit', 420
-      );
-    }
-
-    // ---- Activation / Deactivation Lifecycle (clean state save & restore) ----
-    let active = false;
-    let savedViewState = null;
-
-    function setActive(on) {
-      on = !!on;
-      if (active === on) return;
-      active = on;
-      elecGroup.visible = active;
-      hud.hidden = !active;
-      btnToggle.classList.toggle('on', active);
-      btnToggle.textContent = active ? '⚡ Plano Eléctrico / Red (ACTIVO)' : '⚡ Plano Eléctrico / Red / Wi-Fi';
-
-      if (active) {
-        if (typeof hvacSim !== 'undefined' && hvacSim && hvacSim.isActive()) hvacSim.setActive(false);
-        savedViewState = {
-          roof: $('roof').checked,
-          tags: $('tags').checked,
-          roomTags: $('roomTags').checked,
-        };
-        $('roof').checked = false;
-        $('tags').checked = false;
-        $('roomTags').checked = false;
-        apply();
-        updateWifiHeatmap();
-        refreshCountsAndVisibility();
-        centerPlanView($('elecRoomFilter').value);
-      } else {
-        if (selTarget && selTarget.userData && selTarget.userData.info && selTarget.userData.info.isElec) {
-          clearSelection();
-        }
-        if (savedViewState) {
-          $('roof').checked = savedViewState.roof;
-          $('tags').checked = savedViewState.tags;
-          $('roomTags').checked = savedViewState.roomTags;
-          savedViewState = null;
-        }
-        apply();
-      }
-    }
-
-    // ---- Wire UI Events ----
-    btnToggle.addEventListener('click', () => setActive(!active));
-    $('elecClose').addEventListener('click', () => setActive(false));
-    $('elecCenter').addEventListener('click', () => {
-      if ($('roof').checked) { $('roof').checked = false; apply(); }
-      centerPlanView($('elecRoomFilter').value);
-    });
-    $('elec3d').addEventListener('click', () => {
-      if ($('roof').checked) { $('roof').checked = false; apply(); }
-      view3dHeights();
-    });
-    $('elecRoomFilter').addEventListener('change', e => {
-      refreshCountsAndVisibility();
-      centerPlanView(e.target.value);
-      e.target.blur();
-    });
-    $('elecAp2').addEventListener('change', updateWifiHeatmap);
-    for (const cb of hud.querySelectorAll('input[data-elayer]')) {
-      cb.addEventListener('change', () => {
-        const k = cb.dataset.elayer;
-        if (LAYERS[k]) LAYERS[k].visible = cb.checked;
-        render();
-      });
-    }
-    // Reset button cleanly exits electrical plan mode
-    const resetBtn = $('reset');
-    if (resetBtn) resetBtn.addEventListener('click', () => { if (active) setActive(false); });
-
-    // Initial counts population
-    refreshCountsAndVisibility();
-
-    return { setActive, isActive: () => active, centerPlanView, updateWifiHeatmap, points: ELEC_POINTS };
   })();
-

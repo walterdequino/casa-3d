@@ -1,15 +1,12 @@
     // 3C. COCHERA DOBLE — UPGRADE ARQUITECTÓNICO INTEGRAL (6,00 × 5,68 m · h = 2,56 m)
-    // Cielorraso listonado lapacho + 2 líneas LED empotradas + cenefa LED frontal + mueble taller/guardado Oeste + Wallbox EV + topes + rejilla drenaje + placa dirección LED + maceteros escultóricos
+    // Cielorraso listonado lapacho + 2 líneas LED empotradas + cenefa LED frontal + topes + rejilla drenaje + placa dirección LED + maceteros escultóricos
     {
       const Z = ZONES.cochera;
       const cgLapachoMat = new THREE.MeshStandardMaterial({ map: doorWoodTex, normalMap: doorWoodNorm, normalScale: new THREE.Vector2(0.52, 0.52), color: 0x5d3e27, roughness: 0.48, envMapIntensity: 0.85 });
       const cgBlackMat   = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.32, metalness: 0.80, envMapIntensity: 1.45 });
-      const cgAnthraMat  = new THREE.MeshStandardMaterial({ color: 0x26292f, roughness: 0.46, metalness: 0.52, envMapIntensity: 1.15 });
-      const cgGraniteMat = new THREE.MeshStandardMaterial({ color: 0x1f2124, roughness: 0.24, metalness: 0.14, envMapIntensity: 1.35 });
       const cgSteelMat   = new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.30, metalness: 0.86, envMapIntensity: 1.65 });
       const cgRubberMat  = new THREE.MeshStandardMaterial({ color: 0x1a1c1f, roughness: 0.88, metalness: 0.05 });
       const cgReflectMat = new THREE.MeshStandardMaterial({ color: 0xdca03a, emissive: 0x6a4208, emissiveIntensity: 0.35, roughness: 0.32, metalness: 0.3 });
-      const cgEvLedMat   = new THREE.MeshBasicMaterial({ color: 0x4de6b0 });
       const cgPotMat     = new THREE.MeshStandardMaterial({ color: 0x4b4d52, roughness: 0.82, envMapIntensity: 0.42 });
       const cgSoilMat    = new THREE.MeshStandardMaterial({ color: 0x352b22, roughness: 0.96 });
       const cgLeaf1Mat   = new THREE.MeshStandardMaterial({ color: 0x4c6244, roughness: 0.72, envMapIntensity: 0.42 });
@@ -46,60 +43,6 @@
       roofFixtures.add(soffitG);
       // Warm architectural front-fascia soffit grazing LED along the 6,00 m entrance beam
       cutLed(13.66, 31.92, 19.44, 31.92, LOW - 0.02, 0, -1, 0.55, 'cochera', 2.2);
-
-      // 2) Estación de Carga Inteligente Wallbox EV / Híbrido (Muro Norte bahía Este · x = 18.18..18.54, y = 1.05..1.48)
-      const wbG = new THREE.Group();
-      tagInfo(wbG, {
-        name: 'Cargador Inteligente Wallbox EV / Híbrido 7,4 kW (Cochera)', cat: 'Equipamiento · Cochera',
-        w: 0.34, h: 0.44, d: 0.14, y0: 1.04, y1: 1.48,
-        notes: [
-          'Estación de carga mural monofásica/trifásica (7,4–11 kW) con cuerpo negro mate y aro LED de estado',
-          'Ubicada en bahía Este detrás de la Peugeot 3008 (67 cm de despeje al paragolpes trasero)',
-          'Incluye soporte portacable lateral y manguera Tipo 2 enrollada prolijamente'
-        ]
-      });
-      block(wbG, cgBlackMat, [18.18, 26.254, 0.24, 0.095, 1.06, 1.44], 0.5);
-      block(wbG, cgAnthraMat, [18.205, 26.348, 0.19, 0.016, 1.09, 1.41], 0.4);
-      const wbRing = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.006, 10, 28), cgEvLedMat);
-      wbRing.position.set(18.30, 1.29, 26.368); wbG.add(wbRing);
-      // Side cable holster + neatly coiled charging cable
-      block(wbG, cgBlackMat, [18.45, 26.254, 0.09, 0.10, 1.15, 1.32], 0.4);
-      for (let c = 0; c < 3; c++) {
-        const coil = cgAdd(new THREE.Mesh(new THREE.TorusGeometry(0.115 + c * 0.008, 0.009, 8, 24), cgRubberMat), wbG);
-        coil.position.set(18.495, 1.12, 26.31 + c * 0.015);
-      }
-      realView.add(wbG);
-
-      // 3) Mueble Modular de Guardado y Banco Taller Exterior (Muro Norte bahía Oeste · x 13.66..15.10, z 26.25..26.70, y 0..0.92)
-      // Queda 100 % debajo del aplique Oeste (y 1.76) y deja 5,22 m libres de largo en la 2ª bahía vehicular
-      const cabG = new THREE.Group();
-      tagInfo(cabG, {
-        name: 'Mueble de Guardado Modular y Taller Exterior (Cochera)', cat: 'Mobiliario · Cochera',
-        w: 1.44, h: 0.92, d: 0.45, y0: 0, y1: 0.92,
-        notes: [
-          'Gabinete exterior de 1,44 × 0,45 × 0,92 m en acero antracita mate + mesada granito negro flameado',
-          '3 puertas con ventilación oculta para herramientas, jardinería, hidrolavadora y detailing automotor',
-          'Incluye organizador mural perforado (pegboard negro mate) debajo del aplique + LED zócalo flotante (3 W)'
-        ]
-      });
-      block(cabG, cgBlackMat, [13.68, 26.255, 1.40, 0.39, 0, 0.09], 0.5);                    // recessed plinth
-      block(cabG, cgAnthraMat, [13.66, 26.255, 1.44, 0.44, 0.09, 0.88], 0.7);                 // main cabinet body
-      block(cabG, cgGraniteMat, [13.65, 26.255, 1.46, 0.455, 0.88, 0.92], 0.8);               // black granite worktop
-      // 3 vertical door reveals + sleek matte-black vertical bar handles
-      for (const dx of [14.14, 14.62]) block(cabG, cgBlackMat, [dx - 0.004, 26.696, 0.008, 0.008, 0.10, 0.87], 0.3);
-      for (const hx of [14.08, 14.20, 14.68]) block(cabG, cgSteelMat, [hx, 26.700, 0.012, 0.022, 0.64, 0.82], 0.3);
-      // Compact matte-black steel tool pegboard + floating utility shelf (y 1.06..1.46, well below sconce at 1.76!)
-      block(cabG, cgBlackMat, [13.78, 26.256, 1.20, 0.018, 1.06, 1.46], 0.5);
-      block(cabG, cgLapachoMat, [13.78, 26.265, 1.20, 0.16, 1.44, 1.468], 0.6);
-      // Neatly arranged detailing box & matte-black tool case on countertop
-      block(cabG, cgBlackMat, [13.76, 26.36, 0.38, 0.24, 0.92, 1.02], 0.4);
-      block(cabG, brassMat, [13.91, 26.59, 0.08, 0.016, 0.96, 0.98], 0.3);
-      for (const [bx, col] of [[14.72, 0x22384c], [14.82, 0x2c2f34], [14.92, 0x7b4c28]]) {
-        const btl = cgAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.19, 14), new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 })), cabG);
-        btl.position.set(bx, 1.015, 26.46);
-      }
-      cutLed(13.70, 26.64, 15.06, 26.64, 0.088, 0, 1, 0.18, 'cochera', 2.0);
-      realView.add(cabG);
 
       // 4) Topes Vehiculares Arquitectónicos (Wheel Stops) + Rejilla Lineal de Drenaje en Umbral de Cochera (6,00 m)
       const stopsG = new THREE.Group();
@@ -180,7 +123,7 @@
         realView.add(pG);
       }
 
-      // Warm balanced dynamic lights inside Cochera so timber slats, Wallbox & Peugeot 3008 shine at night
+      // Warm balanced dynamic lights inside Cochera so timber slats & Peugeot 3008 shine at night
       addZoneLight('cochera', 15.10, 2.28, 28.40, 1.15, 7.2);
       addZoneLight('cochera', 18.10, 2.28, 28.90, 1.20, 7.4);
     }

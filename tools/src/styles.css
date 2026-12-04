@@ -17,7 +17,7 @@
   .navmodes button { flex: 1; font-size: 11.5px; padding: 5px 4px; border-radius: 6px; font-weight: 600; }
   .navmodes button.on { background: #2f6f8f; color: #fff; border-color: #255b76; }
   /* the rest of these buttons' look comes from #actionDock button */
-  #btnRenders, #btnHvacSim, #btnElecPlan { justify-content: center; }
+  #btnRenders, #btnHvacSim, #btnElecPlan, #btnRedPlan, #btnAguaPlan { justify-content: center; }
   /* native modal <dialog> stretched over the viewport: clicks beside .rm-box land on the dialog itself and close it */
   #renderModal {
     position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0;
@@ -144,6 +144,7 @@
     position: fixed; bottom: 14px; right: 14px; width: 310px; max-width: calc(100vw - 28px); box-sizing: border-box;
     background: rgb(255 255 255 / .95); color: #1d2327; border: 1px solid #b8c6d0; border-radius: 11px;
     padding: 12px 14px; box-shadow: 0 8px 28px rgb(0 0 0 / .22); z-index: 20; backdrop-filter: blur(8px);
+    max-height: calc(100dvh - 28px); overflow-y: auto;
   }
   #inspector[hidden] { display: none; }
   .ins-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
@@ -430,15 +431,15 @@
 .hv-dot.crit { background: #dc2626; }
 .hv-dot.cold { background: #2563eb; }
 
-  /* ---- Interactive Electrical, Outlets, Ethernet Cat6A & Wi-Fi Floorplan ---- */
-  #elecHud {
+  /* ---- Plan HUD cards: electrical, network / Wi-Fi, sanitary and solar share one look ---- */
+  #elecHud, #redHud, #aguaHud, #solarHud {
     position: fixed; top: 90px; right: 12px; width: 282px; max-width: calc(100vw - 24px);
     max-height: calc(100dvh - 110px); overflow: auto; box-sizing: border-box; z-index: 22;
     background: rgb(255 255 255 / .94); color: #1d2327; border: 1px solid #b8c6d0; border-radius: 10px;
     padding: 10px 12px; box-shadow: 0 8px 26px rgb(15 28 38 / .18); backdrop-filter: blur(8px);
     font-size: 12px; line-height: 1.38;
   }
-  #elecHud[hidden] { display: none; }
+  :is(#elecHud, #redHud, #aguaHud, #solarHud)[hidden] { display: none; }
 
   .eh-head {
     display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
@@ -516,6 +517,7 @@
     margin-top: 6px; padding-top: 5px; border-top: 1px dashed #b5ded9;
     font-size: 10.5px; color: #194542; line-height: 1.4; font-variant-numeric: tabular-nums;
   }
+  .eh-wifi-note { margin: 5px 0 0; font-size: 9.5px; color: #3b5856; line-height: 1.35; }
 
   .eh-summary {
     margin-top: 8px; padding: 7px 9px; border-radius: 8px;
@@ -743,6 +745,8 @@
   #actionDock #btnElecPlan { background: rgb(255 255 255 / .09); color: #eef5fa; border-color: rgb(255 255 255 / .13); }
   #actionDock #btnElecPlan:hover { background: rgb(13 148 136 / .42); border-color: rgb(65 215 198 / .45); }
   #actionDock #btnElecPlan.on { background: linear-gradient(135deg, #0d9488, #0f766e); border-color: #4be3d2; box-shadow: 0 0 14px rgb(13 148 136 / .45); }
+  #actionDock #btnRedPlan:hover { background: rgb(124 58 237 / .42); border-color: rgb(180 140 250 / .45); }
+  #actionDock #btnRedPlan.on { background: linear-gradient(135deg, #7c3aed, #5b21b6); border-color: #b794f6; box-shadow: 0 0 14px rgb(124 58 237 / .45); }
   #actionDock #btnFpQuick.on { background: linear-gradient(135deg, #d9822b, #be6b1a); border-color: #f4b26b; color: #fff; }
 
   /* Real Loading Progress Overlay (Plano -> Realista -> HD) */
@@ -844,8 +848,92 @@
 
   @media (max-width: 720px) {
     #panel { width: calc(100vw - 24px); max-height: 62dvh; }
-    #actionDock { bottom: 10px; padding: 5px 6px; gap: 4px; }
+    /* the buttons outgrow a phone: the dock scrolls sideways (no bar; swipe, or Tab brings a button into view) */
+    #actionDock { bottom: 10px; padding: 5px 6px; gap: 4px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+    #actionDock::-webkit-scrollbar { display: none; }
     #actionDock button { padding: 6px 9px; font-size: 11px; }
     #navBadge { bottom: 58px; font-size: 11px; }
-    #hvacHud { top: auto; bottom: 62px; width: calc(100vw - 24px); max-height: 48dvh; }
+    :is(#hvacHud, #elecHud, #redHud, #aguaHud, #solarHud) { top: auto; bottom: 62px; width: calc(100vw - 24px); max-height: 48dvh; }
+    #inspector { bottom: 62px; max-height: calc(100dvh - 76px); }
+    /* HUD bottom sheet open: the card takes the band above it (sheet top = 52dvh - 62px, 8 px gap) */
+    body:has(#hvacHud:not([hidden]), #elecHud:not([hidden]), #redHud:not([hidden]), #aguaHud:not([hidden]), #solarHud:not([hidden])) #inspector { top: 88px; bottom: auto; max-height: calc(52dvh - 158px); }
   }
+
+  /* ---- Floating panels: drag by the header, fold to it, an open HUD never covers the inspector ---- */
+  :is(.st-head, .ins-head, .hv-head, .eh-head) { cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+  :is(.st-head, .ins-head, .hv-head, .eh-head).dragging { cursor: grabbing; }
+  .pn-grip, .pn-min {
+    flex: none; width: 24px; height: 24px; margin: 0; padding: 0; border-radius: 6px; font-size: 14px; line-height: 22px;
+    border: 1px solid rgb(120 140 155 / .5); background: transparent; color: inherit;
+  }
+  .pn-grip { margin-left: auto; cursor: grab; }
+  .dragging .pn-grip { cursor: grabbing; }
+  .pn-grip:hover, .pn-min:hover { background: rgb(120 140 155 / .18); }
+  .pn-min::before { content: '–'; }
+  .pn-min[aria-expanded="false"]::before { content: '+'; }
+  .st-head :focus-visible { outline-color: #9fd6f2; }
+  :is(#inspector, #hvacHud, #elecHud, #redHud, #aguaHud, #solarHud).min > :not(:first-child) { display: none; }
+  :is(#inspector, #hvacHud, #elecHud, #redHud, #aguaHud, #solarHud).min > :first-child { padding-bottom: 0; border-bottom: 0; }
+  @media (min-width: 721px) {
+    /* the card sits left of the HUD column (12 px edge + HUD width + 10 px gap), its bottom clear of the dock */
+    body:has(#elecHud:not([hidden]), #redHud:not([hidden]), #aguaHud:not([hidden]), #solarHud:not([hidden])) #inspector { top: 90px; bottom: auto; right: 304px; max-height: calc(100dvh - 166px); }
+    body:has(#hvacHud:not([hidden])) #inspector { top: 90px; bottom: auto; right: 334px; max-height: calc(100dvh - 166px); }
+  }
+
+  /* ---- Sanitary installation plan HUD (card shared with the electrical one) ---- */
+  #aguaHud .eh-table td { vertical-align: top; }
+  #actionDock #btnAguaPlan { background: rgb(255 255 255 / .09); color: #eef5fa; border-color: rgb(255 255 255 / .13); }
+  #actionDock #btnAguaPlan:hover { background: rgb(29 111 224 / .42); border-color: rgb(110 170 245 / .45); }
+  #actionDock #btnAguaPlan.on { background: linear-gradient(135deg, #1d6fe0, #1553a8); border-color: #7db4f7; box-shadow: 0 0 14px rgb(29 111 224 / .45); }
+
+  /* ---- Solar PV HUD (card shared with the electrical one) ---- */
+  #actionDock #btnSolar { background: rgb(255 255 255 / .09); color: #eef5fa; border-color: rgb(255 255 255 / .13); }
+  #actionDock #btnSolar:hover { background: rgb(194 120 3 / .42); border-color: rgb(240 180 80 / .45); }
+  #actionDock #btnSolar.on { background: linear-gradient(135deg, #c27803, #9a5d02); border-color: #f2b84b; box-shadow: 0 0 14px rgb(194 120 3 / .45); }
+  .sl-sys { margin-top: 7px; font-size: 11px; color: #22323d; display: grid; gap: 2px; }
+  .sl-seg { display: flex; gap: 2px; padding: 2px; margin-top: 6px; border-radius: 8px; background: #dce6ee; border: 1px solid #c7d6e1; }
+  .sl-seg button {
+    flex: 1; padding: 4px; font: inherit; font-size: 11px; font-weight: 650; border-radius: 6px;
+    border: 1px solid transparent; background: transparent; color: #364b5a; cursor: pointer;
+  }
+  .sl-seg button:hover { background: rgb(255 255 255 / .55); }
+  .sl-seg button[aria-pressed="true"] { background: #fff; color: #7a4a00; border-color: #e3c38a; box-shadow: 0 1px 4px rgb(15 40 60 / .12); }
+  .sl-opts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; font-size: 11px; }
+  .sl-opts label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+  .sl-opts input { margin: 0; accent-color: #c27803; }
+  .sl-now { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 5px; font-variant-numeric: tabular-nums; }
+  .sl-cell { padding: 4px 6px; border-radius: 6px; background: #f3f6f9; border: 1px solid #dfe7ed; }
+  .sl-cell small, .sl-kpi small { display: block; font-size: 9.5px; color: #55687a; text-transform: uppercase; letter-spacing: .04em; }
+  .sl-cell strong { font-size: 11.5px; }
+  .sl-cell.gen { background: #fdf4e3; border-color: #ecd3a2; }
+  .sl-cell.out { background: #eaf1fb; border-color: #c4d6f1; }
+  .sl-soc { grid-column: 1 / -1; position: relative; height: 16px; border-radius: 5px; background: #e4ebf0; overflow: hidden; }
+  .sl-soc i { position: absolute; inset: 0 auto 0 0; background: #7fc49a; }
+  .sl-soc span { position: relative; display: block; text-align: center; font-size: 9.8px; line-height: 16px; color: #17301f; }
+  .sl-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 5px; font-variant-numeric: tabular-nums; }
+  .sl-kpi { padding: 4px 6px; border-radius: 6px; background: #f3f6f9; border: 1px solid #dfe7ed; }
+  .sl-kpi strong { font-size: 12px; color: #12222d; }
+  .sl-cover { margin-top: 5px; font-size: 10.5px; color: #3c4f5c; }
+  .sl-legend { display: flex; gap: 10px; margin-top: 6px; font-size: 10px; color: #3c4f5c; }
+  .sl-legend span:last-child { margin-left: auto; }
+  .sl-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .sl-legend .sl-gen { background: #c27803; }
+  .sl-legend .sl-load { background: #2563eb; }
+  .sl-chart svg { display: block; width: 100%; height: auto; margin-top: 2px; }
+  .sl-chart text { font-size: 8.5px; fill: #55687a; font-variant-numeric: tabular-nums; }
+  .sl-chart .sl-gen { fill: #c27803; }
+  .sl-chart .sl-load { fill: #2563eb; }
+  .sl-chart .sl-grid { stroke: #e3e9ee; stroke-width: 1; }
+  .sl-chart .sl-axis { stroke: #9aa8b3; stroke-width: 1; }
+  .sl-chart rect:hover { opacity: .8; }
+  .sl-notes { margin: 6px 0 0; padding-left: 16px; font-size: 10.5px; color: #33454f; display: grid; gap: 4px; }
+
+  /* ---- "¿Qué incluye?": link row under the menu header to the service page (servicio.html) ---- */
+  .st-about {
+    flex: none; display: flex; align-items: center; gap: 6px; width: 100%; margin: 0; padding: 7px 12px; box-sizing: border-box;
+    border-bottom: 1px solid #ecd6b3; background: #fff6e8; color: #6b3f06;
+    font-size: 12px; font-weight: 700; text-decoration: none;
+  }
+  .st-about span:last-child { margin-left: auto; font-size: 14px; }
+  .st-about:hover { background: #fdebd0; }
+  .st-about:focus-visible { outline: 2px solid #c27803; outline-offset: -2px; }

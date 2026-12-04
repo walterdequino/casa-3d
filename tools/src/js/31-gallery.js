@@ -118,11 +118,11 @@
     },
     {
       key: 'cochera', name: 'Cochera Exterior', variant: 1, tag: 'Opción 1', file: 'render-cochera.jpg',
-      desc: '6,00 × 5,68 m (34,1 m² · vano libre 6,00 m · h = 2,56 m) · Opción 1: Atardecer / Hora Dorada · Columnas piedra serrana + cielorraso listonado lapacho con LEDs + Peugeot 3008 Ocean Blue + Wallbox EV + mueble taller + placa "283"'
+      desc: '6,00 × 5,68 m (34,1 m² · vano libre 6,00 m · h = 2,56 m) · Opción 1: Atardecer / Hora Dorada · Columnas piedra serrana + cielorraso listonado lapacho con LEDs + Peugeot 3008 Ocean Blue + placa "283"'
     },
     {
       key: 'cochera', name: 'Cochera Exterior', variant: 2, tag: 'Opción 2', file: 'render-cochera-2.jpg',
-      desc: '6,00 × 5,68 m (34,1 m² · vano libre 6,00 m · h = 2,56 m) · Opción 2: Luz de Día Serrana · Cochera semicubierta abierta al Este con cielorraso madera y líneas LED + Peugeot 3008 Ocean Blue + Wallbox EV + mueble taller + acceso P1'
+      desc: '6,00 × 5,68 m (34,1 m² · vano libre 6,00 m · h = 2,56 m) · Opción 2: Luz de Día Serrana · Cochera semicubierta abierta al Este con cielorraso madera y líneas LED + Peugeot 3008 Ocean Blue + acceso P1'
     },
   ];
   const RENDER_ROOMS = [];

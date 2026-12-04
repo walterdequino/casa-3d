@@ -22,28 +22,33 @@
     }
     return [texture(cc, true, true), toNormal(ch, 2.2)];
   })();
-  const [tileTex, tileNorm, tileRough] = (() => {          // 60 x 60 rectified architectural light-medium neutral stone-grey porcelain tile (zero blue cast, accurate ~37% linear albedo)
-    const s = 512, [cc, gc] = sheet(s, s), [ch, gh] = sheet(s, s), [cr, gr] = sheet(s, s);
-    gc.fillStyle = '#a4a5a6'; gc.fillRect(0, 0, s, s);
-    gh.fillStyle = '#dcdcdc'; gh.fillRect(0, 0, s, s);
-    gr.fillStyle = '#bcbcbc'; gr.fillRect(0, 0, s, s);
-    mottle(gc, 1800, ['#b0b1b2', '#97989a', '#a8a9aa', '#8e9092', '#b9babb'], [6, 28], [0.14, 0.28], true);
-    // Subtle neutral mineral stone veining
+  // One 60 x 120 rectified porcelain tile, medium neutral grey (~26 % linear albedo, was ~37 %): 512 x 1024 px, so
+  // repeat (1, 0.5) on the 0.6 m floor UVs gives 0.60 m along u (x) and 1.20 m along v (z). Same rnd() draw count as
+  // the old 60 x 60 tile, so every texture painted after it keeps its pattern.
+  const [tileTex, tileNorm, tileRough] = (() => {
+    const s = 512, h = 1024, [cc, gc] = sheet(s, h), [ch, gh] = sheet(s, h), [cr, gr] = sheet(s, h);
+    gc.fillStyle = '#8c8c8c'; gc.fillRect(0, 0, s, h);
+    gh.fillStyle = '#dcdcdc'; gh.fillRect(0, 0, s, h);
+    gr.fillStyle = '#bcbcbc'; gr.fillRect(0, 0, s, h);
+    mottle(gc, 1800, ['#969696', '#818181', '#909090', '#7a7a7a', '#9e9e9e'], [8, 34], [0.14, 0.28], true);
+    // Subtle neutral mineral veining, running along the tile
     for (let v = 0; v < 14; v++) {
-      gc.strokeStyle = v % 3 === 0 ? 'rgba(222,223,224,0.22)' : 'rgba(104,106,108,0.18)';
+      gc.strokeStyle = v % 3 === 0 ? 'rgba(190,190,190,0.22)' : 'rgba(90,90,90,0.18)';
       gc.lineWidth = 1 + rnd() * 2.4;
       gc.beginPath();
-      let vx = rnd() * s, vy = rnd() * s;
+      let vx = rnd() * s, vy = rnd() * h;
       gc.moveTo(vx, vy);
-      for (let st = 0; st < 8; st++) { vx += (rnd() - 0.35) * 65; vy += (rnd() - 0.5) * 48; gc.lineTo(vx, vy); }
+      for (let st = 0; st < 8; st++) { vx += (rnd() - 0.5) * 48; vy += (rnd() - 0.35) * 130; gc.lineTo(vx, vy); }
       gc.stroke();
     }
     mottle(gr, 750, ['#cbcbcb', '#a6a6a6', '#b8b8b8'], [8, 30], [0.18, 0.35], true);
-    // Thin 2 mm rectified grey grout joint
-    gc.strokeStyle = '#787a7c'; gc.lineWidth = 3; gc.strokeRect(1.5, 1.5, s - 3, s - 3);
-    gh.strokeStyle = '#383838'; gh.lineWidth = 4; gh.strokeRect(2, 2, s - 4, s - 4);
-    gr.strokeStyle = '#eeeeee'; gr.lineWidth = 4; gr.strokeRect(2, 2, s - 4, s - 4);
-    return [texture(cc, true, true), toNormal(ch, 1.35), texture(cr, true, false)];
+    // ~2 mm rectified joint: 1 px of grout on each tile edge (8.5 px/cm), a slightly wider eased groove in the relief
+    gc.strokeStyle = '#626262'; gc.lineWidth = 1; gc.strokeRect(0.5, 0.5, s - 1, h - 1);
+    gh.strokeStyle = '#383838'; gh.lineWidth = 2; gh.strokeRect(1, 1, s - 2, h - 2);
+    gr.strokeStyle = '#eeeeee'; gr.lineWidth = 2; gr.strokeRect(1, 1, s - 2, h - 2);
+    const maps = [texture(cc, true, true), toNormal(ch, 1.35), texture(cr, true, false)];
+    for (const t of maps) t.repeat.set(1, 0.5);
+    return maps;
   })();
   const [doorWoodTex, doorWoodNorm] = (() => {             // dark smoked oak / charcoal woodgrain for interior doors
     const w = 256, h = 512, [cc, gc] = sheet(w, h), [ch, gh] = sheet(w, h);

@@ -1,5 +1,5 @@
   // Remember what the user was looking at (checkboxes + sun + lighting + camera + nav mode) across reloads, in this browser only.
-  const KEY = 'casa-3d:view', BOXES = ['real', 'hq', 'roof', 'tags', 'roomTags', 'night'];
+  const KEY = 'casa-3d:view', BOXES = ['real', 'hq', 'roof', 'tags', 'roomTags', 'night', 'pvShow'];
   let saving = 0;
   function save() {
     clearTimeout(saving);
@@ -62,6 +62,10 @@
     apply();
     view();
   }
+  // Floating labels never overlap (05-rooms-tags.js): one pass right before each frame, chained after 27's exposure hook
+  const declutterPrev = scene.onBeforeRender;
+  scene.onBeforeRender = (...a) => { declutterPrev.apply(scene, a); declutterLabels(); };
+
   // ---- Studio Sidebar Collapse, Tabs, Visual Mode Bar & Floating Dock Bindings ----
   function setPanelCollapsed(collapsed) {
     $('panel').classList.toggle('collapsed', !!collapsed);
@@ -69,6 +73,63 @@
   }
   $('btnPanelCollapse').addEventListener('click', () => setPanelCollapsed(true));
   $('panelToggle').addEventListener('click', () => setPanelCollapsed(false));
+  // Phones: a plan HUD is a bottom sheet and the open menu would cover its header (grip, fold, ×)
+  for (const id of ['btnHvacSim', 'btnElecPlan', 'btnRedPlan', 'btnAguaPlan', 'btnSolar']) {
+    $(id).addEventListener('click', () => { if (matchMedia('(max-width: 720px)').matches) setPanelCollapsed(true); });
+  }
+
+  // ---- Floating panels: drag by the header (or arrow keys on its grip), double-click / Home puts it back, fold ----
+  // The panels are siblings of the canvas, so their pointer events never reach OrbitControls or the 1ª Persona drag.
+  let frontPanel = null;
+  function raisePanel(el) {                     // 29: over the dock (27) and the menu (28), under its toggle (30)
+    if (frontPanel === el) return;
+    if (frontPanel) frontPanel.style.zIndex = '';
+    (frontPanel = el).style.zIndex = 29;
+  }
+  for (const el of [$('panel'), $('inspector'), $('hvacHud'), $('elecHud'), $('redHud'), $('aguaHud'), $('solarHud')]) {
+    const head = el.querySelector('.st-head, .ins-head, .hv-head, .eh-head'), grip = head.querySelector('.pn-grip');
+    const control = e => { const c = e.target.closest('button, input, select, textarea, a, label'); return c && c !== grip; };
+    const place = (x, y) => {                   // clamped to the viewport; inline left/top override the CSS layout
+      el.style.left = Math.max(0, Math.min(x, innerWidth - el.offsetWidth)) + 'px';
+      el.style.top = Math.max(0, Math.min(y, innerHeight - el.offsetHeight)) + 'px';
+      el.style.right = el.style.bottom = 'auto';
+    };
+    const clamp = () => { if (el.style.left && el.offsetWidth) place(el.offsetLeft, el.offsetTop); };   // offset*: fixed box, no transform
+    const home = () => { el.style.left = el.style.top = el.style.right = el.style.bottom = ''; };
+    let drag = null;
+    el.addEventListener('pointerdown', () => raisePanel(el));
+    el.addEventListener('focusin', () => raisePanel(el));
+    head.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || control(e)) return;
+      drag = { x: e.clientX, y: e.clientY, dx: e.clientX - el.offsetLeft, dy: e.clientY - el.offsetTop, moved: false };
+      head.setPointerCapture(e.pointerId);
+      head.classList.add('dragging');           // closed hand from the press on
+    });
+    head.addEventListener('pointermove', e => {
+      if (!drag || !head.hasPointerCapture(e.pointerId)) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;   // a click stays a click
+      drag.moved = true;
+      place(e.clientX - drag.dx, e.clientY - drag.dy);
+    });
+    head.addEventListener('lostpointercapture', () => { drag = null; head.classList.remove('dragging'); });
+    head.addEventListener('dblclick', e => { if (!control(e)) home(); });
+    grip.addEventListener('keydown', e => {
+      const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (e.key === 'Home') home();
+      else if (k) { const step = e.shiftKey ? 60 : 15; place(el.offsetLeft + k[0] * step, el.offsetTop + k[1] * step); }
+      else return;
+      e.preventDefault();
+      e.stopPropagation();                      // the window listeners would also pan / walk the camera
+    });
+    const fold = head.querySelector('.pn-min');
+    if (fold) fold.addEventListener('click', () => {
+      const min = el.classList.toggle('min');
+      fold.setAttribute('aria-expanded', !min);
+      fold.title = min ? 'Expandir' : 'Minimizar';
+    });
+    new ResizeObserver(clamp).observe(el);      // folding, unfolding or new content can push it past an edge
+    addEventListener('resize', clamp);
+  }
 
   for (const tabBtn of document.querySelectorAll('.st-tab')) {
     tabBtn.addEventListener('click', () => {

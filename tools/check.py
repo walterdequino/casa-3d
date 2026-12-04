@@ -13,7 +13,7 @@ El presupuesto de draw calls de cada vista está en VIEWS: si un cambio lo super
 import base64, functools, http.server, json, os, shutil, socket, struct, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(TOOLS, "out", "check")
+OUT = os.environ.get("CHECK_OUT") or os.path.join(TOOLS, "out", "check")   # CHECK_OUT: separate folder for parallel runs
 REF = os.path.join(TOOLS, "ref")
 W, H = 1280, 800
 REF_SIZE = (640, 400)            # references are stored at half size to keep the repo light
@@ -30,7 +30,10 @@ VIEWS = {
     "room_cocina": ("", "snap=room:cocina", None, 1100),
     "hvac":        ("", "snap=hvac", None, 1800),
     "elec":        ("", "snap=elec", None, 2400),
+    "red":         ("", "snap=red", None, 2100),
+    "agua":        ("", "snap=agua", None, 2000),
     "roof_open":   ("", "snap=roof:0", None, 1650),
+    "solar":       ("", "snap=solar", None, 2300),
     "low_day":     ("q=low", "", DAY, 2100),
 }
 

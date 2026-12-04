@@ -91,10 +91,10 @@
   })();
 
   resize();
-  if (!restore()) reset();
+  if (location.hash.startsWith('#tour') || !restore()) reset();      // the tour (35) starts from a clean state
   setTimeout(loadHdriEnv, 400);
 
-  // ---- Optional Headless Capture / Verification Hash (#snap=room:<key> | hvac | elec | roof:<0|1>) ----
+  // ---- Optional Headless Capture / Verification Hash (#snap=room:<key> | hvac | elec | red | agua[:3d] | solar | roof:<0|1>) ----
   if (location.hash && location.hash.startsWith('#snap=')) {
     const spec = location.hash.slice(6);
     const ox = world.position.x, oz = world.position.z;
@@ -143,6 +143,28 @@
       apply();
       elecPlan.setActive(true);
       setCam([14.0, 31.5, 19.3], [14.0, 0.0, 18.8], 'orbit');
+    } else if (spec === 'red') {
+      $('panel').style.display = 'none';
+      $('real').checked = true;
+      apply();
+      redPlan.setActive(true);
+      setCam([14.0, 31.5, 19.3], [14.0, 0.0, 18.8], 'orbit');
+    } else if (spec === 'agua' || spec === 'agua:3d') {
+      $('panel').style.display = 'none';
+      $('real').checked = true;
+      apply();
+      aguaPlan.setActive(true);
+      if (spec === 'agua') setCam([13.0, 39.5, 20.5], [13.0, 0.0, 20.0], 'orbit');
+      else setCam([1.5, 16.5, 36.0], [13.5, -0.8, 17.5], 'orbit');
+    } else if (spec === 'solar') {
+      $('panel').style.display = 'none';
+      $('real').checked = $('roof').checked = $('pvShow').checked = true;
+      $('tags').checked = $('roomTags').checked = false;
+      sunHour = 13.0; season = 'summer';
+      apply();
+      solarPlan.setCount(10);
+      solarPlan.setActive(true);
+      setCam([21.0, 13.5, 1.5], [14.5, 3.4, 12.5], 'orbit');
     } else if (spec.startsWith('roof:')) {
       const rf = spec.slice(5) === '1';
       $('panel').style.display = 'none';

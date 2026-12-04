@@ -12,10 +12,10 @@
       extra: 'Cama King + mesas de luz + TV 55" OLED + Split Inverter 3500 fg en pared Oeste (pie de cama) · Acceso a Vestidor (P2) y V4 Este' },
     { key: 'oficina1',   name: 'Oficina Daniela (Of. 1)', sec: 'Interior',           x0: 13.557, x1: 16.593, z0: 12.573, z1: 15.595, h: 2.63, w: 3.04, d: 3.02, area:  9.17,
       plan: 'Exp. 721: 3,04 × 3,02 m · Plano 92: 3,05 × 3,00 m',
-      extra: 'Split Inverter Grafito 3500 fg sobre puerta P3 · Punto Principal Wi-Fi / ONT Fibra · Puerta P3 y ventana V4 Este' },
+      extra: 'Split Inverter Grafito 3500 fg sobre puerta P3 · Puerta P3 y ventana V4 Este' },
     { key: 'oficina2',   name: 'Oficina Walter',       sec: 'Interior',           x0: 13.561, x1: 16.597, z0: 15.728, z1: 18.793, h: 2.63, w: 3.04, d: 3.07, area:  9.31,
       plan: 'Exp. 721: 3,04 × 3,07 m · Plano 92: 3,05 × 3,05 m',
-      extra: 'Escritorio 2,55 m (3×24" + 2 torres PC) · TV 65" + PS5 · Split Inverter Grafito 3500 fg sobre P3 · Cortinado doble V4 Este' },
+      extra: 'Escritorio 2,55 m (3×24" + 2 torres PC) · TV 65" + PS5 · Split Inverter Grafito 3500 fg sobre P3 · Rack de red con ONT de fibra y router Wi-Fi principal (muro Oeste) · Cortinado doble V4 Este' },
     { key: 'bano_serv',  name: 'Baño Servicio',        sec: 'Interior',           x0: 13.555, x1: 16.152, z0: 18.926, z1: 20.344, h: 2.63, w: 2.60, d: 1.42, area:  3.68,
       plan: 'Exp. 721: 2,60 × 1,42 m · Plano 92: 2,60 × 1,40 m',
       extra: 'Pared húmeda única Norte: Vanitory nogal 0,74 m + Bidet + Inodoro + Ducha walk-in Este bajo V6 · Puerta P2' },
@@ -36,10 +36,10 @@
       extra: 'Muro TV Sur (nogal varillado + Calacatta + Smart TV 65" OLED + rack flotante LED) · Sofá 3 cuerpos bouclé + dúo mesas ratonas Calacatta/nogal + sillón cuero coñac + lámpara de pie + cuadro Oeste + Split Inverter 5500–6000 fg sobre la TV (muro Sur) · Hall ingreso P1 con consola flotante, espejo cápsula LED y cortinado doble V3' },
     { key: 'quincho',    name: 'Quincho',              sec: 'Galería y Exterior', x0: 13.554, x1: 17.700, z0: 20.509, z1: 26.087, h: 2.56, w: 4.15, d: 5.58, area: 23.13,
       plan: 'Exp. 721: 4,15 × 5,58 m · Plano 92: 4,15 × 5,60 m (4,00 m libre hasta asador)',
-      extra: 'Galería semicubierta (h = 2,56 m) · Asador microcemento grafito con ladrillo refractario, parrilla en V con volante, brasero y leñero · Mesada granito negro con bacha PVD, cava 60 cm y estante LED · Isla waterfall Calacatta varillada + 2 banquetas · Mesa lapacho/nogal 6 pers. con colgante lineal y faja madera · Muro Sur varillado con bajorrelieve exterior texturado (1,10 × 0,82 m), repisa flotante nogal/acero (vasijas cerámicas, fanal LED y romero), carro bar SO y macetero escultórico SE' },
+      extra: 'Galería semicubierta (h = 2,56 m) · Asador microcemento grafito con ladrillo refractario, parrilla en V con volante, brasero y leñero · Mesada granito negro con bacha PVD, cava 60 cm y estante LED · Isla waterfall Calacatta varillada + 2 banquetas · Mesa lapacho/nogal 6 pers. con colgante lineal y faja madera · Ventilador de techo DC 52" entre isla y mesa · Muro Sur varillado con bajorrelieve exterior texturado (1,10 × 0,82 m), repisa flotante nogal/acero (vasijas cerámicas, fanal LED y romero), carro bar SO y macetero escultórico SE' },
     { key: 'cochera',    name: 'Cochera Doble',        sec: 'Galería y Exterior', x0: 13.554, x1: 19.554, z0: 26.252, z1: 31.927, h: 2.56, w: 6.00, d: 5.68, area: 34.05,
       plan: 'Libre entre columnas: 6,00 × 5,68 m · Entre ejes/cotas plano: 6,00 × 5,84 m',
-      extra: 'Semicubierta (h = 2,56 m · vano libre 6,00 m) · Cielorraso listonado lapacho + 2 líneas LED + cenefa frontal LED · Muro Norte varillado + cargador Wallbox EV + mueble taller antracita/granito + topes vehiculares + rejilla drenaje + placa dirección LED + maceteros escultóricos + Peugeot 3008 Ocean Blue' },
+      extra: 'Semicubierta (h = 2,56 m · vano libre 6,00 m) · Cielorraso listonado lapacho + 2 líneas LED + cenefa frontal LED · Muro Norte varillado + topes vehiculares + rejilla drenaje + placa dirección LED + maceteros escultóricos + Peugeot 3008 Ocean Blue' },
     { key: 'deck',       name: 'Deck Oeste',           sec: 'Galería y Exterior', x0: 10.250, x1: 12.250, z0: 13.600, z1: 17.670, h: 2.52, w: 2.00, d: 4.07, area:  8.14,
       plan: 'Exp. 721 y Plano 92: 2,00 × 4,07 m (8,14 m²)',
       extra: 'Deck de madera lapacho con pérgola voladiza (+2,52 m) y acceso PV2 desde pasillo' },
@@ -112,3 +112,75 @@
     tags.add(sp);
   }
 
+  // ---- Labels never overlap: one screen-space pass over every floating label, right before each frame ----
+  // Sources push a function returning items { obj, prio, corners(q, right, up), show(on) }: obj's visibility chain says
+  // whether the label is drawn at all, corners() fills its 4 world corners. Drawn labels are projected in priority order
+  // and one whose screen rectangle meets a label already placed is hidden (show(false)) until the view changes. Runs in
+  // scene.onBeforeRender (hooked in 30-persistence-ui.js, after 27 sets the base hook; matrices are current there) and
+  // only when the camera, the viewport or the labels changed.
+  const labelSources = [];
+  let labelUid = 0, labelKey = '';
+  const _lq = [0, 1, 2, 3].map(() => new THREE.Vector3()), _lc = new THREE.Vector3(), _ls = new THREE.Vector3();
+  const _lr = new THREE.Vector3(), _lu = new THREE.Vector3();
+  // A camera-facing sprite (world size): its own material hides it, so its owner keeps toggling `visible` freely
+  const spriteLabel = (sp, prio = sp.renderOrder) => ({ obj: sp, prio, show: on => { sp.material.visible = on; },
+    corners: (q, R, U) => {
+      _lc.setFromMatrixPosition(sp.matrixWorld); _ls.setFromMatrixScale(sp.matrixWorld);
+      for (let i = 0; i < 4; i++) q[i].copy(_lc).addScaledVector(R, (i & 1 ? 0.5 : -0.5) * _ls.x).addScaledVector(U, (i & 2 ? 0.5 : -0.5) * _ls.y);
+    } });
+  // A flat label sx × sz centred at (x, y, z) in obj's frame, lying in the plan
+  const flatLabel = (obj, x, y, z, sx, sz, prio, show) => ({ obj, prio, show,
+    corners: q => { for (let i = 0; i < 4; i++) q[i].set(x + (i & 1 ? sx : -sx) / 2, y, z + (i & 2 ? sz : -sz) / 2).applyMatrix4(obj.matrixWorld); } });
+  function declutterLabels() {
+    const live = [], W = canvas.clientWidth, H = canvas.clientHeight;
+    let key = `${W}|${H}|${camera.projectionMatrix.elements[5]}|${camera.matrixWorld.elements.join()}`;
+    for (const src of labelSources) for (const it of src()) {
+      let p = it.obj;                                      // drawn = visible all the way up to the scene
+      while (p && p.visible && p !== scene) p = p.parent;
+      if (p !== scene) continue;
+      it.uid = it.uid || ++labelUid;
+      const m = it.obj.matrixWorld.elements;
+      key += `|${it.uid}:${m[12]},${m[13]},${m[14]}`;
+      live.push(it);
+    }
+    if (key === labelKey) return;
+    labelKey = key;
+    _lr.setFromMatrixColumn(camera.matrixWorld, 0); _lu.setFromMatrixColumn(camera.matrixWorld, 1);
+    live.sort((a, b) => b.prio - a.prio);                // stable: same priority keeps the source order
+    const placed = [];
+    for (const it of live) {
+      it.corners(_lq, _lr, _lu);
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, front = true;
+      for (const p of _lq) {
+        if (p.applyMatrix4(camera.matrixWorldInverse).z > -camera.near) { front = false; break; }
+        p.applyMatrix4(camera.projectionMatrix);
+        x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+      }
+      let hide = false;
+      if (front) {
+        const r = [(x0 + 1) * W / 2, (1 - y1) * H / 2, (x1 + 1) * W / 2, (1 - y0) * H / 2];
+        hide = placed.some(o => r[0] < o[2] - 1 && r[2] > o[0] + 1 && r[1] < o[3] - 1 && r[3] > o[1] + 1);
+        if (!hide) placed.push(r);
+      }
+      if (it.hidden !== hide) { it.hidden = hide; it.show(!hide); }
+    }
+  }
+  {
+    const rooms = roomTags.children.map(sp => spriteLabel(sp)), openings = tags.children.map(sp => spriteLabel(sp));
+    labelSources.push(() => rooms, () => openings);
+  }
+  // Badges that share one plan height are spread apart in plan once, when they are built: the projection of coplanar
+  // squares that do not overlap never overlaps, so the top views keep every badge (the screen pass only acts when
+  // tilted). list: { x, z, s } (s = side), moved in place; `gap` m between neighbours.
+  function spreadBadges(list, gap = 0.02) {
+    for (let pass = 0; pass < 120; pass++) {
+      let moved = false;
+      for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+        const a = list[i], b = list[j], m = (a.s + b.s) / 2 + gap, dx = b.x - a.x, dz = b.z - a.z, ox = m - Math.abs(dx), oz = m - Math.abs(dz);
+        if (ox <= 1e-4 || oz <= 1e-4) continue;
+        moved = true;
+        if (ox < oz) { const d = (dx < 0 ? -ox : ox) / 2; a.x -= d; b.x += d; } else { const d = (dz < 0 ? -oz : oz) / 2; a.z -= d; b.z += d; }
+      }
+      if (!moved) return;
+    }
+  }

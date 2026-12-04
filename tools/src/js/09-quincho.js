@@ -125,16 +125,17 @@
       }
 
       // ---- 2) FAJA DE CIELORRASO EN LISTONES DE MADERA + COLGANTE LINEAL ESCULTURAL LED ----
-      // Ubicada entre x 14.90..16.40, z 23.98..25.38 (despeja completamente los spots existentes en [14.6, 24.4] y [16.5, 24.4])
+      // Ubicada entre x 14.90..16.40, z 24.38..25.38 (despeja los spots existentes en [14.6, 24.4] y [16.5, 24.4] y el barrido
+      // del ventilador de techo, Ø 1,32 m centrado en z 23.66 -> aspas hasta z 24.32)
       {
         const ceilG = new THREE.Group();
-        const cx0 = 14.90, cwS = 1.50, cz0 = 23.98, cdS = 1.40;
+        const cx0 = 14.90, cwS = 1.50, cz0 = 24.38, cdS = 1.00;
         tagInfo(ceilG, {
           name: 'Faja Cielorraso Varillado de Madera (Quincho)', cat: 'Diseño · Quincho', w: cwS, h: 0.032, d: cdS, y0: 2.526, y1: 2.558,
-          notes: ['19 listones longitudinales de madera nogal sobre fondo fonoabsorbente negro mate', 'Enmarca el comedor de quincho sin obstruir los 4 spots embutidos existentes']
+          notes: ['13 listones longitudinales de madera nogal sobre fondo fonoabsorbente negro mate', 'Enmarca la mesa del quincho sin obstruir los 4 spots embutidos ni el barrido del ventilador de techo']
         });
         block(ceilG, qnBackFeltMat, [cx0, cz0, cwS, cdS, 2.546, 2.558], 1.0);
-        const nCeilSlats = 19;
+        const nCeilSlats = 13;
         for (let i = 0; i < nCeilSlats; i++) {
           const sz = cz0 + 0.025 + (cdS - 0.085) * i / (nCeilSlats - 1);
           block(ceilG, qnWalnutMat, [cx0 + 0.01, sz, cwS - 0.02, 0.038, 2.526, 2.546], 0.9);

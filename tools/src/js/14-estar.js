@@ -409,7 +409,7 @@
       westArtG.add(artCanvas);
       realView.add(lvTrackWall(westArtG));
 
-      // Macetero escultórico alto con Ficus/Olivo interior en borde NO sólido (x = 8.68, z = 26.50 · 0 invasión en PV1 Oeste z <= 26.32)
+      // Macetero escultórico alto con Ficus/Olivo interior en borde NO sólido (x = 8.68, z = 26.62 · maceta 14 cm y follaje 11 cm libres del marco de PV1 Oeste, z <= 26.32)
       const planterG = new THREE.Group();
       tagInfo(planterG, {
         name: 'Macetero Escultórico Alto con Olivo / Ficus Interior (Estar)', cat: 'Decoración · Estar',
@@ -419,7 +419,7 @@
           'Planta interior de porte vertical (h total 1,48 m) junto al borde Sur de PV1 Oeste sin obstruir el ventanal'
         ]
       });
-      const px = 8.68, pz = 26.50;
+      const px = 8.68, pz = 26.62;
       const pot = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.135, 0.50, 22), lvPotMat), planterG); pot.position.set(px, 0.25, pz);
       const soil = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.148, 0.02, 18), lvSoilMat), planterG); soil.position.set(px, 0.485, pz);
       const trunk1 = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.72, 10), lvStemMat), planterG); trunk1.position.set(px - 0.02, 0.84, pz + 0.01); trunk1.rotation.z = 0.08;
@@ -499,27 +499,28 @@
       Z.group.add(noPick(mHalo));
       realView.add(lvTrackWall(entryMirrorG));
 
-      // 12) CORTINADO DOBLE PISO-TECHO EN VENTANAS VERTICALES V3 ESTE (z 26.64..28.58 · 28 cm libre antes de P1 y 9 cm libre a consola)
+      // 12) CORTINADO DOBLE PISO-TECHO EN VENTANAS VERTICALES V3 ESTE (z 26.64..28.54 · 9 cm libre a consola)
+      // Linen stacks only at the North edge and on the central pier: a South stack would stand in the swing of the main door P1
       const v3CurtainG = new THREE.Group();
       tagInfo(v3CurtainG, {
         name: 'Cortinado Doble Piso-Techo en Ventanas V3 Este (Estar)', cat: 'Textiles · Estar',
-        w: 0.11, h: 2.60, d: 1.94, y0: 0.03, y1: 2.63,
+        w: 0.11, h: 2.60, d: 1.90, y0: 0.03, y1: 2.63,
         notes: [
-          'Riel doble embutido negro mate de 1,94 m cubriendo ambas ventanas verticales V3 (z 26,75..28,50 m)',
-          'Paños recogidos en lino gris piedra (extremos + pilar central) y gasa blanca traslúcida de piso a techo',
-          'Mantiene libre la entrada de luz natural del Este y deja 28 cm despejados respecto a la puerta principal P1'
+          'Riel doble embutido negro mate de 1,90 m cubriendo ambas ventanas verticales V3 (z 26,75..28,50 m)',
+          'Paños recogidos en lino gris piedra (extremo Norte + pilar central) y gasa blanca traslúcida de piso a techo',
+          'Mantiene libre la entrada de luz natural del Este; el barrido de la puerta principal P1 queda libre (35 cm al paño de lino más cercano)'
         ]
       });
-      block(v3CurtainG, lvBlackMat, [13.285, 26.64, 0.095, 1.94, H - 0.035, H - 0.005], 0.4);
-      // Gathered linen drape folds at North edge (26.66..26.82), central pier (27.47..27.77) and South edge (28.41..28.56)
-      for (const [cz0, cz1] of [[26.66, 26.82], [27.47, 27.77], [28.41, 28.56]]) {
+      block(v3CurtainG, lvBlackMat, [13.285, 26.64, 0.095, 1.90, H - 0.035, H - 0.005], 0.4);
+      // Gathered linen drape folds at North edge (26.66..26.82) and on the central pier between both V3 (27.40..27.86)
+      for (const [cz0, cz1] of [[26.66, 26.82], [27.40, 27.86]]) {
         for (let cz = cz0; cz <= cz1; cz += 0.064) {
           const fold = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, H - 0.06, 12), lvCurtainMat), v3CurtainG);
           fold.position.set(13.325, (H - 0.03) / 2, cz);
         }
       }
       // Subtle translucent white sheer veil across both V3 openings
-      for (const [vz0, vz1] of [[26.76, 27.44], [27.80, 28.44]]) {
+      for (const [vz0, vz1] of [[26.86, 27.36], [27.90, 28.50]]) {
         const sheer = new THREE.Mesh(new THREE.PlaneGeometry(vz1 - vz0, H - 0.07), lvSheerMat);
         sheer.position.set(13.362, (H - 0.03) / 2, (vz0 + vz1) / 2);
         sheer.rotation.y = -Math.PI / 2;

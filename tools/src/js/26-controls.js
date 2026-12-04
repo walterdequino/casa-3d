@@ -25,6 +25,13 @@
   }
   controls.addEventListener('change', () => { if (navMode === 'orbit') { syncPolarLimit(); updateCompass(); render(); } });
 
+  // Hand cursor over the 3D view: grab at rest (styles.css; move in Ctrl/Shift pan mode), grabbing while a button or finger
+  // is down (orbit, pan, free camera, 1ª Persona look). A tool's own cursor (canvasCursor: the measure tool's crosshair) wins.
+  let canvasCursor = '', camGrab = false;
+  function syncCursor() { canvas.style.cursor = canvasCursor || (camGrab ? 'grabbing' : ''); }
+  canvas.addEventListener('pointerdown', () => { camGrab = true; syncCursor(); });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, () => { camGrab = false; syncCursor(); });
+
   // Dual navigation:
   // - 'orbit': classic exterior/maquette orbit + Ctrl/Shift pan + WASD
   // - 'fp' (1ª Persona): drag rotates 360° IN PLACE on your own axis, wheel walks forward/back,
@@ -314,8 +321,10 @@
     modCtrl = modShift = modAlt = false;
     navKeys.clear();
     fpDrag = null;
+    camGrab = false;
     canvas.classList.remove('dragging');
     syncModUI();
+    syncCursor();
   });
   canvas.addEventListener('wheel', e => {
     if (navMode === 'fp') {
@@ -401,16 +410,53 @@
     starField.material.size = starField.userData.px * r / fullDpr();
   }
 
+  // ---- never below the ground ----------------------------------------------------------------------------------------
+  // Every camera change (orbit, pan, zoom, damping, keys, Ctrl free moves, 1ª Persona, flyTo, "Ver …" buttons, restore,
+  // #snap=) is drawn through render(), so the clamp runs there, right before drawing: a camera that moved is kept
+  // GROUND_CLEAR over the ground under it, and in orbit the target never sinks into the terrain. The ground is the surveyed
+  // terrain in Realista (groundAt holds the grid's edge height beyond it) and the plan sheet (y 0) in Plano. Floors stand
+  // above the terrain (at most -0.15 m under the house), so rooms, stairs, roof_open and the plan views never trip it.
+  // One groundAt sample per moved point, nothing while the camera rests.
+  const GROUND_CLEAR = 0.5, camChecked = new THREE.Vector3(NaN, 0, 0), tgtChecked = new THREE.Vector3(NaN, 0, 0);
+  let groundReal = null;
+  function keepAboveGround() {
+    const p = camera.position, t = controls.target, real = realView.visible, ox = world.position.x, oz = world.position.z;
+    const recheck = real !== groundReal;
+    let moved = false;
+    groundReal = real;
+    if (recheck || !p.equals(camChecked)) {
+      const lift = (real ? groundAt(p.x - ox, p.z - oz) : 0) + GROUND_CLEAR - p.y;
+      if (lift > 0) {
+        p.y += lift;
+        if (navMode === 'fp') t.y += lift;      // 1ª Persona: same view direction, just raised
+        moved = true;
+      }
+      camChecked.copy(p);
+    }
+    // Plano has no terrain to sink into, and the Sanitaria 3D view aims below the slab on purpose: target clamp in Realista only
+    if (real && navMode === 'orbit' && (recheck || !t.equals(tgtChecked))) {
+      const g = groundAt(t.x - ox, t.z - oz);
+      if (t.y < g) { t.y = g; syncPolarLimit(); moved = true; }
+      tgtChecked.copy(t);
+    }
+    if (moved && navMode === 'orbit') camera.lookAt(t);    // what OrbitControls.update() would aim at
+  }
+
+  // Overlays drawn in screen space (the measure tool's lines and labels) follow the camera from here, right before each
+  // frame is drawn (camera matrices are current), so the scene-label declutter in that frame sees where they sit.
+  const frameHooks = [];
   let queued = false, hqParams = { on: false, exposure: 0.9, bloom: 0.32, thresh: 0.85, ao: 0.72 };
   function render() {                           // render on demand: no idle GPU use
     if (queued) return;
     queued = true;
     requestAnimationFrame(() => {
       queued = false;
+      keepAboveGround();
       adaptDpr();
       if (physSky.visible) physSky.position.copy(camera.position);
       if (starField.visible) starField.position.copy(camera.position);
       if (moonSprite.visible) moonSprite.position.copy(camera.position).addScaledVector(MOON_DIR, 850);
+      for (const f of frameHooks) f();
       if (hqParams.on) post.render(hqParams.exposure, hqParams.bloom, hqParams.thresh, hqParams.ao);
       else renderer.render(scene, camera);
     });

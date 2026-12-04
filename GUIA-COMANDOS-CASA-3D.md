@@ -90,6 +90,16 @@ Abre la lente a `64°` (estilo gran angular arquitectónico sin recortes de pare
   - **Reset:** vuelve la cámara y opciones al estado inicial (útil si te alejás demasiado).
 - **Guardado automático:** el navegador guarda tu última posición de cámara, modo, hora y luces automáticamente al recargar.
 
+### Barra inferior: planos e instalaciones (se abre uno por vez)
+
+- **❄️ Aires AC:** simulación térmica por ambiente con los 4 splits (verano) o la losa radiante (invierno, con la caldera eléctrica de 10 kW); en invierno, prender un split lo usa de apoyo solo en ese ambiente. Incluye el ventilador de techo del quincho y su flujo de aire.
+- **⚡ Eléctrico:** tableros (TP, Tablero Solar TS y pilar), cuadro de circuitos y cada boca de energía con altura, circuito y uso.
+- **📶 Red / Wi-Fi:** bajada de fibra desde el pilar, rack con ONT y router en la Oficina Walter, cañerías Cat6A, AP del comedor, cámaras y mapa de cobertura Wi-Fi 5 GHz estimado (muros de steel frame incluidos).
+- **💧 Sanitaria:** agua fría y caliente, cisterna y bomba, cloaca, ventilaciones, pluvial y losa radiante, con el resumen de verificaciones.
+- **☀️ Solar:** paneles sobre el techo, casilla del inversor y la batería, y balance anual de generación, consumo y ahorro.
+- **Paneles flotantes:** se arrastran desde el encabezado o la manija `⠿` (doble clic o `Inicio` los devuelve a su lugar) y se minimizan con `–`. En el celular, al abrir un plano se pliega el menú para que no tape el panel.
+- **Etiquetas:** nunca se superponen; si dos chocan en pantalla queda la más importante y la otra vuelve al mover la cámara.
+
 ---
 
 ## 5. Recetas Rápidas de Uso
@@ -116,6 +126,10 @@ Desde PowerShell en la carpeta `C:\Users\poly_\OneDrive\Local\sr-wd\CASA`:
   python -I tools/build.py tools/out/exp_data.json tools/lib/three.bundle.js casa-3d.html
   ```
   Las texturas PBR (HD) y los cielos HDRI se cargan desde la carpeta `textures/` (fuentes CC0 en `textures/CREDITS.md`); publicá esa carpeta junto al HTML. Sin ella (o abriendo el archivo local) el visor usa las texturas básicas.
+- **Demo anónima para `servicio.html`** (mismo visor sin nombres, números de casa, patente, proveedores ni precios; falla si queda algún dato personal):
+  ```powershell
+  python -I tools/demo.py
+  ```
 - **Publicar cambios en GitHub Pages:**
   ```powershell
   .\tools\publish.ps1 "Descripción breve del cambio"

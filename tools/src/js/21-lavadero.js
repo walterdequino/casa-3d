@@ -1,7 +1,7 @@
     // 4J. LAVADERO — DISEÑO INTEGRAL DE GUARDADO, PARED HÚMEDA Y ZONA TENDER DOBLE (3,80 × 2,48 m · 9,4 m² · h = 2,63 m)
     // Puerta P2 Este (z 19.608..20.308, abre adentro contra muro Sur hasta x 11.58) · Ventana V2 Norte (x 8.733..9.983, y 1.25..2.05)
     // Pared Sur (compartida con Cocina) = pared húmeda continua 2,96 m (pileta + cajonera + lavarropas Inverter 10 kg + canastos + alacenas + barral)
-    // Pared Norte (tramo Este libre de V2) = placard piso-techo 2,14 × 0,55 × 2,63 m (escobero + despensa con nicho LED + blancos varillado)
+    // Pared Norte (tramo Este libre de V2) = placard piso-techo 2,14 × 0,55 × 2,63 m (módulo técnico de la caldera dual 1,52 m + escobero/blancos varillado)
     // Sector Noroeste bajo V2 = zona dedicada de tender doble (techo retráctil con poleas + pie plegable de diseño) + radiador secarropa pared Oeste
     {
       const Z = ZONES.lavadero;
@@ -241,41 +241,41 @@
       // 6) PLACARD INTEGRAL DE GUARDADO PISO-TECHO EN PARED NORTE (x 10.10..12.24 · 2,14 × 0,55 × 2,63 m · 12 cm libre de V2 y 1,21 m libre antes de P2)
       const northWardG = new THREE.Group();
       tagInfo(northWardG, {
-        name: 'Placard Integral de Guardado Piso-Techo con Nicho LED (2,14 m)', cat: 'Mobiliario · Lavadero',
+        name: 'Placard Piso-Techo Norte (2,14 m): Escobero y Blancos (0,62 m) + Módulo Técnico (1,52 m)', cat: 'Mobiliario · Lavadero',
         w: 2.14, h: H, d: 0.55, y0: 0.01, y1: H,
         notes: [
-          'Módulo Izquierdo (62 cm): Escobero alto para escobas, mopa, aspiradora vertical con toma interior, tabla de planchar y tender plegado',
-          'Módulo Central (90 cm): Despensa de limpieza + nicho abierto revestido en nogal con tira LED cálida 3000K, cestos de fibra y toallas',
-          'Módulo Derecho (62 cm): Puerta piso-techo en nogal varillado (continuidad con Dormitorio/Oficina) para guardado de blancos y stock',
+          'Módulo Derecho (62 cm): puerta piso-techo en nogal varillado (continuidad con Dormitorio/Oficina): escobero, tender plegado, blancos y stock',
+          'Los módulos Izquierdo y Central (1,52 m) pasan a ser el módulo técnico de la caldera eléctrica dual (ver su ficha)',
           'Profundidad 55 cm: deja 1,25 m de pasillo libre frente a la mesada Sur y 1,21 m libres de ingreso desde puerta P2'
         ]
       });
       // Matte-black recessed plinth
       block(northWardG, lvBlackMat, [10.10, 17.846, 2.14, 0.51, 0.012, 0.080], 0.5);
-      // Left bay: Broom / Vacuum / Ironing-board tall closet (x 10.10..10.72)
-      block(northWardG, lvWalnutDkMat, [10.10, 17.846, 0.62, 0.528, 0.080, H - 0.004], 0.8);
-      block(northWardG, lvWalnutMat,   [10.103, 18.374, 0.614, 0.022, 0.082, H - 0.006], 0.8);
-      block(northWardG, lvBlackMat,    [10.692, 18.396, 0.014, 0.016, 0.96, 1.56], 0.4); // sleek vertical matte-black pull
-      // Center bay: Lower closed doors + Illuminated open walnut niche (y 1.04..1.62) + Upper closed doors (x 10.72..11.62)
-      block(northWardG, lvWalnutDkMat, [10.72, 17.846, 0.90, 0.528, 0.080, 1.040], 0.8);
-      block(northWardG, lvWalnutMat,   [10.723, 18.374, 0.445, 0.022, 0.082, 1.036], 0.8);
-      block(northWardG, lvWalnutMat,   [11.172, 18.374, 0.445, 0.022, 0.082, 1.036], 0.8);
-      // Open illuminated niche (y 1.04..1.62, recessed interior box)
-      block(northWardG, lvWalnutMat,   [10.72, 17.846, 0.90, 0.550, 1.040, 1.064], 0.8); // bottom shelf
-      block(northWardG, lvWalnutMat,   [10.72, 17.846, 0.90, 0.550, 1.600, 1.624], 0.8); // top shelf
-      block(northWardG, lvWalnutDkMat, [10.72, 17.846, 0.90, 0.024, 1.064, 1.600], 0.8); // back panel
-      block(northWardG, lvWalnutDkMat, [10.72, 17.870, 0.022, 0.526, 1.064, 1.600], 0.8); // left inner cheek
-      block(northWardG, lvWalnutDkMat, [11.598, 17.870, 0.022, 0.526, 1.064, 1.600], 0.8); // right inner cheek
-      // Woven natural-fiber baskets + folded neutral towels inside lit niche
-      block(northWardG, lvBasketMat,  [10.78, 17.94, 0.34, 0.38, 1.064, 1.304], 0.6);
-      block(northWardG, lvBlackMat,   [10.90, 18.32, 0.10, 0.010, 1.21, 1.24], 0.3); // basket handle slot
-      block(northWardG, lvClothWhite, [11.18, 17.98, 0.34, 0.30, 1.064, 1.124], 0.5);
-      block(northWardG, lvClothSand,  [11.19, 17.99, 0.32, 0.28, 1.124, 1.182], 0.5);
-      block(northWardG, lvClothGrey,  [11.20, 18.00, 0.30, 0.26, 1.182, 1.236], 0.5);
-      // Upper closed doors of center bay (y 1.624..H)
-      block(northWardG, lvWalnutDkMat, [10.72, 17.846, 0.90, 0.528, 1.624, H - 0.004], 0.8);
-      block(northWardG, lvWalnutMat,   [10.723, 18.374, 0.445, 0.022, 1.628, H - 0.006], 0.8);
-      block(northWardG, lvWalnutMat,   [11.172, 18.374, 0.445, 0.022, 1.628, H - 0.006], 0.8);
+      // Left + center bays (x 10.10..11.62) = TECHNICAL MODULE of the dual electric boiler (radiant floor + ACS) behind louvered
+      // walnut doors. No combustion: the louvers only vent the standby heat of the tank, boiler and controls. The equipment itself
+      // is drawn in the water plan (Losa radiante / Agua caliente layers): 150 L indirect tank on the floor of the left bay,
+      // wall-hung boiler at the top of the center bay over the three radiant manifolds.
+      const techG = new THREE.Group();
+      tagInfo(techG, {
+        name: 'Módulo Técnico de Caldera Eléctrica Dual + Interacumulador 150 L + Colectores (1,52 m)', cat: 'Climatización · Lavadero',
+        w: 1.52, h: H, d: 0.55, y0: 0.08, y1: H,
+        notes: [
+          'Reemplaza el escobero y el nicho LED del placard: es el único tramo de pared del Lavadero sin aberturas ni muebles fijos (Oeste: tender + secarropa · Sur: mesada + lavarropas · Este: TP + puerta P2)',
+          'Módulo Izquierdo (62 cm): interacumulador de ACS 150 L de pie (Ø ≈ 0,52 m), vasos de expansión de calefacción 12 L y de ACS 8 L arriba',
+          'Módulo Central (90 cm): caldera eléctrica colgada arriba (≈ +1,40 a +2,10 m) y los 3 colectores de la losa radiante abajo (M1 +1,20 · M2 +0,80 · M3 quincho +0,40 m) con sus cabezales termoeléctricos',
+          'Puertas de celosía en nogal: ventilan y se abren enteras (frente libre 1,25 m hasta la mesada) para el service · 22 cm a cada lado de la caldera dentro del módulo, verificar con el manual del modelo elegido'
+        ]
+      });
+      block(techG, lvWalnutDkMat, [10.10, 17.846, 1.52, 0.500, 0.080, H - 0.004], 0.8);   // carcass
+      for (const [dx, dw] of [[10.103, 0.614], [10.723, 0.445], [11.172, 0.445]]) {          // 3 louvered doors: stiles, rails, slats
+        block(techG, lvWalnutMat, [dx, 18.346, 0.040, 0.050, 0.082, H - 0.006], 0.8);
+        block(techG, lvWalnutMat, [dx + dw - 0.040, 18.346, 0.040, 0.050, 0.082, H - 0.006], 0.8);
+        block(techG, lvWalnutMat, [dx + 0.040, 18.346, dw - 0.080, 0.050, 0.082, 0.170], 0.8);
+        block(techG, lvWalnutMat, [dx + 0.040, 18.346, dw - 0.080, 0.050, H - 0.090, H - 0.006], 0.8);
+        for (let y = 0.20; y < H - 0.12; y += 0.045) block(techG, lvWalnutMat, [dx + 0.040, 18.352, dw - 0.080, 0.036, y, y + 0.022], 0.6);
+      }
+      for (const px of [10.692, 11.135, 11.195]) block(techG, lvBlackMat, [px, 18.396, 0.014, 0.016, 0.96, 1.56], 0.4);
+      realView.add(techG);
       // Right bay: Fluted walnut accent door for linens & stock (x 11.62..12.24)
       block(northWardG, lvWalnutDkMat, [11.62, 17.846, 0.62, 0.530, 0.080, H - 0.004], 0.8);
       for (let lx = 11.628; lx <= 12.218; lx += 0.038) {
@@ -283,10 +283,9 @@
       }
       block(northWardG, lvBlackMat, [11.635, 18.396, 0.014, 0.016, 0.96, 1.56], 0.4);
       realView.add(northWardG);
-      // Warm LED strip inside open wardrobe niche (0,85 m · 3 W)
-      cutLed(10.75, 17.90, 11.59, 17.90, 1.595, 0, 1, 0.50, 'lavadero', 3);
 
-      // 7) TENDER DE TECHO RETRÁCTIL CON POLEAS NEGRO MATE (Zona Noroeste frente a Ventana Norte V2 · x 8.68..9.96, z 18.02..18.66)
+      // 7) TENDER DE TECHO RETRÁCTIL CON POLEAS NEGRO MATE (Zona Noroeste frente a Ventana Norte V2 · x 8.68..9.96, z 18.17..18.81:
+      // 0.34 m off the glass so frame, cords and rods stay clear of the V2 head at +2.05)
       const ceilTenderG = new THREE.Group();
       tagInfo(ceilTenderG, {
         name: 'Tender de Techo Retráctil con Poleas (6 Varillas · 1,28 × 0,64 m)', cat: 'Zona Tender · Lavadero',
@@ -299,31 +298,31 @@
       });
       const ctY = 2.04;
       // Ceiling pulley tracks
-      for (const rz of [18.04, 18.64]) {
+      for (const rz of [18.19, 18.79]) {
         block(ceilTenderG, lvBlackMat, [8.68, rz - 0.014, 1.28, 0.028, H - 0.022, H - 0.004], 0.4);
       }
       // 4 vertical pulley cords + ceiling routing cords toward West wall crank
-      for (const [cx, cz] of [[8.72, 18.04], [9.92, 18.04], [8.72, 18.64], [9.92, 18.64]]) {
+      for (const [cx, cz] of [[8.72, 18.19], [9.92, 18.19], [8.72, 18.79], [9.92, 18.79]]) {
         const cord = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, H - ctY - 0.02, 6), wireMat), ceilTenderG);
         cord.position.set(cx, (H + ctY) / 2 - 0.01, cz);
       }
-      // Wall pulley cleat/crank box on West wall (x 8.505, z 18.34, y 1.32)
-      block(ceilTenderG, lvBlackMat, [8.494, 18.29, 0.028, 0.10, 1.24, 1.40], 0.4);
+      // Wall pulley cleat/crank box on West wall (x 8.505, z 18.49, y 1.32)
+      block(ceilTenderG, lvBlackMat, [8.494, 18.44, 0.028, 0.10, 1.24, 1.40], 0.4);
       const crank = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.09, 8).rotateZ(Math.PI / 2), lvSteelMat), ceilTenderG);
-      crank.position.set(8.545, 1.32, 18.34);
+      crank.position.set(8.545, 1.32, 18.49);
       // Hanging matte-black perimeter frame + 6 brushed aluminum drying rods
-      block(ceilTenderG, lvBlackMat, [8.68, 18.02, 1.28, 0.024, ctY - 0.012, ctY + 0.012], 0.4);
-      block(ceilTenderG, lvBlackMat, [8.68, 18.636, 1.28, 0.024, ctY - 0.012, ctY + 0.012], 0.4);
-      block(ceilTenderG, lvBlackMat, [8.68, 18.02, 0.024, 0.64, ctY - 0.012, ctY + 0.012], 0.4);
-      block(ceilTenderG, lvBlackMat, [9.936, 18.02, 0.024, 0.64, ctY - 0.012, ctY + 0.012], 0.4);
+      block(ceilTenderG, lvBlackMat, [8.68, 18.17, 1.28, 0.024, ctY - 0.012, ctY + 0.012], 0.4);
+      block(ceilTenderG, lvBlackMat, [8.68, 18.786, 1.28, 0.024, ctY - 0.012, ctY + 0.012], 0.4);
+      block(ceilTenderG, lvBlackMat, [8.68, 18.17, 0.024, 0.64, ctY - 0.012, ctY + 0.012], 0.4);
+      block(ceilTenderG, lvBlackMat, [9.936, 18.17, 0.024, 0.64, ctY - 0.012, ctY + 0.012], 0.4);
       for (let i = 0; i < 6; i++) {
-        const rz = 18.08 + i * 0.104;
+        const rz = 18.23 + i * 0.104;
         const rod = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1.24, 10).rotateZ(Math.PI / 2), lvSteelMat), ceilTenderG);
         rod.position.set(9.32, ctY, rz);
       }
       // 2 neatly draped crisp neutral linen garments showing real drying scale (y 1.66..2.04, clear of floor tender)
-      block(ceilTenderG, lvClothWhite, [8.86, 18.165, 0.42, 0.036, 1.66, ctY + 0.006], 0.5);
-      block(ceilTenderG, lvClothSand,  [9.38, 18.375, 0.40, 0.036, 1.70, ctY + 0.006], 0.5);
+      block(ceilTenderG, lvClothWhite, [8.86, 18.315, 0.42, 0.036, 1.66, ctY + 0.006], 0.5);
+      block(ceilTenderG, lvClothSand,  [9.38, 18.525, 0.40, 0.036, 1.70, ctY + 0.006], 0.5);
       realView.add(ceilTenderG);
 
       // 8) TENDER DE PIE PLEGABLE DE DISEÑO (Bahía dedicada bajo Ventana V2 · x 8.70..9.86, z 18.08..18.62 · 1,02 m paso libre frente a mesada!)
@@ -335,7 +334,7 @@
           'Bahía dedicada directamente bajo ventana Norte V2 (29 cm debajo del antepecho, no bloquea apertura ni luz natural)',
           'Incluso 100 % desplegado con alas laterales deja 1,02 m de pasillo libre frente a la pileta y mesada Sur',
           'Estructura acero tubular negro mate + 8 varillas aluminio (~10 metros lineales extra · total ~17,5 m sumando el tender de techo)',
-          'Se pliega a 6 cm de espesor y cabe guardado dentro del módulo escobero del placard Norte'
+          'Se pliega a 6 cm de espesor y cabe guardado dentro del módulo varillado (escobero) del placard Norte'
         ]
       });
       // Matte-black folding X-legs (front z 18.58 & back z 18.12)
@@ -437,7 +436,7 @@
       bLiner.position.set(8.73, 0.445, 19.22);
       realView.add(basketG);
 
-      // 11) ILUMINACIÓN ARQUITECTÓNICA LAVADERO (Perfil lineal negro mate 1,80 m 18 W + 2 spots IP44 8 W + LED alacena 9 W + nicho 3 W = ~38 W · ~380 lx)
+      // 11) ILUMINACIÓN ARQUITECTÓNICA LAVADERO (Perfil lineal negro mate 1,80 m 18 W + 2 spots IP44 8 W + LED alacena 9 W = ~35 W · ~380 lx)
       Z.watts += 18;
       const lvG = new THREE.Group();
       tagInfo(lvG, {
@@ -445,7 +444,7 @@
         w: 1.80, h: 0.045, d: 0.065, y0: H - 0.048, y1: H - 0.004,
         notes: [
           'Perfil lineal arquitectónico embutido/aplicado negro mate IP44 · 18 W LED (~1750 lm · CRI ≥ 90)',
-          'Alineado al eje del pasillo central entre mesada Sur y placard Norte · Complementado por 2 spots IP44 en zona tender + LED bajo alacena y nicho'
+          'Alineado al eje del pasillo central entre mesada Sur y placard Norte · Complementado por 2 spots IP44 en zona tender + LED bajo alacena'
         ]
       });
       const lvB = new THREE.Mesh(new THREE.BoxGeometry(1.80, 0.032, 0.065), fixMat); lvB.position.set(10.50, H - 0.020, 19.02); lvG.add(lvB);

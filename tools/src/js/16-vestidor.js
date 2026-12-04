@@ -356,12 +356,19 @@
       block(vBenchG, vBlackMat, [bx0 + 0.005, bz0 + 0.005, bw - 0.01, bd - 0.01, 0.355, 0.375], 0.4);
       block(vBenchG, vWalnutMat, [bx0 + 0.02, bz0 + 0.02, bw - 0.04, bd - 0.04, 0.14, 0.16], 0.6);
       block(vBenchG, vBoucleMat, [bx0 + 0.005, bz0 + 0.005, bw - 0.01, bd - 0.01, 0.375, 0.45], 0.5);
-      // Roller Screen blind neatly tucked inside West window V5 (z 6.843..7.493, y 1.05..2.25)
-      block(vBenchG, vBlackMat, [12.395, 6.850, 0.045, 0.635, 2.205, 2.248], 0.3);
-      const rollerDrop = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.24, 0.625), vScreenMat);
-      rollerDrop.position.set(12.412, 2.08, 7.168); vBenchG.add(rollerDrop);
-      block(vBenchG, vBlackMat, [12.408, 6.855, 0.012, 0.625, 1.955, 1.970], 0.3);
       realView.add(vBenchG);
+      // Roller Screen blind neatly tucked inside West window V5 (z 6.843..7.493, y 1.05..2.25): its own card, it belongs to the window
+      const vRollerG = new THREE.Group();
+      tagInfo(vRollerG, {
+        name: 'Cortina Roller Screen (Ventana V5)', cat: 'Textiles · Vestidor',
+        w: 0.635, h: 0.29, d: 0.045, y0: 1.955, y1: 2.248,
+        notes: ['Cofre negro mate dentro del vano de V5 (+2,21 m) · tela screen gris cálido recogida hasta +1,96 m', 'Filtra el sol de la tarde (ventana Oeste) sin sobresalir del vano']
+      });
+      block(vRollerG, vBlackMat, [12.395, 6.850, 0.045, 0.635, 2.205, 2.248], 0.3);
+      const rollerDrop = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.24, 0.625), vScreenMat);
+      rollerDrop.position.set(12.412, 2.08, 7.168); vRollerG.add(rollerDrop);
+      block(vRollerG, vBlackMat, [12.408, 6.855, 0.012, 0.625, 1.955, 1.970], 0.3);
+      realView.add(vRollerG);
 
       // 5) ALFOMBRA PASILLO CENTRAL TEJIDO BOUCLÉ (x 13.06..14.94, z 6.82..7.58 · 1,88 × 0,76 m)
       const rugG = new THREE.Group();

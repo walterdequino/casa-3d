@@ -39,8 +39,11 @@
         <div class="st-sub">Exp. 721 aprobado · Villa Carlos Paz</div>
       </div>
     </div>
+    <button class="pn-grip" type="button" title="Arrastrá para mover · doble clic: volver a su lugar" aria-label="Mover menú: usá las flechas (Inicio lo devuelve a su lugar)">⠿</button>
     <button id="btnPanelCollapse" class="st-collapse" type="button" title="Ocultar menú" aria-label="Ocultar menú">«</button>
   </div>
+
+  <a id="btnAbout" class="st-about" href="servicio.html" target="_blank" rel="noopener"><span aria-hidden="true">✨</span> ¿Qué incluye este visor?<span class="st-sr-only"> (se abre en otra pestaña)</span> <span aria-hidden="true">›</span></a>
 
   <div class="st-modebar">
     <div class="st-seg" role="group" aria-label="Modo de visualización">
@@ -100,6 +103,10 @@
         <label class="st-swrow">
           <span>Techo visible<small>Sol y luz interior siempre simulan techo</small></span>
           <input id="roof" type="checkbox">
+        </label>
+        <label class="st-swrow">
+          <span>Paneles solares<small>Techo, inversor y batería · su sombra entra en la simulación de aires</small></span>
+          <input id="pvShow" type="checkbox" checked>
         </label>
         <label class="st-swrow">
           <span>Etiquetas de aberturas</span>
@@ -190,7 +197,10 @@
 <nav id="actionDock" aria-label="Herramientas principales">
   <button id="btnRenders" type="button">🖼️ Renders</button>
   <button id="btnHvacSim" type="button" aria-pressed="false">❄️ Aires AC</button>
-  <button id="btnElecPlan" type="button">⚡ Eléctrico / Wi-Fi</button>
+  <button id="btnElecPlan" type="button" aria-pressed="false">⚡ Eléctrico</button>
+  <button id="btnRedPlan" type="button" aria-pressed="false">📶 Red / Wi-Fi</button>
+  <button id="btnAguaPlan" type="button" aria-pressed="false">💧 Sanitaria</button>
+  <button id="btnSolar" type="button" aria-pressed="false">☀️ Solar</button>
   <button id="btnFpQuick" type="button" title="Alternar cámara 1ª Persona (Tecla F)">🚶 1ª Persona</button>
 </nav>
 
@@ -210,6 +220,8 @@
       <span class="ins-cat" id="insCat">Elemento</span>
       <h3 class="ins-title" id="insTitle">—</h3>
     </div>
+    <button class="pn-grip" type="button" title="Arrastrá para mover · doble clic: volver a su lugar" aria-label="Mover ficha: usá las flechas (Inicio la devuelve a su lugar)">⠿</button>
+    <button class="pn-min" type="button" aria-expanded="true" title="Minimizar" aria-label="Minimizar ficha"></button>
     <button id="insClose" class="ins-close" type="button" aria-label="Cerrar ficha">×</button>
   </div>
   <div class="ins-dims">
@@ -227,6 +239,8 @@
       <h3 class="hv-title" id="hvacTitle">❄️ Control Aires Inverter</h3>
       <div class="hv-sub" id="hvacSub">Exterior 36,0 °C · Sol 15:30</div>
     </div>
+    <button class="pn-grip" type="button" title="Arrastrá para mover · doble clic: volver a su lugar" aria-label="Mover panel de aires: usá las flechas (Inicio lo devuelve a su lugar)">⠿</button>
+    <button class="pn-min" type="button" aria-expanded="true" title="Minimizar" aria-label="Minimizar panel de aires"></button>
     <button id="hvacClose" class="hv-close" type="button" aria-label="Cerrar control de aires">×</button>
   </div>
 
@@ -252,7 +266,7 @@
   </div>
 
   <div class="hv-sec">
-    <span>Control Individual · 4 Splits</span>
+    <span id="hvacUnitsTitle">Control Individual · 4 Splits</span>
     <span id="hvacActiveCnt">4 / 4 ON</span>
   </div>
   <div class="hv-units" id="hvacUnits"></div>
@@ -290,12 +304,14 @@
   <div class="hv-diag" id="hvacDiag"></div>
 </aside>
 
-<aside id="elecHud" hidden role="region" aria-label="Plano eléctrico, tomas, red Cat6A y cobertura Wi-Fi">
+<aside id="elecHud" hidden role="region" aria-label="Plano eléctrico: tableros, circuitos, tomas y llaves">
   <div class="eh-head">
     <div>
-      <h3>⚡ Plano Eléctrico · Red · Wi-Fi</h3>
-      <div class="eh-sub" id="elecSub">Vista tipo plano · Hub Fibra/Wi-Fi en Oficina 1</div>
+      <h3>⚡ Plano Eléctrico</h3>
+      <div class="eh-sub" id="elecSub">Vista tipo plano · tableros, circuitos y bocas</div>
     </div>
+    <button class="pn-grip" type="button" title="Arrastrá para mover · doble clic: volver a su lugar" aria-label="Mover panel eléctrico: usá las flechas (Inicio lo devuelve a su lugar)">⠿</button>
+    <button class="pn-min" type="button" aria-expanded="true" title="Minimizar" aria-label="Minimizar panel eléctrico"></button>
     <button id="elecClose" class="eh-close" type="button" aria-label="Cerrar plano eléctrico">×</button>
   </div>
 
@@ -306,7 +322,7 @@
 
   <select id="elecRoomFilter" class="eh-filter" aria-label="Filtrar plano por ambiente">
     <option value="">🏠 Todos los ambientes (casa completa)</option>
-    <option value="oficina1">Oficina 1 (Daniela · Hub Red/Wi-Fi)</option>
+    <option value="oficina1">Oficina 1 (Daniela)</option>
     <option value="oficina2">Oficina Walter</option>
     <option value="dormitorio">Dormitorio Principal</option>
     <option value="vestidor">Vestidor</option>
@@ -315,17 +331,18 @@
     <option value="pasillo">Pasillo</option>
     <option value="lavadero">Lavadero (Tablero Principal TP)</option>
     <option value="cocina">Cocina</option>
-    <option value="comedor">Comedor (AP2 PoE)</option>
+    <option value="comedor">Comedor</option>
     <option value="estar">Estar / Living</option>
     <option value="quincho">Quincho</option>
-    <option value="cochera">Cochera Doble (Wallbox EV)</option>
+    <option value="cochera">Cochera Doble</option>
     <option value="deck">Deck Oeste</option>
+    <option value="exterior">Exterior (pilar, tablero solar, bomba)</option>
   </select>
 
   <div class="eh-sec"><span>Capas del plano</span><span id="elecTotalBadge">— bocas</span></div>
   <div class="eh-layers" id="elecLayerList">
     <div class="eh-layer">
-      <label><input type="checkbox" data-elayer="tablero" checked><span class="eh-swatch" style="background:#e11d48"></span> Tablero Principal (TP)</label>
+      <label><input type="checkbox" data-elayer="tablero" checked><span class="eh-swatch" style="background:#e11d48"></span> Tableros (TP · TS · pilar)</label>
       <span class="eh-cnt" id="ec_tablero">0</span>
     </div>
     <div class="eh-layer">
@@ -333,7 +350,7 @@
       <span class="eh-cnt" id="ec_toma10">0</span>
     </div>
     <div class="eh-layer">
-      <label><input type="checkbox" data-elayer="toma20" checked><span class="eh-swatch" style="background:#ea580c"></span> Tomas 20A / 25A / EV 32A</label>
+      <label><input type="checkbox" data-elayer="toma20" checked><span class="eh-swatch" style="background:#ea580c"></span> Tomas 20A / 25A</label>
       <span class="eh-cnt" id="ec_toma20">0</span>
     </div>
     <div class="eh-layer">
@@ -345,36 +362,13 @@
       <span class="eh-cnt" id="ec_llave">0</span>
     </div>
     <div class="eh-layer">
-      <label><input type="checkbox" data-elayer="net" checked><span class="eh-swatch" style="background:#9333ea"></span> Red Cat6A · Hub · Wi-Fi</label>
-      <span class="eh-cnt" id="ec_net">0</span>
+      <label><input type="checkbox" data-elayer="techo" checked><span class="eh-swatch" style="background:#64748b"></span> Cajas de techo (ventilador)</label>
+      <span class="eh-cnt" id="ec_techo">0</span>
     </div>
-    <div class="eh-layer">
-      <label><input type="checkbox" data-elayer="cables" checked><span class="eh-swatch" style="background:#7c3aed"></span> Trazado Cañerías Cat6A</label>
-      <span class="eh-cnt" id="ec_cables">0</span>
-    </div>
-    <div class="eh-layer">
-      <label><input type="checkbox" data-elayer="wifi" checked><span class="eh-swatch" style="background:#0d9488"></span> Mapa Cobertura Wi-Fi</label>
-      <span class="eh-cnt" id="ec_wifi">5 GHz</span>
-    </div>
-  </div>
-
-  <div class="eh-wifi">
-    <label>
-      <input id="elecAp2" type="checkbox" checked>
-      <span>Incluir 2º AP Mesh PoE (Comedor / Quincho)</span>
-    </label>
-    <div class="eh-wifi-bar" aria-hidden="true"></div>
-    <div class="eh-wifi-scale">
-      <span>-40 Óptimo</span>
-      <span>-60 Bueno</span>
-      <span>-72 Medio</span>
-      <span>-85 Débil</span>
-    </div>
-    <div class="eh-wifi-stats" id="elecWifiStats">Calculando atenuación por muros…</div>
   </div>
 
   <details class="eh-summary">
-    <summary><span>📋 Cuadro de Circuitos (TP 36 mód.)</span><span id="elecCircBadge">14 circ.</span></summary>
+    <summary><span>📋 Cuadro de Circuitos (TP 36 mód.)</span><span id="elecCircBadge">— circ.</span></summary>
     <table class="eh-table" id="elecCircTable">
       <thead><tr><th>Circuito</th><th>Cable / Prot.</th><th>Bocas</th></tr></thead>
       <tbody id="elecCircBody"></tbody>
@@ -383,6 +377,174 @@
 
   <div class="eh-foot">
     <strong>Clic</strong> en cualquier símbolo del plano para ver ficha técnica (altura NPT, circuito, amperaje y uso).
+  </div>
+</aside>
+
+<aside id="redHud" hidden role="region" aria-label="Plano de red: fibra, rack, Cat6A y cobertura Wi-Fi">
+  <div class="eh-head">
+    <div>
+      <h3>📶 Red / Wi-Fi</h3>
+      <div class="eh-sub">Fibra desde la L.M. · rack y router en la Oficina Walter</div>
+    </div>
+    <button class="pn-grip" type="button" title="Arrastrá para mover · doble clic: volver a su lugar" aria-label="Mover panel de red: usá las flechas (Inicio lo devuelve a su lugar)">⠿</button>
+    <button class="pn-min" type="button" aria-expanded="true" title="Minimizar" aria-label="Minimizar panel de red"></button>
+    <button id="redClose" class="eh-close" type="button" aria-label="Cerrar plano de red">×</button>
+  </div>
+
+  <div class="eh-actions">
+    <button id="redCenter" type="button" class="primary">📐 Centrar Vista Plano</button>
+    <button id="red3d" type="button">🧊 Ver Alturas 3D</button>
+  </div>
+
+  <select id="redRoomFilter" class="eh-filter" aria-label="Filtrar plano de red por ambiente">
+    <option value="">🏠 Todos los ambientes (casa completa)</option>
+    <option value="oficina2">Oficina Walter (rack, fibra y router)</option>
+    <option value="oficina1">Oficina 1 (Daniela)</option>
+    <option value="dormitorio">Dormitorio Principal</option>
+    <option value="comedor">Comedor (AP2 PoE)</option>
+    <option value="estar">Estar / Living (TV y portero)</option>
+    <option value="cochera">Cochera Doble (cámara)</option>
+    <option value="exterior">Exterior (caja de fibra en la L.M.)</option>
+  </select>
+
+  <div class="eh-sec"><span>Capas del plano</span><span id="redTotalBadge">— puntos</span></div>
+  <div class="eh-layers">
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="net" checked><span class="eh-swatch" style="background:#9333ea"></span> Bocas Cat6A · rack · AP · cámaras</label>
+      <span class="eh-cnt" id="rc_net">0</span>
+    </div>
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="cables" checked><span class="eh-swatch" style="background:#7c3aed"></span> Cañerías Cat6A</label>
+      <span class="eh-cnt" id="rc_cables">0</span>
+    </div>
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="fibra" checked><span class="eh-swatch" style="background:#f59e0b"></span> Bajada de fibra (L.M. → rack)</label>
+      <span class="eh-cnt" id="rc_fibra">—</span>
+    </div>
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="wifi" checked><span class="eh-swatch" style="background:#0d9488"></span> Cobertura Wi-Fi (estimada)</label>
+      <span class="eh-cnt">5 GHz</span>
+    </div>
+  </div>
+
+  <div class="eh-wifi">
+    <label>
+      <input id="redAp2" type="checkbox" checked>
+      <span>Incluir 2º AP Mesh PoE (Comedor / Quincho)</span>
+    </label>
+    <div class="eh-wifi-bar" aria-hidden="true"></div>
+    <div class="eh-wifi-scale" aria-hidden="true">
+      <span>−42 Óptimo</span>
+      <span>−58</span>
+      <span>−67 Bueno</span>
+      <span>−75 Regular</span>
+      <span>−84 Débil</span>
+    </div>
+    <div class="eh-wifi-stats" id="redWifiStats">Calculando atenuación por muros…</div>
+    <p class="eh-wifi-note" id="redWifiNote"></p>
+  </div>
+
+  <div class="eh-foot">
+    <strong>Clic</strong> en cualquier símbolo del plano para ver su ficha (altura NPT, cableado y uso).
+  </div>
+</aside>
+
+<aside id="aguaHud" hidden role="region" aria-label="Plano sanitario: agua fría y caliente, cisterna, cloaca, ventilaciones y pluvial">
+  <div class="eh-head">
+    <div>
+      <h3>💧 Instalación Sanitaria</h3>
+      <div class="eh-sub">Propuesta · agua, cloaca y pluvial (supuestos en cada ficha)</div>
+    </div>
+    <button class="pn-grip" type="button" title="Arrastrá para mover · doble clic: volver a su lugar" aria-label="Mover panel sanitario: usá las flechas (Inicio lo devuelve a su lugar)">⠿</button>
+    <button class="pn-min" type="button" aria-expanded="true" title="Minimizar" aria-label="Minimizar panel sanitario"></button>
+    <button id="aguaClose" class="eh-close" type="button" aria-label="Cerrar plano sanitario">×</button>
+  </div>
+
+  <div class="eh-actions">
+    <button id="aguaCenter" type="button" class="primary">📐 Centrar Vista Plano</button>
+    <button id="agua3d" type="button">🧊 Ver Alturas 3D</button>
+  </div>
+
+  <select id="aguaRoomFilter" class="eh-filter" aria-label="Filtrar plano sanitario por ambiente">
+    <option value="">🏠 Toda la instalación</option>
+    <option value="bano_ppal">Baño Principal</option>
+    <option value="bano_serv">Baño Servicio</option>
+    <option value="cocina">Cocina</option>
+    <option value="lavadero">Lavadero (interacumulador y caldera)</option>
+    <option value="quincho">Quincho</option>
+    <option value="cochera">Cochera</option>
+    <option value="deck">Deck Oeste</option>
+    <option value="exterior">Exterior (cisterna, cámaras, pluvial)</option>
+  </select>
+  <select id="aguaTank" class="eh-filter" aria-label="Ubicación de la reserva de agua">
+    <option value="A">Reserva A · cisterna enterrada lateral Oeste (recomendada)</option>
+    <option value="B">Reserva B · cisterna bajo la casa (sótano Norte)</option>
+    <option value="C">Reserva C · tanque sobre nivel lateral Oeste</option>
+  </select>
+
+  <div class="eh-sec"><span>Capas del plano</span><span id="aguaTotalBadge">—</span></div>
+  <div class="eh-layers" id="aguaLayers"></div>
+
+  <details class="eh-summary">
+    <summary><span>📋 Resumen y verificaciones</span><span id="aguaSumBadge">—</span></summary>
+    <table class="eh-table">
+      <tbody id="aguaSumBody"></tbody>
+    </table>
+  </details>
+
+  <div class="eh-foot">
+    <strong>Clic</strong> en cualquier símbolo para ver su ficha (diámetro, material, nivel, pendiente y norma).
+  </div>
+</aside>
+
+<aside id="solarHud" hidden role="region" aria-label="Sistema solar fotovoltaico: generación, consumo y ahorro">
+  <div class="eh-head">
+    <div>
+      <h3>☀️ Energía Solar</h3>
+      <div class="eh-sub">Propuesta · híbrido conectado a la red de EPEC</div>
+    </div>
+    <button class="pn-grip" type="button" title="Arrastrá para mover · doble clic: volver a su lugar" aria-label="Mover panel solar: usá las flechas (Inicio lo devuelve a su lugar)">⠿</button>
+    <button class="pn-min" type="button" aria-expanded="true" title="Minimizar" aria-label="Minimizar panel solar"></button>
+    <button id="solarClose" class="eh-close" type="button" aria-label="Cerrar panel solar">×</button>
+  </div>
+
+  <div class="sl-sys" id="solarSys"></div>
+  <div class="eh-actions">
+    <button id="solarRoofView" type="button" class="primary">📍 Ver techo</button>
+    <button id="solarEquipView" type="button">📍 Ver inversor</button>
+  </div>
+
+  <div class="eh-sec"><span>Paneles en el techo</span><span id="solarKwp">—</span></div>
+  <div class="sl-seg" role="group" aria-label="Cantidad de paneles">
+    <button type="button" data-pvn="8" aria-pressed="false">8 paneles</button>
+    <button type="button" data-pvn="9" aria-pressed="false">9</button>
+    <button type="button" data-pvn="10" aria-pressed="false">10</button>
+  </div>
+  <div class="sl-opts"></div>
+
+  <div class="eh-sec"><span>Ahora</span><span id="solarNowWhen">—</span></div>
+  <div class="sl-now" id="solarNow"></div>
+
+  <div class="eh-sec"><span>Por año</span><span>PVGIS 2016–2023</span></div>
+  <div class="sl-kpis" id="solarKpis"></div>
+  <div class="sl-cover" id="solarCover"></div>
+  <div class="sl-legend" aria-hidden="true"><span><i class="sl-gen"></i>Generación</span><span><i class="sl-load"></i>Consumo</span><span>kWh/mes</span></div>
+  <div class="sl-chart" id="solarChart"></div>
+
+  <details class="eh-summary">
+    <summary><span>📋 Mes a mes (kWh)</span></summary>
+    <table class="eh-table">
+      <thead><tr><th scope="col">Mes</th><th scope="col">Genera</th><th scope="col">Consume</th><th scope="col">Inyecta</th><th scope="col">Toma de red</th></tr></thead>
+      <tbody id="solarRows"></tbody>
+    </table>
+  </details>
+  <details class="eh-summary">
+    <summary><span>📌 Supuestos y fuentes</span></summary>
+    <ul class="sl-notes"></ul>
+  </details>
+
+  <div class="eh-foot">
+    <strong>Clic</strong> en paneles, estructura, inversor, batería o tablero para ver su ficha. El «Ahora» sigue la hora y estación de «Sol y Luz».
   </div>
 </aside>
 

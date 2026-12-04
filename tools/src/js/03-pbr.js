@@ -5,11 +5,11 @@
   const PBR_LABELS = {
     stone: 'Piedra serrana', stucco: 'Revoque exterior', deck: 'Madera lapacho',
     timber: 'Madera pérgola', grass: 'Césped terreno', concrete: 'Hormigón visto',
-    floor: 'Porcelanato interior', roof: 'Chapa cubierta', bark: 'Corteza árboles', cobble: 'Adoquines rampa',
+    floor: 'Porcelanato gris 60 × 120', roof: 'Chapa cubierta', bark: 'Corteza árboles', cobble: 'Adoquines rampa',
     walnut: 'Nogal', marble: 'Mármol Calacatta', fabric: 'Tapizado bouclé', metal: 'Acero cepillado'
   };
-  const PBR_SETS = {                   // set -> maps it ships: d albedo (sRGB), n normal (OpenGL), r roughness
-    stone: 'dnr', stucco: 'dnr', deck: 'dnr', grass: 'd', concrete: 'dn', floor: 'dnr', roof: 'dnr', bark: 'dn',
+  const PBR_SETS = {                   // set -> maps loaded: d albedo (sRGB), n normal (OpenGL), r roughness
+    stone: 'dnr', stucco: 'dnr', deck: 'dnr', grass: 'd', concrete: 'dn', floor: 'd', roof: 'dnr', bark: 'dn',
     cobble: 'dnr', timber: 'dnr', walnut: 'd', marble: 'dr', fabric: 'dnr', metal: 'nr'
   };
   function decodeTexAsync(uri, isColor) {
@@ -81,6 +81,7 @@
         W.n = T.n.clone();
         for (const t of [W.d, W.n]) { t.center.set(0.5, 0.5); t.rotation = Math.PI / 2; }
       }
+      if (out.floor.d) out.floor.d = floorTileTex(out.floor.d);
       pbrReal = out;
       pbrReady = true;
       return pbrReal;
@@ -89,6 +90,21 @@
   }
   function loadRealPbr() {
     return pbrReal;
+  }
+  // The floor photo is a random-ashlar set of small slabs. A 2:1 window inside its largest slab (no joints) is turned
+  // upright into the same 512 x 1024 / repeat (1, 0.5) layout as the procedural tile, so HD gets photographic stone
+  // in true 60 x 120 tiles with the same ~2 mm joint; relief and roughness stay on the procedural tile maps.
+  function floorTileTex(src) {
+    const img = src.image, iw = img.width, ih = img.height, [c, g] = sheet(512, 1024);
+    const y = src.flipY ? 0.2285 : 1 - 0.2285 - 0.196;     // the ImageBitmap path decodes the photo upside down
+    g.setTransform(0, 1, -1, 0, 512, 0);                    // 90° turn: the slab's long side runs along v
+    g.drawImage(img, iw * 0.068, ih * y, iw * 0.392, ih * 0.196, 0, 0, 1024, 512);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.strokeStyle = '#5a5a5a'; g.lineWidth = 1; g.strokeRect(0.5, 0.5, 511, 1023);
+    if (img.close) img.close();
+    const t = texture(c, true, true);
+    t.repeat.set(1, 0.5);
+    return t;
   }
   // Materials built on the shared procedural marble / dark woodgrain, the boucle upholstery and bare metals take the
   // matching photographic set in HD; their own colour, roughness and repeat stay, and leaving HD restores the originals.
@@ -163,10 +179,10 @@
       m.roughness = ok('timber') ? 0.78 : 0.7;
       m.needsUpdate = true;
     }
-    // Interior / gallery porcelain floor (satin-matte neutral stone grey, calibrated brightness day & night)
+    // Interior / gallery porcelain floor, 60 x 120 satin-matte neutral grey. The photo slab averages ~23 % linear albedo
+    // (the old HD floor ~24 %): the 0.74 gain takes it to ~17 %, the same ~30 % darkening as the procedural tile.
     floorMat.map = ok('floor') ? P.floor.d : tileTex;
-    floorMat.normalMap = ok('floor') ? P.floor.n : tileNorm;
-    floorMat.roughnessMap = ok('floor') ? P.floor.r : tileRough;
+    floorMat.color.setScalar(ok('floor') ? 0.74 : 1);
     floorMat.normalScale.set(ready ? 0.56 : 0.50, ready ? 0.56 : 0.50);
     floorMat.roughness = ready ? 0.84 : 0.78;
     floorMat.envMapIntensity = ready ? 0.62 : 0.58;
