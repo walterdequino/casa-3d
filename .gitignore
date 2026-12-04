@@ -8,7 +8,7 @@ AUDITORIA*.md
 # Intermedios y temporales
 tools/out/
 tools/__pycache__/
-tools/viewer.prev.html
 *.pyc
 .DS_Store
 Thumbs.db
+.claude/

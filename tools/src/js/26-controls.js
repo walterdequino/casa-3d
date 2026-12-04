@@ -1,0 +1,432 @@
+  // ---- camera / interaction (Orbital + First-Person 360° in-place mode) ----
+  const controls = new THREE.OrbitControls(camera, canvas);
+  controls.screenSpacePanning = false;          // pan along the ground
+  controls.maxPolarAngle = Math.PI / 2 - 0.02;  // never go below the floor when target is at ground
+  controls.minDistance = 0.25;
+  controls.maxDistance = 320;
+  controls.panSpeed = 1.15;
+  controls.listenToKeyEvents(window);
+  function syncPolarLimit() {
+    controls.maxPolarAngle = controls.target.y > 0.35 ? Math.PI * 0.72 : Math.PI / 2 - 0.02;
+  }
+  function updateCompass() {
+    const fx = controls.target.x - camera.position.x, fz = controls.target.z - camera.position.z;
+    const fl = Math.hypot(fx, fz) || 1, ux = fx / fl, uz = fz / fl, rx = -uz, rz = ux;
+    const dx = nx * rx + nz * rz, dy = nx * ux + nz * uz;
+    const deg = Math.atan2(dx, dy) * 180 / Math.PI;
+    $('dial').setAttribute('transform', `rotate(${deg.toFixed(1)})`);
+    const dot = $('sunDot');
+    if (lastSolar.el > -0.04) {
+      const r = 24 * Math.cos(Math.max(0, lastSolar.el));
+      dot.setAttribute('cx', (Math.sin(lastSolar.az) * r).toFixed(1));
+      dot.setAttribute('cy', (-Math.cos(lastSolar.az) * r).toFixed(1));
+      dot.setAttribute('opacity', '1');
+    } else dot.setAttribute('opacity', '0');
+  }
+  controls.addEventListener('change', () => { if (navMode === 'orbit') { syncPolarLimit(); updateCompass(); render(); } });
+
+  // Dual navigation:
+  // - 'orbit': classic exterior/maquette orbit + Ctrl/Shift pan + WASD
+  // - 'fp' (1ª Persona): drag rotates 360° IN PLACE on your own axis, wheel walks forward/back,
+  //   WASD / Arrows walk & turn, Q/E height, double-click teleports to stand there (ideal for small rooms!)
+  const navBadge = $('navBadge');
+  let navMode = 'orbit', fpYaw = 0, fpPitch = 0;
+  let modCtrl = false, modShift = false, modAlt = false;
+  function syncFpAnglesFromLook() {
+    const d = controls.target.clone().sub(camera.position);
+    if (d.lengthSq() < 1e-6) camera.getWorldDirection(d); else d.normalize();
+    fpPitch = Math.max(-1.38, Math.min(1.38, Math.asin(Math.max(-1, Math.min(1, d.y)))));
+    fpYaw = Math.atan2(-d.x, -d.z);
+  }
+  function applyFpCamera() {
+    fpPitch = Math.max(-1.38, Math.min(1.38, fpPitch));
+    camera.rotation.order = 'YXZ';
+    camera.rotation.set(fpPitch, fpYaw, 0);
+    const dir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
+    controls.target.copy(camera.position).addScaledVector(dir, 2.0);
+    updateCompass();
+    render();
+  }
+  function syncModUI() {
+    controls.screenSpacePanning = modShift && !modCtrl;
+    canvas.classList.toggle('pan-mode', navMode === 'orbit' && (modCtrl || modShift));
+    canvas.classList.toggle('fp-mode', navMode === 'fp');
+    for (const b of document.querySelectorAll('.navmodes button')) b.classList.toggle('on', b.dataset.nav === navMode);
+    const fpBtn = $('btnFpQuick');
+    if (fpBtn) {
+      fpBtn.classList.toggle('on', navMode === 'fp');
+      fpBtn.textContent = navMode === 'fp' ? '🧭 Salir 1ª Persona' : '🚶 1ª Persona';
+    }
+    if (navMode === 'fp') {
+      navBadge.textContent = '1ª Persona · Arrastrá para girar 360° en el lugar · Rueda / WASD / Flechas para caminar · Doble clic: ir ahí · F: Orbital';
+      navBadge.hidden = false;
+    } else if (modCtrl) {
+      navBadge.textContent = 'Modo desplazamiento libre (Ctrl) · Arrastrá para moverte · Rueda para avanzar/retroceder';
+      navBadge.hidden = false;
+    } else if (modShift) {
+      navBadge.textContent = 'Desplazamiento vertical / lateral (Shift) · Arrastrá para subir o bajar';
+      navBadge.hidden = false;
+    } else {
+      navBadge.hidden = true;
+    }
+  }
+  function setNavMode(mode, persist = true) {
+    if (mode !== 'fp' && mode !== 'orbit') return;
+    if (navMode === mode) { syncModUI(); return; }
+    navMode = mode;
+    if (navMode === 'fp') {
+      syncFpAnglesFromLook();
+      controls.enabled = false;
+      camera.fov = 64;
+      camera.near = 0.08;
+      camera.updateProjectionMatrix();
+      applyFpCamera();
+    } else {
+      const dir = new THREE.Vector3();
+      camera.getWorldDirection(dir);
+      controls.target.copy(camera.position).addScaledVector(dir, 2.5);
+      camera.fov = 45;
+      camera.near = 0.12;
+      camera.updateProjectionMatrix();
+      controls.enabled = true;
+      controls.update();
+      updateCompass();
+      render();
+    }
+    syncModUI();
+    if (persist) save();
+  }
+
+  // Smooth fly-to animation (works seamlessly in both Orbital and 1ª Persona)
+  let focusAnim = 0;
+  function cancelFocusAnim() { if (focusAnim) { cancelAnimationFrame(focusAnim); focusAnim = 0; } }
+  controls.addEventListener('start', cancelFocusAnim);
+  function flyTo(endPos, endTarget, targetMode = null, dur = 360) {
+    cancelFocusAnim();
+    const startPos = camera.position.clone();
+    const startTarget = controls.target.clone();
+    if (targetMode && targetMode !== navMode) setNavMode(targetMode, false);
+    const t0 = performance.now();
+    const anim = now => {
+      const u = Math.min(1, (now - t0) / dur);
+      const k = 1 - Math.pow(1 - u, 3);
+      camera.position.lerpVectors(startPos, endPos, k);
+      controls.target.lerpVectors(startTarget, endTarget, k);
+      if (navMode === 'fp') {
+        syncFpAnglesFromLook();
+        applyFpCamera();
+      } else {
+        controls.update();
+        syncPolarLimit();
+        updateCompass();
+        render();
+      }
+      if (u < 1) focusAnim = requestAnimationFrame(anim);
+      else { focusAnim = 0; save(); }
+    };
+    focusAnim = requestAnimationFrame(anim);
+  }
+
+  // Room interior presets (plan coords -> world coords, eye-level 1ª Persona standing inside each room)
+  const ROOM_PRESETS = {
+    vestidor:   { pos: [14.95, 1.50, 7.20],  look: [12.50, 1.32, 7.20] },
+    bano_ppal:  { pos: [15.65, 1.52, 7.55],  look: [17.15, 1.28, 6.45] },
+    dormitorio: { pos: [12.85, 1.55, 11.75], look: [15.30, 1.05, 9.40] },
+    estar:      { pos: [12.48, 1.52, 25.45], look: [10.22, 1.14, 28.12] },
+    comedor:    { pos: [12.00, 1.58, 25.40], look: [9.80,  1.25, 22.80] },
+    cocina:     { pos: [11.20, 1.48, 22.65], look: [10.35, 1.25, 20.75] },
+    quincho:    { pos: [14.18, 1.56, 25.42], look: [15.95, 1.18, 22.15] },
+    oficina1:   { pos: [14.20, 1.55, 15.10], look: [15.80, 1.25, 13.80] },
+    oficina2:   { pos: [13.88, 1.46, 18.24], look: [15.26, 1.06, 16.18] },
+    lavadero:   { pos: [11.82, 1.48, 19.12], look: [9.25, 1.18, 18.96] },
+    bano_serv:  { pos: [13.72, 1.46, 19.95], look: [15.65, 1.24, 19.38] },
+    pasillo:    { pos: [12.90, 1.56, 19.60], look: [12.90, 1.45, 13.00] },
+    deck:       { pos: [11.15, 1.60, 17.00], look: [11.15, 1.30, 14.20] },
+    cochera:    { pos: [16.45, 1.68, 34.40], look: [16.40, 1.40, 27.60] },
+  };
+  function jumpToRoom(key) {
+    const p = ROOM_PRESETS[key];
+    if (!p) return;
+    const ox = world.position.x, oz = world.position.z;
+    flyTo(
+      new THREE.Vector3(p.pos[0] + ox, p.pos[1], p.pos[2] + oz),
+      new THREE.Vector3(p.look[0] + ox, p.look[1], p.look[2] + oz),
+      'fp', 420
+    );
+  }
+
+  // First-person pointer & touch handlers (drag = look 360° in place, right/Ctrl drag = strafe/pan, pinch = walk)
+  let fpDrag = null;
+  const fpTouches = new Map();
+  let fpPinchDist = 0;
+  canvas.addEventListener('contextmenu', e => { if (navMode === 'fp') e.preventDefault(); });
+  canvas.addEventListener('pointerdown', e => {
+    if (navMode !== 'fp') return;
+    cancelFocusAnim();
+    if (e.pointerType === 'touch') {
+      fpTouches.set(e.pointerId, [e.clientX, e.clientY]);
+      if (fpTouches.size === 2) {
+        const pts = [...fpTouches.values()];
+        fpPinchDist = Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]);
+        fpDrag = null;
+        return;
+      }
+    }
+    const mode = (e.button === 2 || e.button === 1 || e.ctrlKey || e.metaKey) ? 'pan' : (e.shiftKey ? 'vpan' : 'look');
+    fpDrag = { id: e.pointerId, mode, x: e.clientX, y: e.clientY };
+    canvas.classList.add('dragging');
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (navMode !== 'fp') return;
+    if (e.pointerType === 'touch' && fpTouches.has(e.pointerId)) {
+      fpTouches.set(e.pointerId, [e.clientX, e.clientY]);
+      if (fpTouches.size === 2) {
+        const pts = [...fpTouches.values()];
+        const d = Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]);
+        if (fpPinchDist > 0) {
+          const step = (d - fpPinchDist) * 0.015;
+          const fwd = new THREE.Vector3(-Math.sin(fpYaw), 0, -Math.cos(fpYaw));
+          camera.position.addScaledVector(fwd, step);
+          applyFpCamera();
+          save();
+        }
+        fpPinchDist = d;
+        return;
+      }
+    }
+    if (!fpDrag || e.pointerId !== fpDrag.id) return;
+    const dx = e.clientX - fpDrag.x, dy = e.clientY - fpDrag.y;
+    fpDrag.x = e.clientX; fpDrag.y = e.clientY;
+    if (fpDrag.mode === 'look') {
+      const sens = 0.0042;
+      fpYaw += dx * sens;
+      fpPitch += dy * sens;
+      applyFpCamera();
+      save();
+    } else {
+      const fwd = new THREE.Vector3(-Math.sin(fpYaw), 0, -Math.cos(fpYaw));
+      const right = new THREE.Vector3(Math.cos(fpYaw), 0, -Math.sin(fpYaw));
+      const k = 0.0055 * (modAlt ? 0.4 : 1);
+      camera.position.addScaledVector(right, -dx * k);
+      if (fpDrag.mode === 'vpan') camera.position.y = Math.max(-6, camera.position.y + dy * k);
+      else camera.position.addScaledVector(fwd, dy * k);
+      applyFpCamera();
+      save();
+    }
+  });
+  const endFpDrag = e => {
+    fpTouches.delete(e.pointerId);
+    if (fpTouches.size < 2) fpPinchDist = 0;
+    if (fpDrag && e.pointerId === fpDrag.id) {
+      fpDrag = null;
+      canvas.classList.remove('dragging');
+    }
+  };
+  canvas.addEventListener('pointerup', endFpDrag);
+  canvas.addEventListener('pointercancel', endFpDrag);
+
+  const navKeys = new Set();
+  const NAV_CODES = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+  let navRaf = 0, navLastT = 0;
+  function isTypingTarget(el) {
+    return !!(el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type !== 'checkbox')));
+  }
+  function navStep(ts) {
+    if (!navKeys.size) { navRaf = 0; return; }
+    const dt = Math.min(0.05, navLastT ? (ts - navLastT) / 1000 : 0.016);
+    navLastT = ts;
+    let moved = false;
+    if (navMode === 'fp') {
+      const turnSpeed = 1.65 * (modShift ? 1.5 : (modAlt ? 0.45 : 1));
+      if (navKeys.has('ArrowLeft'))  { fpYaw += turnSpeed * dt; moved = true; }
+      if (navKeys.has('ArrowRight')) { fpYaw -= turnSpeed * dt; moved = true; }
+      const fwd = new THREE.Vector3(-Math.sin(fpYaw), 0, -Math.cos(fpYaw));
+      const right = new THREE.Vector3(Math.cos(fpYaw), 0, -Math.sin(fpYaw));
+      const move = new THREE.Vector3();
+      if (navKeys.has('KeyW') || navKeys.has('ArrowUp'))   move.add(fwd);
+      if (navKeys.has('KeyS') || navKeys.has('ArrowDown')) move.sub(fwd);
+      if (navKeys.has('KeyD')) move.add(right);
+      if (navKeys.has('KeyA')) move.sub(right);
+      if (navKeys.has('KeyE')) move.y += 0.7;
+      if (navKeys.has('KeyQ')) move.y -= 0.7;
+      if (move.lengthSq() > 0) {
+        move.normalize();
+        const speed = 2.35 * (modShift ? 2.2 : (modAlt ? 0.35 : 1));
+        move.multiplyScalar(speed * dt);
+        if (camera.position.y + move.y < -6) move.y = -6 - camera.position.y;
+        camera.position.add(move);
+        moved = true;
+      }
+      if (moved) { applyFpCamera(); save(); }
+    } else {
+      const fwd = new THREE.Vector3();
+      camera.getWorldDirection(fwd);
+      fwd.y = 0;
+      if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1); else fwd.normalize();
+      const right = new THREE.Vector3().crossVectors(fwd, camera.up).normalize();
+      const move = new THREE.Vector3();
+      if (navKeys.has('KeyW')) move.add(fwd);
+      if (navKeys.has('KeyS')) move.sub(fwd);
+      if (navKeys.has('KeyD')) move.add(right);
+      if (navKeys.has('KeyA')) move.sub(right);
+      if (navKeys.has('KeyE')) move.y += 1;
+      if (navKeys.has('KeyQ')) move.y -= 1;
+      if (move.lengthSq() > 0) {
+        move.normalize();
+        const dist = camera.position.distanceTo(controls.target);
+        const speed = Math.max(3.5, Math.min(28, dist * 0.65)) * (modShift ? 2.2 : (modAlt ? 0.35 : 1));
+        move.multiplyScalar(speed * dt);
+        if (camera.position.y + move.y < -6) move.y = -6 - camera.position.y;
+        camera.position.add(move);
+        controls.target.add(move);
+        syncPolarLimit();
+        updateCompass();
+        render();
+        save();
+      }
+    }
+    navRaf = requestAnimationFrame(navStep);
+  }
+  window.addEventListener('keydown', e => {
+    modCtrl = e.ctrlKey || e.metaKey; modShift = e.shiftKey; modAlt = e.altKey;
+    syncModUI();
+    if (isTypingTarget(document.activeElement)) return;
+    if (e.code === 'KeyF' && !modCtrl && !e.repeat) {
+      e.preventDefault();
+      setNavMode(navMode === 'fp' ? 'orbit' : 'fp');
+      return;
+    }
+    if (NAV_CODES.has(e.code) && !modCtrl) {
+      if (navMode === 'fp' && e.code.startsWith('Arrow')) e.preventDefault();
+      if (navMode === 'orbit' && e.code.startsWith('Arrow')) return; // let OrbitControls handle arrows in orbit mode
+      cancelFocusAnim();
+      navKeys.add(e.code);
+      if (!navRaf) { navLastT = 0; navRaf = requestAnimationFrame(navStep); }
+    }
+  });
+  window.addEventListener('keyup', e => {
+    modCtrl = e.ctrlKey || e.metaKey; modShift = e.shiftKey; modAlt = e.altKey;
+    syncModUI();
+    navKeys.delete(e.code);
+  });
+  window.addEventListener('blur', () => {
+    modCtrl = modShift = modAlt = false;
+    navKeys.clear();
+    fpDrag = null;
+    canvas.classList.remove('dragging');
+    syncModUI();
+  });
+  canvas.addEventListener('wheel', e => {
+    if (navMode === 'fp') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      cancelFocusAnim();
+      const step = (e.altKey ? 0.16 : (e.shiftKey ? 0.90 : 0.42)) * (e.deltaY < 0 ? 1 : -1);
+      const dir = new THREE.Vector3();
+      if (e.ctrlKey || e.metaKey) camera.getWorldDirection(dir);
+      else dir.set(-Math.sin(fpYaw), 0, -Math.cos(fpYaw));
+      camera.position.addScaledVector(dir, step);
+      if (camera.position.y < -6) camera.position.y = -6;
+      applyFpCamera();
+      save();
+      return;
+    }
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    cancelFocusAnim();
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    const dist = camera.position.distanceTo(controls.target);
+    const step = Math.max(0.35, Math.min(4.5, dist * 0.14)) * (e.deltaY < 0 ? 1 : -1);
+    const delta = dir.multiplyScalar(step);
+    if (camera.position.y + delta.y < -6) delta.y = -6 - camera.position.y;
+    camera.position.add(delta);
+    controls.target.add(delta);
+    syncPolarLimit();
+    updateCompass();
+    render();
+    save();
+  }, { passive: false, capture: true });
+
+  const span = Math.max(X1 - X0, Z1 - Z0);
+  function view(kind) {
+    cancelFocusAnim();
+    controls.target.set(0, 0, 0);
+    if (kind === 'top') {
+      setNavMode('orbit', false);
+      camera.position.set(0, span * 1.5, 0.01);
+      controls.update();
+      render();
+    } else if (kind === 'eye') {                // standing on the entrance street at the driveway, eye height 1.65 m in 1ª Persona
+      const x = (DRIVE.x0 + DRIVE.x1) / 2, z = DRIVE.kerb(x) + 5;
+      controls.target.set(x + world.position.x, 1.2, DRIVE.z0 + world.position.z);
+      camera.position.set(x + world.position.x, groundAt(x, z) + 1.65, z + world.position.z);
+      setNavMode('fp', false);
+      syncFpAnglesFromLook();
+      applyFpCamera();
+    } else {
+      setNavMode('orbit', false);
+      camera.position.set(-span * 0.6, span * 0.55, span * 0.72);
+      controls.update();
+      render();
+    }
+    save();
+  }
+
+  // ---- adaptive resolution: cheaper frames while the camera moves, one full-ratio frame once it rests ----------
+  // Any camera change between two frames (orbit drag, wheel, keys, 1st-person walk, flyTo) is drawn at
+  // fullDpr * motionScale. 160 ms after the last change, and only once no drag or pinch is held, one full-ratio frame
+  // follows: render on demand, so the resting image is the full-quality one and nothing loops while idle. The ratio only
+  // changes inside the rAF callback right before drawing, so a cleared or stretched canvas is never presented.
+  const camLast = new THREE.Matrix4();
+  let camKnown = false, settleTimer = 0, orbitHeld = false;
+  controls.addEventListener('start', () => { orbitHeld = true; });
+  controls.addEventListener('end', () => { orbitHeld = false; });
+  function settle() {
+    settleTimer = orbitHeld || fpDrag || fpTouches.size ? setTimeout(settle, 160) : 0;   // still held: stay cheap, look again later
+    if (!settleTimer) render();
+  }
+  function adaptDpr() {
+    camera.updateMatrixWorld();
+    if (camKnown && !camLast.equals(camera.matrixWorld)) { clearTimeout(settleTimer); settleTimer = setTimeout(settle, 160); }
+    camLast.copy(camera.matrixWorld);
+    camKnown = true;
+    const r = settleTimer ? fullDpr() * CASA_QUALITY.motionScale : fullDpr();
+    if (r === renderer.getPixelRatio()) return;
+    renderer.setPixelRatio(r);                    // resizes the drawing buffer; the HQ chain follows
+    post.resize(canvas.clientWidth, canvas.clientHeight);
+    starField.userData.px = starField.userData.px || starField.material.size;     // star points are sized in device pixels
+    starField.material.size = starField.userData.px * r / fullDpr();
+  }
+
+  let queued = false, hqParams = { on: false, exposure: 0.9, bloom: 0.32, thresh: 0.85, ao: 0.72 };
+  function render() {                           // render on demand: no idle GPU use
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      adaptDpr();
+      if (physSky.visible) physSky.position.copy(camera.position);
+      if (starField.visible) starField.position.copy(camera.position);
+      if (moonSprite.visible) moonSprite.position.copy(camera.position).addScaledVector(MOON_DIR, 850);
+      if (hqParams.on) post.render(hqParams.exposure, hqParams.bloom, hqParams.thresh, hqParams.ao);
+      else renderer.render(scene, camera);
+    });
+  }
+  function resize() {
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    post.resize(canvas.clientWidth, canvas.clientHeight);
+    camera.aspect = canvas.clientWidth / canvas.clientHeight;
+    camera.updateProjectionMatrix();
+    render();
+  }
+
+  const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+  const fmtHour = h => {
+    const m = Math.round(((h % 24) + 24) % 24 * 60);
+    return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  };
+  noPick(tags);
+

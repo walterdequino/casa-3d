@@ -111,10 +111,11 @@ Abre la lente a `64°` (estilo gran angular arquitectónico sin recortes de pare
 
 Desde PowerShell en la carpeta `C:\Users\poly_\OneDrive\Local\sr-wd\CASA`:
 
-- **Recompilar `casa-3d.html`** después de editar `tools\viewer.html`:
+- **Recompilar `casa-3d.html`** después de editar los fuentes del visor en `tools\src\` (`shell.html`, `styles.css` y `js\NN-*.js`, que se concatenan en orden numérico):
   ```powershell
-  python -I tools/build.py tools/viewer.html tools/out/exp_data.json tools/lib/three.min.js tools/lib/OrbitControls.js casa-3d.html
+  python -I tools/build.py tools/out/exp_data.json tools/lib/three.bundle.js casa-3d.html
   ```
+  Las texturas PBR (HD) y los cielos HDRI se cargan desde la carpeta `textures/` (fuentes CC0 en `textures/CREDITS.md`); publicá esa carpeta junto al HTML. Sin ella (o abriendo el archivo local) el visor usa las texturas básicas.
 - **Publicar cambios en GitHub Pages:**
   ```powershell
   .\tools\publish.ps1 "Descripción breve del cambio"

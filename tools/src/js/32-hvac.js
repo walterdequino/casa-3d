@@ -1,0 +1,1429 @@
+  // ---- Live Dynamic AC Airflow & Thermal Heatmap Simulation ----
+// ============================================================================
+  // LIVE HVAC AIRFLOW & 2D THERMAL DIFFUSION SIMULATION (4 Split Inverter Units)
+  // Self-contained module inside the app IIFE (runs after apply() / render())
+  // ============================================================================
+  const hvacSim = (() => {
+    const btnToggle = $('btnHvacSim');
+    const hud = $('hvacHud');
+    if (!btnToggle || !hud) {
+      return { setActive() {}, isActive: () => false, recompute() {}, setMode() {} };
+    }
+
+    // ---- 1. Exact 4 Split Inverter Wall Units & Interior Room Metadata ----
+    const INT_ROOMS = ROOM_BOUNDS.filter(r => r.sec === 'Interior');
+    const SHORT_NAME = {
+      vestidor:   'Vestidor',
+      bano_ppal:  'Baño Ppal.',
+      dormitorio: 'Dormitorio',
+      oficina1:   'Of. Daniela',
+      oficina2:   'Of. Walter',
+      bano_serv:  'Baño Serv.',
+      pasillo:    'Pasillo',
+      lavadero:   'Lavadero',
+      cocina:     'Cocina',
+      comedor:    'Comedor',
+      estar:      'Estar',
+    };
+    const ROOM_MAP = Object.fromEntries(INT_ROOMS.map(r => [r.key, r]));
+
+    // All 4 units mounted on West interior walls, discharging East (+X)
+    const FAN_SPECS = {
+      low:   { label: 'Bajo',  flow: 0.72, speed: 0.72, kw: 0.74 },
+      med:   { label: 'Med',   flow: 1.00, speed: 1.00, kw: 0.94 },
+      high:  { label: 'Alto',  flow: 1.24, speed: 1.28, kw: 1.12 },
+      turbo: { label: 'Turbo', flow: 1.48, speed: 1.58, kw: 1.28 },
+    };
+    const VANE_ORDER = ['auto', 'high', 'direct'];
+    const VANE_LABELS = { auto: '↕ Auto', high: '→ Alto', direct: '↘ Directo' };
+
+    const AC_UNITS = [
+      {
+        id: 'estar', label: 'Living / Estar', roomKey: 'estar', fg: 6000, cmh: 1100,
+        x: 10.58, z: 28.812, y0: 2.18, w: 1.08, h: 0.32, d: 0.23,
+        dx: 10.58, dy: 2.22, dz: 28.56, dir: [0, -1], reach: 8.5, maxThrow: 8.0,
+        xMin: 8.56, xMax: 13.30, zMin: 20.50, zMax: 28.74, curlsNorth: false, on: true,
+        targetTemp: 23.0, fan: 'med', vane: 'auto',
+      },
+      {
+        id: 'dormitorio', label: 'Dormitorio Ppal.', roomKey: 'dormitorio', fg: 3500, cmh: 650,
+        x: 12.418, z: 11.06, y0: 2.18, w: 0.92, h: 0.30, d: 0.21,
+        dx: 12.62, dy: 2.22, dz: 11.06, reach: 4.8, maxX: 16.92,
+        zMin: 8.60, zMax: 12.32, curlsNorth: false, on: true,
+        targetTemp: 23.0, fan: 'med', vane: 'auto',
+      },
+      {
+        id: 'oficina2', label: 'Oficina Walter', roomKey: 'oficina2', fg: 3500, cmh: 650,
+        x: 13.562, z: 18.30, y0: 2.20, w: 0.88, h: 0.29, d: 0.21,
+        dx: 13.76, dy: 2.24, dz: 18.30, reach: 3.5, maxX: 16.48,
+        zMin: 15.84, zMax: 18.68, curlsNorth: false, on: true,
+        targetTemp: 23.0, fan: 'med', vane: 'auto',
+      },
+      {
+        id: 'oficina1', label: 'Oficina Daniela', roomKey: 'oficina1', fg: 3500, cmh: 650,
+        x: 13.559, z: 15.14, y0: 2.20, w: 0.88, h: 0.29, d: 0.21,
+        dx: 13.76, dy: 2.24, dz: 15.14, reach: 3.5, maxX: 16.48,
+        zMin: 12.69, zMax: 15.48, curlsNorth: false, on: true,
+        targetTemp: 23.0, fan: 'med', vane: 'auto',
+      },
+    ];
+    // Throw bounds: legacy East-blowing units only give maxX; units with `dir` give an explicit box and throw length.
+    const unitXMin = u => u.xMin ?? u.dx - 0.04;
+    const unitXMax = u => u.xMax ?? u.maxX;
+    const unitThrowMax = u => u.maxThrow ?? (u.maxX - u.dx);
+
+    // ---- 2. Simulation State ----
+    const state = {
+      active: false,
+      mode: 'cool',         // 'cool' (Verano) | 'heat' (Invierno)
+      setpoint: 23.0,
+      preset: 'all',
+      showMap: true,
+      showFlow: true,
+      showBadges: true,
+      prevRoof: null,
+      roomTemps: Object.fromEntries(INT_ROOMS.map(r => [r.key, 23.0])),
+      extTemp: 36.0,
+      estKw: 0,
+      activeFg: 16500,
+    };
+
+    // ---- 3. 2D Thermal Diffusion Grid (Interior Footprint) ----
+    const GX0 = 8.30, GX1 = 17.85;
+    const GZ0 = 5.55, GZ1 = 29.00;
+    const NX = 76, NZ = 188;
+    const N = NX * NZ;
+    const DX = (GX1 - GX0) / NX;
+    const DZ = (GZ1 - GZ0) / NZ;
+
+    const cellRoom  = new Int8Array(N).fill(-1);   // 0..10 interior room idx, -1 outside
+    const cellType  = new Uint8Array(N);           // 0=ext, 1=air, 2=openSpan, 3=door, 4=intWall
+    const isPerim   = new Uint8Array(N);           // 1 if touches exterior cell
+    const T         = new Float32Array(N);         // temperature field (°C)
+    const devT      = new Float32Array(N);         // local deviation from the room's mixed air (°C)
+    const tmpT      = new Float32Array(N);         // smoothing buffer
+    const jetPull   = new Float32Array(N);         // jet plume strength (heatmap shimmer)
+    const glassU    = new Float32Array(N);         // conductive glass exposure to T_ext
+    const DOORS = [];                              // { idx, type, cells, ext, open } built while carving the grid
+    const SPANS = [];                              // always-open interior spans: { cells, w, h }
+
+    // Helper: world (x, z) -> grid index
+    const cellX = i => GX0 + (i + 0.5) * DX;
+    const cellZ = j => GZ0 + (j + 0.5) * DZ;
+    const idxAt = (x, z) => {
+      const ix = Math.floor((x - GX0) / DX);
+      const iz = Math.floor((z - GZ0) / DZ);
+      if (ix < 0 || ix >= NX || iz < 0 || iz >= NZ) return -1;
+      return iz * NX + ix;
+    };
+
+    // Classify cells once from ROOM_BOUNDS, D.walls & D.openings
+    const glazedOpenings = [];
+    {
+      // 3a) Tag interior rooms
+      for (let j = 0; j < NZ; j++) {
+        const wz = cellZ(j);
+        for (let i = 0; i < NX; i++) {
+          const wx = cellX(i);
+          const k = j * NX + i;
+          for (let r = 0; r < INT_ROOMS.length; r++) {
+            const rm = INT_ROOMS[r];
+            if (wx >= rm.x0 && wx <= rm.x1 && wz >= rm.z0 && wz <= rm.z1) {
+              cellRoom[k] = r;
+              cellType[k] = 1;
+              break;
+            }
+          }
+        }
+      }
+
+      // 3b) Rasterize interior partition walls (low thermal conductivity barriers)
+      for (const [wx0, wz0, ww, wd] of D.walls) {
+        if (wz0 > 25.9 && ww < 0.45 && wd < 0.45) continue;  // skip carport columns
+        const i0 = Math.max(0, Math.floor((wx0 - GX0) / DX));
+        const i1 = Math.min(NX - 1, Math.floor((wx0 + ww - GX0) / DX));
+        const j0 = Math.max(0, Math.floor((wz0 - GZ0) / DZ));
+        const j1 = Math.min(NZ - 1, Math.floor((wz0 + wd - GZ0) / DZ));
+        for (let j = j0; j <= j1; j++) {
+          for (let i = i0; i <= i1; i++) {
+            const k = j * NX + i;
+            if (cellType[k] === 1) cellType[k] = 4;          // e.g. mocheta Cocina/Comedor
+            else if (cellType[k] === 0) {
+              // Mark as interior partition bridge ONLY if it separates two DIFFERENT interior rooms
+              let firstRoom = -1, sepRooms = false;
+              for (const [di, dj] of [[2,0],[-2,0],[0,2],[0,-2],[1,0],[-1,0],[0,1],[0,-1]]) {
+                const ni = i + di, nj = j + dj;
+                if (ni < 0 || ni >= NX || nj < 0 || nj >= NZ) continue;
+                const r = cellRoom[nj * NX + ni];
+                if (r >= 0) {
+                  if (firstRoom < 0) firstRoom = r;
+                  else if (r !== firstRoom) { sepRooms = true; break; }
+                }
+              }
+              if (sepRooms) cellType[k] = 4;
+            }
+          }
+        }
+      }
+
+      // 3c) Carve interior doors (P2, P3) & open span Cocina<->Pasillo (type === '') + collect glazed openings
+      for (const o of D.openings) {
+        const [ox, oz, ow, od, sill, head, glazed, type] = o;
+        if (glazed) {
+          // Determine outward normal & shading factor
+          let fnx = 0, fnz = 0, shade = 1.0;
+          if (ow < od) {
+            if (ox < 9.0 || type === 'V5' || type === 'PV2') {
+              fnx = -1;
+              if (type === 'PV2') shade = 0.45;              // shaded by Deck pergola
+            } else {
+              fnx = 1;
+              if (type === 'PV1') shade = 0.32;              // shaded by Quincho roof
+              if (type === 'V3')  shade = 0.25;              // shaded by Cochera roof
+            }
+          } else {
+            fnz = oz < 20.0 ? -1 : 1;
+            if (type === 'V2') shade = 0.55;
+          }
+          glazedOpenings.push({
+            x: ox, z: oz, w: ow, d: od, sill, head, type, fnx, fnz, shade,
+            area: Math.max(ow, od) * (head - sill),
+          });
+          continue;
+        }
+        // Interior doors (P2, P3) or interior open span (Cocina <-> Pasillo at z ~ 20.4)
+        const isIntDoor = type === 'P2' || type === 'P3';
+        const isIntSpan = type === '' && ox >= 12.2 && ox <= 13.6 && oz >= 20.1 && oz <= 20.7;
+        if (type && !isIntDoor) {
+          // Exterior door: when open, the interior cells just inside it exchange air with outdoors
+          const cells = [];
+          const alongX = ow > od, pad = 0.45;
+          const i0 = Math.max(1, Math.floor((ox - (alongX ? 0 : pad) - GX0) / DX));
+          const i1 = Math.min(NX - 2, Math.floor((ox + ow + (alongX ? 0 : pad) - GX0) / DX));
+          const j0 = Math.max(1, Math.floor((oz - (alongX ? pad : 0) - GZ0) / DZ));
+          const j1 = Math.min(NZ - 2, Math.floor((oz + od + (alongX ? pad : 0) - GZ0) / DZ));
+          for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (cellType[j * NX + i] === 1) cells.push(j * NX + i);
+          if (cells.length) DOORS.push({ idx: D.openings.indexOf(o), type, cells, ext: true, open: false });
+          continue;
+        }
+        if (!isIntDoor && !isIntSpan) continue;
+        // Pad perpendicular to leaf so doorway cleanly connects rooms on both sides of the wall
+        const padX = ow < od ? 0.14 : -0.02;
+        const padZ = od < ow ? 0.14 : -0.02;
+        const i0 = Math.max(0, Math.floor((ox - padX - GX0) / DX));
+        const i1 = Math.min(NX - 1, Math.floor((ox + ow + padX - GX0) / DX));
+        const j0 = Math.max(0, Math.floor((oz - padZ - GZ0) / DZ));
+        const j1 = Math.min(NZ - 1, Math.floor((oz + od + padZ - GZ0) / DZ));
+        const cells = [];
+        for (let j = j0; j <= j1; j++) {
+          for (let i = i0; i <= i1; i++) {
+            cellType[j * NX + i] = isIntSpan ? 2 : 3;
+            cells.push(j * NX + i);
+          }
+        }
+        if (isIntDoor) DOORS.push({ idx: D.openings.indexOf(o), type, cells, ext: false, open: true });
+        else SPANS.push({ cells, w: Math.max(ow, od), h: head - sill });
+      }
+
+      // 3d) Mark exterior perimeter cells & map glass conduction
+      for (let j = 1; j < NZ - 1; j++) {
+        for (let i = 1; i < NX - 1; i++) {
+          const k = j * NX + i;
+          if (cellType[k] === 0) continue;
+          if (cellType[k - 1] === 0 || cellType[k + 1] === 0 || cellType[k - NX] === 0 || cellType[k + NX] === 0) {
+            isPerim[k] = 1;
+          }
+        }
+      }
+      for (const gl of glazedOpenings) {
+        // Project 2 cells inward from the glazed opening
+        const pad = 0.26;
+        const i0 = Math.max(1, Math.floor((gl.x - pad - GX0) / DX));
+        const i1 = Math.min(NX - 2, Math.floor((gl.x + gl.w + pad - GX0) / DX));
+        const j0 = Math.max(1, Math.floor((gl.z - pad - GZ0) / DZ));
+        const j1 = Math.min(NZ - 2, Math.floor((gl.z + gl.d + pad - GZ0) / DZ));
+        const hFrac = Math.min(1, (gl.head - gl.sill) / 2.3);
+        for (let j = j0; j <= j1; j++) {
+          for (let i = i0; i <= i1; i++) {
+            const k = j * NX + i;
+            if (cellType[k] === 1) glassU[k] = Math.max(glassU[k], 0.055 * hFrac);
+          }
+        }
+      }
+    }
+
+    // ---- 4. Architectural Thermal Colormap (18°C .. 31°C) ----
+    const COLOR_STOPS = [
+      [18.0,  30, 108, 255],   // #1e6cff deep cold blue
+      [21.0,   0, 194, 255],   // #00c2ff crisp cyan
+      [23.0,  34, 211, 138],   // #22d38a comfort teal-green
+      [25.5, 250, 204,  21],   // #facc15 warm yellow
+      [28.0, 251, 146,  60],   // #fb923c hot orange
+      [31.0, 239,  68,  68],   // #ef4444 hot red
+    ];
+    function tempToRGB(temp, out) {
+      if (temp <= COLOR_STOPS[0][0]) {
+        out[0] = COLOR_STOPS[0][1]; out[1] = COLOR_STOPS[0][2]; out[2] = COLOR_STOPS[0][3];
+        return out;
+      }
+      const last = COLOR_STOPS[COLOR_STOPS.length - 1];
+      if (temp >= last[0]) {
+        out[0] = last[1]; out[1] = last[2]; out[2] = last[3];
+        return out;
+      }
+      for (let s = 0; s < COLOR_STOPS.length - 1; s++) {
+        const a = COLOR_STOPS[s], b = COLOR_STOPS[s + 1];
+        if (temp >= a[0] && temp <= b[0]) {
+          const f = (temp - a[0]) / (b[0] - a[0]);
+          out[0] = (a[1] + (b[1] - a[1]) * f) | 0;
+          out[1] = (a[2] + (b[2] - a[2]) * f) | 0;
+          out[2] = (a[3] + (b[3] - a[3]) * f) | 0;
+          return out;
+        }
+      }
+      out[0] = 34; out[1] = 211; out[2] = 138;
+      return out;
+    }
+    const rgbCss = temp => {
+      const c = tempToRGB(temp, [0, 0, 0]);
+      // Slightly darken bright yellow/cyan for crisp white text contrast in badges
+      const r = Math.round(c[0] * 0.80), g = Math.round(c[1] * 0.78), b = Math.round(c[2] * 0.82);
+      return `rgb(${r},${g},${b})`;
+    };
+
+    // ---- 5. Thermal Solver: per-room heat balance in watts (multizone nodal model) + floor-level detail ----
+    function computeOutdoorTemp() {
+      // Realistic diurnal curve for Villa Carlos Paz anchored at ~36°C (Verano 15:30) / ~5°C (Invierno)
+      const diurnal = Math.sin((sunHour - 9.5) * Math.PI / 12); // peaks at 15:30 (+1), min at 03:30 (-1)
+      if (state.mode === 'cool') {
+        return Math.max(23.0, Math.min(37.5, 30.0 + 6.0 * diurnal));   // hot day: 24..36 °C (January range ≈ 11 K)
+      }
+      return Math.max(1.5, Math.min(11.5, 5.2 + 3.8 * diurnal));
+    }
+
+    // Every room is one well-mixed air node: a split recirculates its room's air several times an hour, so
+    // horizontal differences inside a space stay around 1-2 °C (field studies of split-cooled rooms). Rooms
+    // exchange heat through partitions, open plan boundaries and doorways (two-way buoyancy flow, Lidwell);
+    // the envelope through walls, glass, roof (sol-air), floor slab and infiltration. Each inverter modulates its
+    // sensible output, up to its capacity, until the return air at the indoor unit reaches its setpoint.
+    // Thermal mass (CIBSE admittance method): a first balance with daily mean conditions gives the temperature of
+    // the building's mass; the balance at the chosen hour adds the swing around it, damped by the admittance of
+    // the inner surfaces. Steel frame walls and roof are light and insulated: they pass the outdoor swing
+    // through undamped, and almost all the mass is the concrete slab.
+    const RHO_CP = 0.335;                          // W/K per m³/h of air (1.2 kg/m³ × 1005 J/kgK / 3600)
+    const FG_W = 1.163;                            // 1 frigoría/h = 1.163 W
+    // Steel frame house (W/m²K). Walls and roof at IRAM 11605 summer level A for zones III-IV (0.50 / 0.19), the
+    // level INCOSE recommends for steel framing; clear double glazing 4/12/4 (U 2.8); partitions of gypsum board
+    // with 50 mm glass wool (IRAM 11601 method ≈ 0.7); hollow-core doors; slab on ground.
+    const U_WALL = 0.50, U_GLASS = 2.8, U_ROOF = 0.19, U_PART = 0.7, U_DOOR = 2.5, U_FLOOR = 0.4;
+    const Y_SLAB = 5.0, Y_LIGHT = 0.8;             // admittance: tiled concrete slab / gypsum board walls and ceiling
+    const T_GROUND = { cool: 20, heat: 14 };       // soil under the slab, °C
+    const DIVERSITY = 0.6;                         // share of the internal gains that is present on average over a day
+    const SOLAR_ALT = 0.55;                        // alternating solar gain factor (CIBSE): sun on the slab is partly stored
+    const ACH_INF = 0.5;                           // infiltration with wind barrier and IRAM 11507 windows, air changes/h
+    const SHGC = 0.75;                             // solar factor of clear double glazing (no low-e coating)
+    const SHR = 0.75;                              // sensible share of a split's cooling capacity (the rest dries the air)
+    const FAN_CAP = { low: 0.72, med: 0.88, high: 1.0, turbo: 1.1 };   // capacity and airflow relative to high fan
+    // Sensible internal gains, W (Manual J: 67 W per person, 350 W of kitchen appliances; office PCs as specified)
+    const INTERNAL_W = { cocina: 350, estar: 250, comedor: 70, oficina2: 770, oficina1: 200, dormitorio: 70, lavadero: 120 };
+
+    // Two-way buoyancy flow through a vertical opening (orifice model, neutral plane at mid-height), m³/h
+    const doorwayFlow = (w, h, dT) => 720 * w * h * Math.sqrt(9.81 * h * Math.max(0.2, Math.abs(dT)) / 296);
+
+    let net = null;                                // room network, built once on first solve (doors are labelled by then)
+    function buildNetwork() {
+      const R = INT_ROOMS.length;
+      const rooms = INT_ROOMS.map(rm => ({
+        gEnv: 0, gRoof: U_ROOF * rm.area, gFloor: U_FLOOR * rm.area, gMass: (Y_SLAB + Y_LIGHT * 2) * rm.area, links: [], extDoors: [],
+      }));
+      const links = new Map();
+      const link = (a, b) => {
+        const key = Math.min(a, b) * 64 + Math.max(a, b);
+        let L = links.get(key);
+        if (!L) {
+          L = { a, b, openW: 0, openH: Math.min(INT_ROOMS[a].h, INT_ROOMS[b].h), wallA: 0, doors: [], spans: [] };
+          links.set(key, L);
+          rooms[a].links.push(L);
+          rooms[b].links.push(L);
+        }
+        return L;
+      };
+      const perim = new Float64Array(R), glassA = new Float64Array(R);
+      for (let j = 1; j < NZ - 1; j++) {
+        for (let i = 1; i < NX - 1; i++) {
+          const k = j * NX + i, ra = cellRoom[k];
+          if (cellType[k] !== 1 || ra < 0) continue;
+          // Walk each side through the wall (≤ 4 cells): another room means a partition (counted from one side),
+          // outside means envelope; a boundary with no wall at all is open plan
+          for (const [step, len, pos, lim] of [[1, DZ, i, NX - 1], [-1, DZ, i, 0], [NX, DX, j, NZ - 1], [-NX, DX, j, 0]]) {
+            const nb = k + step, dir = Math.sign(step);
+            if (cellType[nb] === 1) { if (step > 0 && cellRoom[nb] !== ra) link(ra, cellRoom[nb]).openW += len; continue; }
+            if (cellType[nb] !== 0 && cellType[nb] !== 4) continue;          // doorways and spans: DOORS / SPANS
+            let m = nb, n = pos + dir;
+            while (cellType[m] === 4 && n !== lim && Math.abs(n - pos) < 5) { m += step; n += dir; }
+            const rb = cellRoom[m];
+            if (cellType[m] === 1) { if (step > 0 && rb !== ra) link(ra, rb).wallA += len * Math.min(INT_ROOMS[ra].h, INT_ROOMS[rb].h); }
+            else if (cellType[m] === 0 || n === lim) perim[ra] += len;
+          }
+        }
+      }
+      const roomsOf = cells => [...new Set(cells.map(k => cellRoom[k]).filter(r => r >= 0))];
+      for (const dr of DOORS) {
+        const [, , ow, od, sill, head] = D.openings[dr.idx];
+        const d = { dr, w: Math.max(ow, od), h: head - sill };
+        const rs = roomsOf(dr.cells);
+        if (dr.ext) { if (rs.length) rooms[rs[0]].extDoors.push(d); }
+        else if (rs.length === 2) link(rs[0], rs[1]).doors.push(d);
+      }
+      for (const sp of SPANS) {
+        const rs = roomsOf(sp.cells);
+        if (rs.length === 2) link(rs[0], rs[1]).spans.push(sp);
+      }
+      for (const gl of glazedOpenings) {
+        const cx = gl.x + gl.w / 2, cz = gl.z + gl.d / 2;
+        let k = idxAt(cx - gl.fnx * 0.35, cz - gl.fnz * 0.35);
+        if (k < 0 || cellRoom[k] < 0) k = idxAt(cx - gl.fnx * 0.6, cz - gl.fnz * 0.6);
+        gl.room = k >= 0 ? cellRoom[k] : -1;
+        if (gl.room >= 0) glassA[gl.room] += gl.area;
+      }
+      INT_ROOMS.forEach((rm, r) => {
+        const wallA = Math.max(0, perim[r] * rm.h - glassA[r]);
+        rooms[r].gEnv = U_WALL * wallA + U_GLASS * glassA[r] + RHO_CP * ACH_INF * rm.area * rm.h;
+      });
+      return { rooms };
+    }
+    // Conductance (W/K) between two linked rooms at temperature difference dT
+    function linkG(L, dT) {
+      let flow = L.openW > 0 ? doorwayFlow(L.openW, L.openH, dT) : 0;
+      let g = U_PART * L.wallA;
+      for (const sp of L.spans) flow += Math.max(100, doorwayFlow(sp.w, sp.h, dT));
+      for (const d of L.doors) {
+        if (d.dr.open) flow += Math.max(100, doorwayFlow(d.w, d.h, dT));   // ≥100 m³/h: open doors mix even without ΔT
+        else { flow += 12; g += U_DOOR * d.w * d.h; }                     // closed: undercut leakage + leaf conduction
+      }
+      return g + RHO_CP * flow;
+    }
+
+    function solveThermalField() {
+      const cool = state.mode === 'cool';
+      const Text = state.extTemp = computeOutdoorTemp();
+      if (!net) net = buildNetwork();
+      const R = INT_ROOMS.length;
+
+      // 5a) Heat gains (W): sun through glass at the chosen hour and averaged over the day; internal loads.
+      //     The roof sees the sol-air temperature (dark roof: absorptance 0.7, outside film 20 W/m²K).
+      const season = cool ? 'summer' : 'winter';
+      const sunGains = (hour, out, patches) => {
+        const sp = solarPos(hour, season);
+        if (sp.el <= 0.01) return 0;
+        const sinEl = Math.sin(sp.el), sunElev = Math.min(1, sp.el * 2.6);
+        for (const gl of glazedOpenings) {
+          const direct = Math.max(0, gl.fnx * sp.vec.x + gl.fnz * sp.vec.z) * sunElev * gl.shade;
+          if (gl.room >= 0) out[gl.room] += SHGC * gl.area * (850 * direct + 110 * sinEl * gl.shade);
+          if (patches && direct > 0.02) patches.push([gl, direct]);
+        }
+        return sinEl;
+      };
+      const gain = new Float64Array(R), meanGain = new Float64Array(R), sunPatches = [];
+      const sinEl = sunGains(sunHour, gain, sunPatches);
+      let meanSin = 0;
+      for (let h = 0.5; h < 24; h++) meanSin += sunGains(h, meanGain) / 24;
+      INT_ROOMS.forEach((rm, r) => {
+        meanGain[r] /= 24;
+        gain[r] = meanGain[r] + SOLAR_ALT * (gain[r] - meanGain[r]) + (INTERNAL_W[rm.key] || 0);
+        meanGain[r] += DIVERSITY * (INTERNAL_W[rm.key] || 0);
+      });
+      const TeMean = cool ? 30.0 : 5.2;                         // daily mean of computeOutdoorTemp's curve
+      const Tsa = Text + 31.5 * sinEl - (sinEl > 0 ? 0 : 3);    // clear night sky cools the roof ~3 K below air
+      const TsaMean = TeMean + 31.5 * meanSin - 1.5;
+      const Tg = T_GROUND[state.mode];
+
+      // 5b) Each unit's supply air is shared among the rooms its jet sweeps
+      jetPull.fill(0);
+      const units = [];
+      for (const u of AC_UNITS) {
+        const fanSpec = FAN_SPECS[u.fan] || FAN_SPECS.med;
+        const fc = FAN_CAP[u.fan] || FAN_CAP.med;
+        const [ux, uz] = u.dir || [1, 0];
+        const throwLen = Math.min(u.reach * (0.82 + 0.22 * fanSpec.flow), unitThrowMax(u));
+        const i0 = Math.max(0, Math.floor((unitXMin(u) - 0.25 - GX0) / DX));
+        const i1 = Math.min(NX - 1, Math.floor((unitXMax(u) + 0.15 - GX0) / DX));
+        const j0 = Math.max(0, Math.floor((u.zMin - GZ0) / DZ));
+        const j1 = Math.min(NZ - 1, Math.floor((u.zMax - GZ0) / DZ));
+        const share = new Float64Array(R), cells = [];
+        let tot = 0;
+        for (let j = j0; j <= j1; j++) {
+          const wz = cellZ(j);
+          for (let i = i0; i <= i1; i++) {
+            const k = j * NX + i, r = cellRoom[k];
+            if (cellType[k] !== 1 || r < 0) continue;
+            const rk = INT_ROOMS[r].key;
+            // The living unit serves the open plan Estar + Comedor + Cocina; the others only their own room
+            if (u.id === 'estar' ? (rk !== 'estar' && rk !== 'comedor' && rk !== 'cocina') : rk !== u.roomKey) continue;
+            const wx = cellX(i);
+            const along = (wx - u.dx) * ux + (wz - u.dz) * uz, across = (wz - u.dz) * ux - (wx - u.dx) * uz;
+            if (along < -0.25) continue;
+            const spread = 0.60 + Math.max(0, along) * 0.48;
+            const w = Math.exp(-0.5 * (across / spread) ** 2) * Math.exp(-Math.max(0, along) / (throwLen * 0.95));
+            if (w < 0.02) continue;
+            share[r] += w; tot += w;
+            cells.push(k, w);
+            if (u.on) jetPull[k] = Math.max(jetPull[k], 0.3 * w);
+          }
+        }
+        for (let r = 0; r < R; r++) share[r] /= tot || 1;
+        const room = INT_ROOMS.findIndex(rm => rm.key === u.roomKey);
+        const capW = u.fg * FG_W * fc * (cool ? SHR : 1.1);
+        units.push({ u, room, share, cells, capW, flow: u.cmh * fc, Q: 0 });
+      }
+
+      // 5c) Heat balance per room (Gauss-Seidel) with every inverter closing its loop on the return air
+      const gSum = new Float64Array(R);
+      const balance = (Te, Troof, gains, Tmass, units) => {
+        const Tr = new Float64Array(R).fill(cool ? state.setpoint + 2 : state.setpoint - 3);
+        for (const un of units) un.Q = 0;
+        for (let it = 0; it < 400; it++) {
+          for (let r = 0; r < R; r++) {
+            const n = net.rooms[r];
+            let G = n.gEnv + n.gRoof + n.gFloor;
+            let S = n.gEnv * Te + n.gRoof * Troof + n.gFloor * Tg + gains[r];
+            if (Tmass) { G += n.gMass; S += n.gMass * Tmass[r]; }
+            for (const d of n.extDoors) {
+              if (!d.dr.open) continue;
+              const g = RHO_CP * doorwayFlow(d.w, d.h, Te - Tr[r]);
+              G += g; S += g * Te;
+            }
+            for (const L of n.links) {
+              const o = L.a === r ? L.b : L.a, g = linkG(L, Tr[r] - Tr[o]);
+              G += g; S += g * Tr[o];
+            }
+            for (const un of units) S += un.share[r] * un.Q;
+            gSum[r] = G;
+            Tr[r] = S / G;
+          }
+          for (const un of units) {
+            const err = Tr[un.room] - un.u.targetTemp;
+            const Q = un.Q - err * 0.5 * gSum[un.room] / Math.max(0.2, un.share[un.room]);
+            un.Q = cool ? Math.max(-un.capW, Math.min(0, Q)) : Math.min(un.capW, Math.max(0, Q));
+          }
+        }
+        return Tr;
+      };
+      // Daily mean (the units run all day at the same settings), then the chosen hour around it
+      // The house is normally conditioned at these settings, so the mass sits at that daily mean; units switched
+      // off now show the room drifting away from it over the next hours (air and furniture, not the slab)
+      const Tmass = balance(TeMean, TsaMean, meanGain, null, units);
+      const onUnits = units.filter(un => un.u.on);
+      const Tr = balance(Text, Tsa, gain, Tmass, onUnits);
+
+      // 5d) Floor-level field: room air plus local detail (cold jet, sunlit floor, glass, outer walls, appliances)
+      devT.fill(0);
+      for (let k = 0; k < N; k++) {
+        const r = cellRoom[k];
+        if (cellType[k] !== 1 || r < 0) continue;
+        const dTo = Text - Tr[r];
+        if (isPerim[k]) devT[k] += 0.025 * dTo;
+        if (glassU[k] > 0) devT[k] += glassU[k] / 0.055 * 0.05 * dTo;
+        const rk = INT_ROOMS[r].key, wx = cellX(k % NX), wz = cellZ((k / NX) | 0);
+        if (rk === 'cocina') devT[k] += (wx < 12.2 && wz < 21.6) ? 0.9 : 0.25;       // cooktop, oven tower, fridge
+        else if (rk === 'oficina2') devT[k] += (wz < 16.9 || wz > 17.9) ? 1.0 : 0.4; // PC towers, monitors, PS5
+        else if (rk === 'lavadero') devT[k] += 0.3;
+      }
+      for (const [gl, direct] of sunPatches) {
+        const cx = gl.x + gl.w * 0.5, cz = gl.z + gl.d * 0.5, reach = 1.65;
+        const i0 = Math.max(0, Math.floor((Math.min(gl.x, gl.x - gl.fnx * reach) - 0.12 - GX0) / DX));
+        const i1 = Math.min(NX - 1, Math.floor((Math.max(gl.x + gl.w, gl.x + gl.w - gl.fnx * reach) + 0.12 - GX0) / DX));
+        const j0 = Math.max(0, Math.floor((Math.min(gl.z, gl.z - gl.fnz * reach) - 0.12 - GZ0) / DZ));
+        const j1 = Math.min(NZ - 1, Math.floor((Math.max(gl.z + gl.d, gl.z + gl.d - gl.fnz * reach) + 0.12 - GZ0) / DZ));
+        for (let j = j0; j <= j1; j++) {
+          for (let i = i0; i <= i1; i++) {
+            const k = j * NX + i;
+            if (cellType[k] !== 1) continue;
+            const distIn = (cx - cellX(i)) * gl.fnx + (cz - cellZ(j)) * gl.fnz;
+            if (distIn < -0.1 || distIn > reach) continue;
+            devT[k] += 2.2 * direct * Math.exp(-Math.max(0, distIn) * 1.1);
+          }
+        }
+      }
+      for (const un of onUnits) {
+        // Supply air leaves the coil ΔT = Q / (ρ·cp·V̇) away from the return air; cold air sinks into the occupied
+        // zone, warm air stays under the ceiling. The vane aims the jet higher or lower.
+        const dSup = un.Q / (RHO_CP * un.flow);
+        const vane = un.u.vane === 'high' ? 0.6 : (un.u.vane === 'direct' ? 1.4 : 1);
+        const att = (cool ? 0.3 : 0.15) * vane;
+        for (let c = 0; c < un.cells.length; c += 2) devT[un.cells[c]] += un.cells[c + 1] * dSup * att;
+      }
+      // Zero-mean detail per room, so each room's map averages to its balance temperature
+      const dSum = new Float64Array(R), dCnt = new Float64Array(R);
+      for (let k = 0; k < N; k++) { const r = cellRoom[k]; if (cellType[k] === 1 && r >= 0) { dSum[r] += devT[k]; dCnt[r]++; } }
+      for (let k = 0; k < N; k++) {
+        const r = cellRoom[k], ct = cellType[k];
+        if (ct === 0) T[k] = Text;
+        else if (r >= 0) T[k] = Tr[r] + (ct === 1 ? devT[k] - dSum[r] / (dCnt[r] || 1) : 0);
+        else T[k] = NaN;                                 // wall or doorway cell outside any room: filled below
+      }
+      // Air mixes across open boundaries and doorways, never through walls or closed doors
+      const passes = (t, nb) => t === 1 || t === 2 || t === 3 || (nb && (t === 4 || t === 5));
+      for (let pass = 0; pass < 5; pass++) {
+        tmpT.set(T);
+        for (let j = 1; j < NZ - 1; j++) {
+          for (let i = 1; i < NX - 1; i++) {
+            const k = j * NX + i, ct = cellType[k];
+            if (ct === 0) continue;
+            const open = passes(ct, false);
+            let s = open && !Number.isNaN(T[k]) ? T[k] : 0, c = open && !Number.isNaN(T[k]) ? 1 : 0;
+            for (const nk of [k - 1, k + 1, k - NX, k + NX]) {
+              if ((open ? passes(cellType[nk], false) : cellType[nk] !== 0) && !Number.isNaN(T[nk])) { s += T[nk]; c++; }
+            }
+            if (c) tmpT[k] = s / c;
+          }
+        }
+        T.set(tmpT);
+      }
+      for (let k = 0; k < N; k++) if (Number.isNaN(T[k])) T[k] = Text;
+
+      // 5e) Room temperatures, average and electric power (inverters are most efficient at part load)
+      let areaSum = 0, tempAreaSum = 0;
+      INT_ROOMS.forEach((rm, r) => {
+        state.roomTemps[rm.key] = Tr[r];
+        areaSum += rm.area;
+        tempAreaSum += Tr[r] * rm.area;
+      });
+      let kw = 0, activeFg = 0;
+      for (const un of onUnits) {
+        activeFg += un.u.fg;
+        const plr = Math.abs(un.Q) / un.capW;
+        const cop = (cool ? 3.3 : 3.7) + 1.1 * (1 - plr);
+        kw += Math.abs(un.Q) / (cool ? SHR : 1) / cop / 1000 + 0.04 * (FAN_CAP[un.u.fan] || FAN_CAP.med);
+      }
+      state.estKw = kw;
+      state.activeFg = activeFg;
+      state.avgTemp = areaSum > 0 ? tempAreaSum / areaSum : state.setpoint;
+    }
+
+    // ---- 6. 3D Visuals inside hvacGroup (attached to world -> visible in Plan & Real modes!) ----
+    const hvacGroup = new THREE.Group();
+    hvacGroup.visible = false;
+    world.add(hvacGroup);
+
+    // 6a) Floor Heatmap Plane + Dynamic RGBA Canvas Texture
+    const [hmCanvas, hmCtx] = sheet(NX, NZ);
+    const hmImg = hmCtx.createImageData(NX, NZ);
+    const hmTex = new THREE.CanvasTexture(hmCanvas);
+    hmTex.colorSpace = THREE.SRGBColorSpace;
+    hmTex.minFilter = THREE.LinearFilter;
+    hmTex.magFilter = THREE.LinearFilter;
+    hmTex.generateMipmaps = false;
+
+    const hmMat = new THREE.MeshBasicMaterial({
+      map: hmTex,
+      transparent: true,
+      opacity: 0.74,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    const hmMesh = new THREE.Mesh(new THREE.PlaneGeometry(GX1 - GX0, GZ1 - GZ0), hmMat);
+    hmMesh.rotation.x = -Math.PI / 2;
+    hmMesh.position.set((GX0 + GX1) * 0.5, 0.052, (GZ0 + GZ1) * 0.5);
+    hmMesh.renderOrder = 6;
+    hvacGroup.add(hmMesh);
+
+    const tmpRGB = [0, 0, 0];
+    function paintHeatmap(shimmerPhase = 0) {
+      const dst = hmImg.data;
+      const hasShimmer = shimmerPhase !== 0;
+      for (let j = 0; j < NZ; j++) {
+        const row = j * NX;
+        for (let i = 0; i < NX; i++) {
+          const k = row + i;
+          const ct = cellType[k];
+          const o = k * 4;
+          // Draw interior air & doorway bridges; mask exterior strictly transparent
+          if (ct === 0 || (ct === 4 && cellRoom[k] < 0)) {
+            dst[o] = dst[o + 1] = dst[o + 2] = dst[o + 3] = 0;
+            continue;
+          }
+          let temp = T[k];
+          if (hasShimmer && jetPull[k] > 0.04) {
+            temp += Math.sin(shimmerPhase * 2.4 - i * 0.42 + j * 0.18) * 0.28 * Math.min(1, jetPull[k] * 2.5);
+          }
+          tempToRGB(temp, tmpRGB);
+          // Subtle 2°C architectural isotherm contour lines
+          const frac = ((temp % 2) + 2) % 2;
+          const iso = (frac < 0.06 || frac > 1.94) ? 0.88 : 1.0;
+          dst[o]     = (tmpRGB[0] * iso) | 0;
+          dst[o + 1] = (tmpRGB[1] * iso) | 0;
+          dst[o + 2] = (tmpRGB[2] * iso) | 0;
+          dst[o + 3] = (ct === 4 || ct === 5) ? 120 : (ct === 3 ? 195 : 235);
+        }
+      }
+      hmCtx.putImageData(hmImg, 0, 0);
+      hmTex.needsUpdate = true;
+    }
+
+    // 6b) Live 3D Animated Airflow Particles (165 per Split = 660 total, single draw call!)
+    const flowGroup = new THREE.Group();
+    hvacGroup.add(flowGroup);
+
+    const PART_PER_UNIT = 165;
+    const TOTAL_PARTS = PART_PER_UNIT * AC_UNITS.length;
+    const pPos = new Float32Array(TOTAL_PARTS * 3);
+    const pCol = new Float32Array(TOTAL_PARTS * 3);
+    const pMeta = [];
+    {
+      let s = 918273;
+      const fr = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+      for (let uIdx = 0; uIdx < AC_UNITS.length; uIdx++) {
+        for (let p = 0; p < PART_PER_UNIT; p++) {
+          pMeta.push({
+            uIdx,
+            phase: fr(),
+            spread: (fr() * 2 - 1),
+            laneY: (fr() * 2 - 1),
+            speed: 0.24 + fr() * 0.14,
+            wobble: fr() * Math.PI * 2,
+          });
+        }
+      }
+    }
+
+    // Soft glowing circular air-particle sprite
+    const puffTex = (() => {
+      const [c, g] = sheet(64, 64);
+      const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+      gr.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+      gr.addColorStop(0.35, 'rgba(255,255,255,0.78)');
+      gr.addColorStop(0.72, 'rgba(255,255,255,0.22)');
+      gr.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 64, 64);
+      return texture(c, false, true);
+    })();
+
+    const partGeo = new THREE.BufferGeometry();
+    partGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    partGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+    const partMat = new THREE.PointsMaterial({
+      size: 0.23,
+      map: puffTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+    const partPoints = new THREE.Points(partGeo, partMat);
+    partPoints.frustumCulled = false;
+    partPoints.renderOrder = 10;
+    flowGroup.add(partPoints);
+
+    // Trajectory evaluator shared by both particles & 3D chevron streamlines (responds to per-unit vane angle & fan)
+    function evalJet(u, t, spread, laneY, cool, out) {
+      const fanSpec = FAN_SPECS[u.fan] || FAN_SPECS.med;
+      const L = Math.min(u.reach * (0.85 + 0.18 * fanSpec.flow), unitThrowMax(u));
+      const vaneDropScale = u.vane === 'high' ? 0.55 : (u.vane === 'direct' ? 1.52 : 1.0);
+      let x, y, z;
+      if (cool) {
+        if (t <= 0.68) {
+          const f = t / 0.68;
+          const ease = 1 - Math.pow(1 - f, 1.55);
+          x = u.dx + L * ease;
+          // Coanda curve modulated by vane mode (Alto / Auto / Directo)
+          const drop = (0.18 * L * Math.pow(f, 1.35) + 0.32 * f * f) * vaneDropScale;
+          y = Math.max(0.55, u.dy - drop + laneY * (0.07 + 0.16 * f));
+          const fan = spread * (0.14 + 0.34 * L * ease);
+          z = u.dz + fan;
+          // Living 6000 fg sweeps smoothly northward into Comedor
+          if (u.curlsNorth && spread < 0.28 && f > 0.35) {
+            const nf = (f - 0.35) / 0.65;
+            z -= nf * nf * (1.85 + Math.abs(Math.min(0, spread)) * 1.95);
+          }
+        } else {
+          // Gentle recirculation curl upward toward upper zone
+          const r = (t - 0.68) / 0.32;
+          const baseEndY = Math.max(0.60, u.dy - (0.18 * L + 0.32) * vaneDropScale + laneY * 0.22);
+          x = u.dx + L * (1 - 0.36 * r * r);
+          y = baseEndY + (2.38 - baseEndY) * Math.sin(r * Math.PI * 0.5);
+          z = u.dz + spread * (0.14 + 0.34 * L) * (1 - 0.22 * r);
+          if (u.curlsNorth && spread < 0.28) {
+            z -= (1.85 + Math.abs(Math.min(0, spread)) * 1.95) * (1 + 0.38 * r);
+          }
+        }
+      } else {
+        // Heating mode: steeper downward jet toward floor, then rises by thermal buoyancy
+        if (t <= 0.54) {
+          const f = t / 0.54;
+          const ease = 1 - Math.pow(1 - f, 1.45);
+          x = u.dx + L * 0.84 * ease;
+          const drop = Math.min(1.75, (0.42 * L * Math.pow(f, 1.15) + 0.45 * f) * vaneDropScale);
+          y = Math.max(0.35, u.dy - drop + laneY * (0.06 + 0.14 * f));
+          z = u.dz + spread * (0.12 + 0.28 * L * ease);
+          if (u.curlsNorth && spread < 0.28 && f > 0.35) {
+            const nf = (f - 0.35) / 0.65;
+            z -= nf * nf * 1.5;
+          }
+        } else {
+          const r = (t - 0.54) / 0.46;
+          x = u.dx + L * (0.84 + 0.14 * Math.sin(r * Math.PI) - 0.24 * r * r);
+          y = 0.45 + 1.98 * Math.pow(r, 0.78) + laneY * 0.12;
+          z = u.dz + spread * (0.12 + 0.32 * L) * (1 + 0.12 * r);
+          if (u.curlsNorth && spread < 0.28) {
+            z -= 1.5 + 1.8 * r;
+          }
+        }
+      }
+      // x/z above are in jet space (x along the throw from u.dx, z across it around u.dz): rotate into the plan
+      const [ux, uz] = u.dir || [1, 0];
+      const a = x - u.dx, c = z - u.dz;
+      x = u.dx + a * ux - c * uz;
+      z = u.dz + a * uz + c * ux;
+      // Strictly clamp inside room walls so particles never clip into Quincho / exterior
+      out[0] = Math.max(unitXMin(u), Math.min(unitXMax(u), x));
+      out[1] = Math.max(0.22, Math.min(2.55, y));
+      out[2] = Math.max(u.zMin, Math.min(u.zMax, z));
+      return out;
+    }
+
+    // 6c) Animated 3D Directional Chevron Streamlines (legible even in Top-Down Planta view!)
+    const chevronTex = (() => {
+      const [c, g] = sheet(128, 32);
+      g.clearRect(0, 0, 128, 32);
+      g.strokeStyle = 'rgba(255,255,255,0.92)';
+      g.lineWidth = 4;
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      for (const ox of [24, 88]) {
+        g.beginPath();
+        g.moveTo(ox - 12, 5);
+        g.lineTo(ox + 8, 16);
+        g.lineTo(ox - 12, 27);
+        g.stroke();
+      }
+      const t = texture(c, true, true);
+      t.repeat.set(3.2, 1);
+      return t;
+    })();
+    const streamMatCool = new THREE.MeshBasicMaterial({
+      map: chevronTex, color: 0x00d8ff, transparent: true, opacity: 0.72,
+      side: THREE.DoubleSide, depthWrite: false,
+    });
+    const streamMatHeat = new THREE.MeshBasicMaterial({
+      map: chevronTex, color: 0xff7838, transparent: true, opacity: 0.76,
+      side: THREE.DoubleSide, depthWrite: false,
+    });
+
+    function buildRibbonGeo(u, spread, cool) {
+      const segs = 22, halfW = 0.085;
+      const pos = [], uvs = [], idx = [];
+      const pt = [0, 0, 0];
+      for (let s = 0; s <= segs; s++) {
+        const f = s / segs;
+        const t = f * (cool ? 0.66 : 0.56);
+        evalJet(u, t, spread, 0, cool, pt);
+        const w = halfW * (0.55 + 0.9 * Math.sin(f * Math.PI));
+        pos.push(pt[0], pt[1], pt[2] - w, pt[0], pt[1], pt[2] + w);
+        uvs.push(f * 1.4, 0, f * 1.4, 1);
+        if (s < segs) {
+          const a = s * 2;
+          idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(idx);
+      return geo;
+    }
+
+    const unitRibbons = AC_UNITS.map(u => {
+      const gCool = new THREE.Group();
+      const gHeat = new THREE.Group();
+      const spreads = u.curlsNorth ? [-0.72, -0.18, 0.48] : [-0.62, 0, 0.62];
+      for (const sp of spreads) {
+        const mc = new THREE.Mesh(buildRibbonGeo(u, sp, true), streamMatCool);
+        const mh = new THREE.Mesh(buildRibbonGeo(u, sp, false), streamMatHeat);
+        mc.renderOrder = mh.renderOrder = 9;
+        gCool.add(mc);
+        gHeat.add(mh);
+      }
+      flowGroup.add(gCool, gHeat);
+      return { gCool, gHeat, spreads };
+    });
+    function rebuildUnitRibbon(uIdx) {
+      const u = AC_UNITS[uIdx], rb = unitRibbons[uIdx];
+      rb.spreads.forEach((sp, si) => {
+        const mc = rb.gCool.children[si], mh = rb.gHeat.children[si];
+        if (mc) { mc.geometry.dispose(); mc.geometry = buildRibbonGeo(u, sp, true); }
+        if (mh) { mh.geometry.dispose(); mh.geometry = buildRibbonGeo(u, sp, false); }
+      });
+    }
+
+    // 6d) Floating Live Room Temperature Badges (11 interior rooms)
+    const badgeGroup = new THREE.Group();
+    hvacGroup.add(badgeGroup);
+    const roomBadges = {};
+    for (const rm of INT_ROOMS) {
+      const [bc, bg] = sheet(256, 84);
+      const bTex = new THREE.CanvasTexture(bc);
+      bTex.colorSpace = THREE.SRGBColorSpace;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: bTex, transparent: true, depthTest: false }));
+      sp.scale.set(1.52, 0.50, 1);
+      sp.position.set((rm.x0 + rm.x1) * 0.5, 2.75, (rm.z0 + rm.z1) * 0.5);
+      sp.renderOrder = 14;
+      badgeGroup.add(sp);
+      roomBadges[rm.key] = { sp, c: bc, g: bg, tex: bTex, lastTxt: '' };
+    }
+
+    function updateRoomBadges() {
+      const roofOn = $('roof') && $('roof').checked;
+      const yBadge = roofOn ? 3.72 : 2.75;
+      for (const rm of INT_ROOMS) {
+        const b = roomBadges[rm.key];
+        b.sp.position.y = yBadge;
+        const t = state.roomTemps[rm.key];
+        const tTxt = t.toFixed(1).replace('.', ',') + '°C';
+        const key = `${tTxt}_${state.mode}`;
+        if (b.lastTxt === key) continue;
+        b.lastTxt = key;
+
+        const { c, g, tex } = b;
+        const W = c.width, HH = c.height, rad = 22;
+        g.clearRect(0, 0, W, HH);
+        const col = tempToRGB(t, [0, 0, 0]);
+        const accent = `rgb(${col[0]},${col[1]},${col[2]})`;
+
+        // Rounded dark glass pill
+        g.beginPath();
+        g.moveTo(rad, 4); g.lineTo(W - rad, 4); g.quadraticCurveTo(W - 4, 4, W - 4, rad);
+        g.lineTo(W - 4, HH - rad); g.quadraticCurveTo(W - 4, HH - 4, W - rad, HH - 4);
+        g.lineTo(rad, HH - 4); g.quadraticCurveTo(4, HH - 4, 4, HH - rad);
+        g.lineTo(4, rad); g.quadraticCurveTo(4, 4, rad, 4);
+        g.closePath();
+        g.fillStyle = 'rgba(14, 22, 30, 0.88)';
+        g.fill();
+        g.lineWidth = 4;
+        g.strokeStyle = accent;
+        g.stroke();
+
+        // Status dot
+        g.beginPath();
+        g.arc(28, HH / 2, 10, 0, Math.PI * 2);
+        g.fillStyle = accent;
+        g.fill();
+
+        // Room name + live temperature
+        g.fillStyle = '#dce8f2';
+        g.font = '600 22px system-ui, "Segoe UI", sans-serif';
+        g.textAlign = 'left';
+        g.textBaseline = 'middle';
+        g.fillText(SHORT_NAME[rm.key] || rm.name, 48, HH / 2 - 14);
+
+        g.fillStyle = '#ffffff';
+        g.font = '700 28px system-ui, "Segoe UI", sans-serif';
+        g.fillText(tTxt, 48, HH / 2 + 16);
+
+        tex.needsUpdate = true;
+      }
+    }
+
+    noPick(hvacGroup);
+
+    // ---- 7. Build Upgraded Individual Split AC Control Cards & Diagnostics ----
+    const unitHost = $('hvacUnits');
+    const unitEls = {};
+    AC_UNITS.forEach((u, uIdx) => {
+      const card = document.createElement('div');
+      card.className = 'hv-unit';
+
+      const top = document.createElement('div');
+      top.className = 'hv-unit-top';
+
+      const lbl = document.createElement('label');
+      lbl.className = 'hv-unit-name';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = u.on;
+      cb.addEventListener('change', () => {
+        u.on = cb.checked;
+        state.preset = '';
+        recompute();
+      });
+      lbl.appendChild(cb);
+      lbl.appendChild(document.createTextNode(u.label));
+
+      const meta = document.createElement('span');
+      meta.className = 'hv-unit-meta';
+      const fg = document.createElement('span');
+      fg.className = 'hv-fg';
+      fg.textContent = `${u.fg} fg`;
+      const pill = document.createElement('span');
+      pill.className = 'hv-pill';
+      pill.textContent = '23,0°';
+      const focusBtn = document.createElement('button');
+      focusBtn.type = 'button';
+      focusBtn.className = 'hv-focus';
+      focusBtn.title = `Ir a ${u.label}`;
+      focusBtn.textContent = '🎯';
+      focusBtn.addEventListener('click', () => {
+        activeRoomKey = u.roomKey;
+        if ($('roomJump')) $('roomJump').value = u.roomKey;
+        syncRenderBtn();
+        jumpToRoom(u.roomKey);
+      });
+      meta.appendChild(fg);
+      meta.appendChild(pill);
+      meta.appendChild(focusBtn);
+      top.appendChild(lbl);
+      top.appendChild(meta);
+
+      const ctrl = document.createElement('div');
+      ctrl.className = 'hv-unit-ctrl';
+
+      // Individual target temperature stepper (- / 23° / +)
+      const stepper = document.createElement('div');
+      stepper.className = 'hv-stepper';
+      const btnMinus = document.createElement('button');
+      btnMinus.type = 'button'; btnMinus.textContent = '−'; btnMinus.title = 'Bajar 0,5 °C';
+      const tVal = document.createElement('span');
+      tVal.textContent = '23°';
+      const btnPlus = document.createElement('button');
+      btnPlus.type = 'button'; btnPlus.textContent = '+'; btnPlus.title = 'Subir 0,5 °C';
+      btnMinus.addEventListener('click', () => {
+        u.targetTemp = Math.max(17, Math.round((u.targetTemp - 0.5) * 2) / 2);
+        state.preset = '';
+        recompute();
+      });
+      btnPlus.addEventListener('click', () => {
+        u.targetTemp = Math.min(28, Math.round((u.targetTemp + 0.5) * 2) / 2);
+        state.preset = '';
+        recompute();
+      });
+      stepper.appendChild(btnMinus);
+      stepper.appendChild(tVal);
+      stepper.appendChild(btnPlus);
+
+      // Individual fan speed pills (Bajo / Med / Alto / Turbo)
+      const fanBox = document.createElement('div');
+      fanBox.className = 'hv-fan';
+      const fanBtns = {};
+      for (const fk of ['low', 'med', 'high', 'turbo']) {
+        const fb = document.createElement('button');
+        fb.type = 'button';
+        fb.textContent = FAN_SPECS[fk].label;
+        fb.addEventListener('click', () => {
+          u.fan = fk;
+          state.preset = '';
+          rebuildUnitRibbon(uIdx);
+          recompute();
+        });
+        fanBox.appendChild(fb);
+        fanBtns[fk] = fb;
+      }
+
+      // Individual vane / swing angle button (Auto / Alto / Directo)
+      const vaneBtn = document.createElement('button');
+      vaneBtn.type = 'button';
+      vaneBtn.className = 'hv-vane';
+      vaneBtn.title = 'Cambiar ángulo de aleta / flujo 3D';
+      vaneBtn.addEventListener('click', () => {
+        const nextIdx = (VANE_ORDER.indexOf(u.vane) + 1) % VANE_ORDER.length;
+        u.vane = VANE_ORDER[nextIdx];
+        rebuildUnitRibbon(uIdx);
+        recompute();
+      });
+
+      ctrl.appendChild(stepper);
+      ctrl.appendChild(fanBox);
+      ctrl.appendChild(vaneBtn);
+
+      card.appendChild(top);
+      card.appendChild(ctrl);
+      unitHost.appendChild(card);
+      unitEls[u.id] = { row: card, cb, pill, tVal, fanBtns, vaneBtn };
+    });
+
+    function fmtT(v) { return v.toFixed(1).replace('.', ',') + ' °C'; }
+
+    function applyPreset(name) {
+      state.preset = name;
+      const cool = state.mode === 'cool';
+      if (name === 'all') {
+        const t = cool ? 23.0 : 22.0;
+        state.setpoint = t;
+        for (const u of AC_UNITS) { u.on = true; u.targetTemp = t; u.fan = 'med'; u.vane = 'auto'; }
+      } else if (name === 'day') {
+        const t = cool ? 23.0 : 22.0;
+        state.setpoint = t;
+        for (const u of AC_UNITS) {
+          u.on = u.id !== 'dormitorio';
+          u.targetTemp = u.id === 'oficina2' && cool ? 21.5 : t;
+          u.fan = u.id === 'estar' ? 'high' : 'med';
+          u.vane = 'auto';
+        }
+      } else if (name === 'night') {
+        const t = cool ? 22.0 : 20.5;
+        state.setpoint = t;
+        for (const u of AC_UNITS) {
+          u.on = u.id === 'dormitorio';
+          u.targetTemp = t;
+          u.fan = 'low';
+          u.vane = 'high';
+        }
+      } else if (name === 'eco') {
+        const t = cool ? 24.5 : 20.0;
+        state.setpoint = t;
+        for (const u of AC_UNITS) { u.on = true; u.targetTemp = t; u.fan = 'low'; u.vane = 'auto'; }
+      } else if (name === 'off') {
+        for (const u of AC_UNITS) { u.on = false; }
+      }
+      for (let i = 0; i < AC_UNITS.length; i++) rebuildUnitRibbon(i);
+      recompute();
+    }
+
+    function updateDiagnostics() {
+      const host = $('hvacDiag');
+      const items = [];
+      const cool = state.mode === 'cool';
+      const rt = state.roomTemps;
+      const isWestSun = sunHour >= 13.5 && sunHour <= 19.5;
+
+      if (cool) {
+        if (rt.cocina > 26.5) {
+          items.push({
+            cls: rt.cocina > 28.5 ? 'crit' : 'warn',
+            txt: `Cocina (${fmtT(rt.cocina)}): carga de cocción y distancia al Split Living → subir ventilación del Living a Alto/Turbo.`,
+          });
+        }
+        if (rt.comedor > 26.0) {
+          items.push({
+            cls: rt.comedor > 28.0 ? 'crit' : 'warn',
+            txt: isWestSun
+              ? `Comedor (${fmtT(rt.comedor)}): fuerte radiación Oeste por PV1 (9 m²) → bajar cortina solar o poner Split Living en Alto.`
+              : `Comedor (${fmtT(rt.comedor)}): gran volumen abierto → mantener Split Living (6000 fg) encendido.`,
+          });
+        }
+        if (rt.oficina2 > 26.5) {
+          const u = AC_UNITS.find(x => x.id === 'oficina2');
+          items.push({
+            cls: rt.oficina2 > 28.5 ? 'crit' : 'warn',
+            txt: u.on
+              ? `Of. Walter (${fmtT(rt.oficina2)}): alta carga PC/PS5 (~900 W) → bajar setpoint individual a 21 °C o modo Alto.`
+              : `Of. Walter (${fmtT(rt.oficina2)}): PC/PS5 (~900 W) sin Split activo → encender equipo 3500 fg.`,
+          });
+        }
+        if (rt.lavadero > 26.8) {
+          items.push({
+            cls: 'warn',
+            txt: `Lavadero (${fmtT(rt.lavadero)}): ambiente de servicio sin climatización directa (ventilación pasiva).`,
+          });
+        }
+        const vestHot = Math.max(rt.vestidor, rt.bano_ppal);
+        if (vestHot > 26.8) {
+          items.push({
+            cls: vestHot > 28.5 ? 'crit' : 'warn',
+            txt: `Vestidor / Baño Ppal. (${fmtT(vestHot)}): intercambio térmico indirecto desde Dormitorio Principal.`,
+          });
+        }
+        for (const u of AC_UNITS) {
+          if (!u.on && u.id !== 'oficina2' && rt[u.roomKey] > 26.5) {
+            items.push({
+              cls: rt[u.roomKey] > 28.5 ? 'crit' : 'warn',
+              txt: `${u.label} (${fmtT(rt[u.roomKey])}): equipo apagado.`,
+            });
+          }
+        }
+        if (!items.length) {
+          items.push({ cls: 'ok', txt: 'Confort térmico homogéneo en los ambientes principales (≤ 26,5 °C).' });
+        }
+      } else {
+        // Winter heating diagnostics
+        const coldRooms = INT_ROOMS.filter(r => rt[r.key] < 18.5).sort((a, b) => rt[a.key] - rt[b.key]);
+        if (coldRooms.length) {
+          for (const rm of coldRooms.slice(0, 4)) {
+            const u = AC_UNITS.find(x => x.roomKey === rm.key);
+            const cls = rt[rm.key] < 15.5 ? 'cold' : 'warn';
+            let tip = 'sin Split directo';
+            if (u && !u.on) tip = 'equipo apagado';
+            else if (rm.key === 'comedor') tip = 'pérdida térmica en doble PV1 (cerrar cortinas pesadas)';
+            else if (rm.key === 'vestidor' || rm.key === 'bano_ppal') tip = 'aporte térmico indirecto desde Dormitorio';
+            else if (rm.key === 'lavadero' || rm.key === 'bano_serv') tip = 'ambiente de servicio sin climatización activa';
+            items.push({ cls, txt: `${SHORT_NAME[rm.key]} (${fmtT(rt[rm.key])}): ${tip}.` });
+          }
+        } else {
+          items.push({ cls: 'ok', txt: 'Calefacción equilibrada en toda la planta (≥ 18,5 °C).' });
+        }
+      }
+
+      host.innerHTML = '';
+      for (const it of items.slice(0, 4)) {
+        const div = document.createElement('div');
+        div.className = 'hv-diag-item';
+        const dot = document.createElement('span');
+        dot.className = 'hv-dot ' + it.cls;
+        const sp = document.createElement('span');
+        sp.textContent = it.txt;
+        div.appendChild(dot);
+        div.appendChild(sp);
+        host.appendChild(div);
+      }
+    }
+
+    function syncHudUI() {
+      const cool = state.mode === 'cool';
+      hud.classList.toggle('heat-mode', !cool);
+      btnToggle.classList.toggle('on', state.active);
+      btnToggle.classList.toggle('heat', state.active && !cool);
+      btnToggle.setAttribute('aria-pressed', state.active ? 'true' : 'false');
+      btnToggle.textContent = state.active
+        ? (cool ? '❄️ Aires AC: ON' : '🔥 Calefacción: ON')
+        : '❄️ Aires AC';
+
+      $('hvacTitle').textContent = cool ? '❄️ Control Aires Inverter' : '🔥 Calefacción Inverter';
+      $('hvacSub').textContent = `Ext. ${fmtT(state.extTemp)} · Sol ${fmtHour(sunHour)}`;
+      $('hvacSet').value = state.setpoint;
+      $('hvacSetTxt').textContent = `${state.setpoint.toFixed(1).replace('.0', '').replace('.', ',')} °C`;
+
+      for (const b of hud.querySelectorAll('[data-hvmode]')) {
+        b.classList.toggle('on', b.dataset.hvmode === state.mode);
+      }
+      for (const b of hud.querySelectorAll('[data-hvpreset]')) {
+        b.classList.toggle('on', !!state.preset && b.dataset.hvpreset === state.preset);
+      }
+
+      let onCnt = 0;
+      for (const u of AC_UNITS) {
+        if (u.on) onCnt++;
+        const el = unitEls[u.id];
+        el.cb.checked = u.on;
+        el.row.classList.toggle('off', !u.on);
+        const rT = state.roomTemps[u.roomKey] ?? u.targetTemp;
+        el.pill.textContent = rT.toFixed(1).replace('.', ',') + '°';
+        el.pill.style.background = rgbCss(rT);
+        el.tVal.textContent = u.targetTemp.toFixed(1).replace('.0', '').replace('.', ',') + '°';
+        for (const [fk, fb] of Object.entries(el.fanBtns)) {
+          fb.classList.toggle('on', fk === u.fan);
+        }
+        el.vaneBtn.textContent = VANE_LABELS[u.vane] || '↕ Auto';
+      }
+      $('hvacActiveCnt').textContent = `${onCnt} / ${AC_UNITS.length} ON`;
+      $('hvacAvg').textContent = fmtT(state.avgTemp);
+      $('hvacPower').textContent = `~${state.estKw.toFixed(1).replace('.', ',')} kW`;
+      if ($('hvacFgActive')) $('hvacFgActive').textContent = state.activeFg ? `${(state.activeFg / 1000).toFixed(1).replace('.0', '').replace('.', ',')}k fg` : '0 fg';
+
+      // Sync 3D layer visibility
+      hmMesh.visible = state.showMap;
+      flowGroup.visible = state.showFlow;
+      badgeGroup.visible = state.showBadges;
+      for (let i = 0; i < AC_UNITS.length; i++) {
+        unitRibbons[i].gCool.visible = AC_UNITS[i].on && cool;
+        unitRibbons[i].gHeat.visible = AC_UNITS[i].on && !cool;
+      }
+
+      updateRoomBadges();
+      updateDiagnostics();
+    }
+
+    function recompute() {
+      solveThermalField();
+      paintHeatmap(0);
+      syncHudUI();
+      if (state.active) render();
+    }
+
+    // ---- 7b. Doors: interior doors start open (the jets' design assumption), the main door closed ----
+    const roomKeyAt = (x, z) => { const r = INT_ROOMS.find(r => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1); return r ? r.key : ''; };
+    for (const dr of DOORS) {
+      const [ox, oz, ow, od] = D.openings[dr.idx], cx = ox + ow / 2, cz = oz + od / 2, ax = ow > od;
+      const sides = [-1, 1].map(sg => roomKeyAt(cx + (ax ? 0 : sg * 0.45), cz + (ax ? sg * 0.45 : 0)));
+      const nm = k => SHORT_NAME[k] || k || 'Exterior';
+      dr.label = `${dr.type} · ${dr.ext ? nm(sides[0] || sides[1]) + ' ↔ Exterior' : nm(sides[0]) + ' ↔ ' + nm(sides[1])}`;
+      const score = k => (k ? 1 : 0) + (k && k !== 'pasillo' ? 1 : 0);   // swing into a room, never into the hallway or outside
+      dr.swing = score(sides[1]) >= score(sides[0]) ? 1 : -1;
+      dr.leaf = DOOR_LEAVES.find(l => l.idx === dr.idx) || null;
+    }
+    // The 3D leaves show the door state only while this panel is active; otherwise the house keeps its closed-door look.
+    function applyDoor(dr) {
+      if (!dr.ext) for (const k of dr.cells) cellType[k] = dr.open ? 3 : 5;
+      if (dr.leaf) dr.leaf.pivot.rotation.y = state.active && dr.open ? (dr.leaf.alongX ? -dr.swing : dr.swing) * 1.48 : 0;
+    }
+    function syncDoorLeaves() {
+      for (const dr of DOORS) applyDoor(dr);
+      renderer.shadowMap.needsUpdate = true;
+    }
+    function doorsChanged() {
+      $('hvacDoorCnt').textContent = `${DOORS.filter(d => d.open).length}/${DOORS.length} abiertas`;
+      renderer.shadowMap.needsUpdate = true;
+      recompute();
+    }
+    const doorHost = $('hvacDoors');
+    for (const dr of DOORS) {
+      const lb = document.createElement('label');
+      dr.cb = document.createElement('input');
+      dr.cb.type = 'checkbox';
+      dr.cb.checked = dr.open;
+      dr.cb.addEventListener('change', () => { dr.open = dr.cb.checked; applyDoor(dr); doorsChanged(); });
+      lb.append(dr.cb, ' ' + dr.label);
+      doorHost.appendChild(lb);
+    }
+    for (const [id, open] of [['hvacDoorsOpen', true], ['hvacDoorsClose', false]]) {
+      $(id).addEventListener('click', () => {
+        for (const dr of DOORS) { dr.open = open; dr.cb.checked = open; applyDoor(dr); }
+        doorsChanged();
+      });
+    }
+    $('hvacDoorCnt').textContent = `${DOORS.filter(d => d.open).length}/${DOORS.length} abiertas`;
+
+    // ---- 8. Lightweight rAF Animation Loop (ZERO cost when OFF) ----
+    let rafId = 0, lastTs = 0, simTime = 0, lastShimmer = 0;
+    const tmpPt = [0, 0, 0];
+
+    function stepHvac(now) {
+      if (!state.active) { rafId = 0; return; }
+      rafId = requestAnimationFrame(stepHvac);
+      if (document.hidden) { lastTs = now; return; }
+      const dt = lastTs ? Math.min(0.05, (now - lastTs) / 1000) : 0.016;
+      lastTs = now;
+      simTime += dt;
+
+      // Scroll directional chevron streamlines smoothly
+      if (state.showFlow) {
+        chevronTex.offset.x = (chevronTex.offset.x - dt * 1.35) % 1;
+
+        const cool = state.mode === 'cool';
+        const posAttr = partGeo.attributes.position;
+        const colAttr = partGeo.attributes.color;
+
+        // Supply vs ambient RGB endpoints
+        const r0 = cool ? 0.08 : 1.00, g0 = cool ? 0.88 : 0.40, b0 = cool ? 1.00 : 0.16;
+
+        for (let i = 0; i < TOTAL_PARTS; i++) {
+          const m = pMeta[i];
+          const u = AC_UNITS[m.uIdx];
+          const o3 = i * 3;
+          if (!u.on) {
+            pPos[o3] = 0; pPos[o3 + 1] = -999; pPos[o3 + 2] = 0;
+            continue;
+          }
+          const fanSpd = (FAN_SPECS[u.fan] || FAN_SPECS.med).speed;
+          m.phase = (m.phase + dt * m.speed * fanSpd) % 1;
+          const t = m.phase;
+          evalJet(u, t, m.spread, m.laneY, cool, tmpPt);
+
+          // Gentle organic turbulence
+          const wob = 0.05 * t;
+          const px = tmpPt[0] + Math.cos(simTime * 2.1 + m.wobble + t * 5.0) * wob;
+          const py = tmpPt[1] + Math.sin(simTime * 2.5 + m.wobble + t * 4.2) * wob;
+          const pz = tmpPt[2] + Math.sin(simTime * 1.9 + m.wobble * 1.3 + t * 5.2) * wob;
+          pPos[o3] = px; pPos[o3 + 1] = py; pPos[o3 + 2] = pz;
+
+          // Color shifts from discharge jet color toward local thermal field temperature
+          const gk = idxAt(px, pz);
+          const localT = (gk >= 0 && cellType[gk] !== 0) ? T[gk] : u.targetTemp;
+          tempToRGB(localT, tmpRGB);
+          const blend = Math.min(1, t * 1.15);
+          const fade = t < 0.07 ? (t / 0.07) : (t > 0.86 ? (1 - t) / 0.14 : 1.0);
+          pCol[o3]     = (r0 + (tmpRGB[0] / 255 - r0) * blend) * (0.45 + 0.55 * fade);
+          pCol[o3 + 1] = (g0 + (tmpRGB[1] / 255 - g0) * blend) * (0.45 + 0.55 * fade);
+          pCol[o3 + 2] = (b0 + (tmpRGB[2] / 255 - b0) * blend) * (0.45 + 0.55 * fade);
+        }
+        posAttr.needsUpdate = true;
+        colAttr.needsUpdate = true;
+      }
+
+      // Subtle live convective shimmer on floor heatmap (~8 Hz)
+      if (state.showMap && simTime - lastShimmer > 0.12) {
+        lastShimmer = simTime;
+        paintHeatmap(simTime);
+      }
+
+      if (state.showFlow || state.showMap) render();   // nothing animates with both layers off: no full-scene redraw per frame
+    }
+
+    // ---- 9. Public Toggle Controller & Event Bindings ----
+    function setActive(on) {
+      const next = !!on;
+      if (state.active === next) return;
+      state.active = next;
+
+      if (next) {
+        if (typeof elecPlan !== 'undefined' && elecPlan && elecPlan.isActive()) elecPlan.setActive(false);
+        // In orbit mode with roof ON, auto-open roof so interior heatmap & jets are immediately visible
+        const roofCb = $('roof');
+        if (roofCb && roofCb.checked && navMode === 'orbit') {
+          state.prevRoof = true;
+          roofCb.checked = false;
+          apply();
+        } else {
+          state.prevRoof = null;
+        }
+        hvacGroup.visible = true;
+        hud.hidden = false;
+        syncDoorLeaves();
+        recompute();
+        lastTs = 0;
+        if (!rafId) rafId = requestAnimationFrame(stepHvac);
+      } else {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        hvacGroup.visible = false;
+        hud.hidden = true;
+        syncDoorLeaves();
+        if (state.prevRoof === true && $('roof') && !$('roof').checked) {
+          $('roof').checked = true;
+          state.prevRoof = null;
+          apply();
+        } else {
+          state.prevRoof = null;
+          render();
+        }
+        syncHudUI();
+      }
+    }
+
+    function setMode(mode) {
+      state.mode = mode === 'heat' ? 'heat' : 'cool';
+      const t = state.mode === 'cool' ? 23.0 : 22.0;
+      state.setpoint = t;
+      for (const u of AC_UNITS) u.targetTemp = t;
+      recompute();
+    }
+
+    btnToggle.addEventListener('click', () => setActive(!state.active));
+    $('hvacClose').addEventListener('click', () => setActive(false));
+
+    for (const b of hud.querySelectorAll('[data-hvmode]')) {
+      b.addEventListener('click', () => setMode(b.dataset.hvmode));
+    }
+    for (const b of hud.querySelectorAll('[data-hvpreset]')) {
+      b.addEventListener('click', () => applyPreset(b.dataset.hvpreset));
+    }
+    $('hvacSet').addEventListener('input', e => {
+      const val = parseFloat(e.target.value);
+      state.setpoint = val;
+      state.preset = '';
+      for (const u of AC_UNITS) u.targetTemp = val;
+      recompute();
+    });
+    $('hvacShowMap').addEventListener('change', e => { state.showMap = e.target.checked; syncHudUI(); render(); });
+    $('hvacShowFlow').addEventListener('change', e => { state.showFlow = e.target.checked; syncHudUI(); render(); });
+    $('hvacShowBadges').addEventListener('change', e => { state.showBadges = e.target.checked; syncHudUI(); render(); });
+
+    // Auto-sync when user adjusts sun hour, season, roof, or clicks Reset in main panel
+    if ($('hour')) $('hour').addEventListener('input', () => { if (state.active) recompute(); });
+    for (const b of document.querySelectorAll('.seasons button')) {
+      b.addEventListener('click', () => {
+        if (!state.active) return;
+        if (b.dataset.s === 'winter' && state.mode !== 'heat') setMode('heat');
+        else if (b.dataset.s === 'summer' && state.mode !== 'cool') setMode('cool');
+        else recompute();
+      });
+    }
+    if ($('roof')) $('roof').addEventListener('change', () => {
+      state.prevRoof = null; // user manually changed roof, don't override on close
+      if (state.active) { updateRoomBadges(); render(); }
+    });
+    if ($('reset')) $('reset').addEventListener('click', () => { if (state.active) setActive(false); });
+
+    return { setActive, isActive: () => state.active, recompute, setMode };
+  })();
+

@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Self-contained viewer; only the render gallery (render-*.jpg) and the PBR textures/HDRIs (textures/) load same-origin files. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>Casa 3D</title>
+<style>
+/*__STYLES__*/
+</style>
+<style id="fx-styles">
+#fxNotice {
+  position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 60;
+  padding: 7px 14px; border-radius: 999px; font: 600 12.5px/1.3 system-ui, sans-serif;
+  color: #fff7e6; background: rgba(32, 36, 44, .88); box-shadow: 0 4px 16px rgba(0, 0, 0, .28);
+  pointer-events: none;
+}
+</style>
+</head>
+<body>
+<canvas id="view" role="img" aria-label="Vista 3D interactiva de la casa y el terreno"></canvas>
+
+<button id="panelToggle" type="button" hidden aria-label="Abrir panel de control">☰ Menú · Casa 3D</button>
+
+<aside id="panel" aria-label="Panel de control Casa 3D">
+  <!-- Hidden compatibility checkboxes synced with the studio segmented bar -->
+  <input id="real" type="checkbox" class="st-sr-only" aria-hidden="true" tabindex="-1">
+  <input id="hq" type="checkbox" class="st-sr-only" aria-hidden="true" tabindex="-1">
+  <input id="night" type="checkbox" class="st-sr-only" aria-hidden="true" tabindex="-1">
+
+  <div class="st-head">
+    <div class="st-brand">
+      <div class="st-logo" aria-hidden="true">🏡</div>
+      <div>
+        <div class="st-title">Casa 3D</div>
+        <div class="st-sub">Exp. 721 aprobado · Villa Carlos Paz</div>
+      </div>
+    </div>
+    <button id="btnPanelCollapse" class="st-collapse" type="button" title="Ocultar menú" aria-label="Ocultar menú">«</button>
+  </div>
+
+  <div class="st-modebar">
+    <div class="st-seg" role="group" aria-label="Modo de visualización">
+      <button type="button" data-vmode="plan" class="on">📐 Plano</button>
+      <button type="button" data-vmode="real">🏡 Realista</button>
+      <button type="button" data-vmode="hq">✨ HD</button>
+    </div>
+    <button id="btnNightQuick" type="button" title="Alternar Día / Noche" aria-label="Alternar Día o Noche">☀️</button>
+  </div>
+
+  <div class="st-jumpbar">
+    <select id="roomJump" aria-label="Ir adentro de un ambiente">
+      <option value="">📍 Ir adentro de un ambiente…</option>
+      <option value="vestidor">Vestidor · 2,74 × 2,20 m (6,0 m²)</option>
+      <option value="bano_ppal">Baño Principal · 2,37 × 2,60 m (6,2 m²)</option>
+      <option value="dormitorio">Dormitorio Principal · 4,63 × 3,97 m (18,4 m²)</option>
+      <option value="oficina1">Oficina Daniela (Of. 1) · 3,04 × 3,02 m (9,2 m²)</option>
+      <option value="oficina2">Oficina Walter · 3,04 × 3,07 m (9,3 m²)</option>
+      <option value="bano_serv">Baño Servicio · 2,60 × 1,42 m (3,7 m²)</option>
+      <option value="pasillo">Pasillo · 0,99 × 7,77 m (7,7 m²)</option>
+      <option value="lavadero">Lavadero · 3,80 × 2,48 m (9,4 m²)</option>
+      <option value="cocina">Cocina · 4,91 × 1,73 m (8,4 m²)</option>
+      <option value="comedor">Comedor · 4,91 × 4,00 m (19,6 m²)</option>
+      <option value="estar">Estar · 4,91 × 2,54 m (12,5 m²)</option>
+      <option value="quincho">Quincho · 4,15 × 5,58 m (23,1 m²)</option>
+      <option value="cochera">Cochera Doble · 6,00 × 5,68 m (34,1 m²)</option>
+      <option value="deck">Deck Oeste · 2,00 × 4,07 m (8,1 m²)</option>
+    </select>
+  </div>
+
+  <div class="st-tabs" role="tablist" aria-label="Secciones de control">
+    <button type="button" class="st-tab on" data-tab="vista" role="tab" aria-selected="true"><i>🎛️</i><span>Vista</span></button>
+    <button type="button" class="st-tab" data-tab="luz" role="tab" aria-selected="false"><i>☀️</i><span>Sol y Luz</span></button>
+    <button type="button" class="st-tab" data-tab="medidas" role="tab" aria-selected="false"><i>📐</i><span>Medidas</span></button>
+    <button type="button" class="st-tab" data-tab="guia" role="tab" aria-selected="false"><i>⌨️</i><span>Guía</span></button>
+  </div>
+
+  <div class="st-body">
+    <!-- TAB 1: VISTA Y ESTRUCTURA -->
+    <section class="st-pane on" data-pane="vista">
+      <div class="st-card">
+        <div class="st-card-hd"><span>Cámara y Vistas</span><span class="st-badge">Tecla F</span></div>
+        <div class="navmodes" role="group" aria-label="Modo de cámara">
+          <button type="button" data-nav="orbit" class="on">Orbital</button>
+          <button type="button" data-nav="fp">1ª Persona (360°)</button>
+        </div>
+        <div class="st-grid2">
+          <button id="vPersp" type="button">🎥 Perspectiva</button>
+          <button id="vTop" type="button">🗺️ Planta</button>
+          <button id="vEye" type="button">🚶 Peatón</button>
+          <button id="reset" type="button">↺ Reset</button>
+        </div>
+      </div>
+
+      <div class="st-card">
+        <div class="st-card-hd"><span>Arquitectura y Capas</span></div>
+        <label class="st-swrow">
+          <span>Techo visible<small>Sol y luz interior siempre simulan techo</small></span>
+          <input id="roof" type="checkbox">
+        </label>
+        <label class="st-swrow">
+          <span>Etiquetas de aberturas</span>
+          <input id="tags" type="checkbox" checked>
+        </label>
+        <label class="st-swrow">
+          <span>Etiquetas de ambientes</span>
+          <input id="roomTags" type="checkbox" checked>
+        </label>
+        <div class="wallbar">
+          <span>Paredes:</span>
+          <div class="walls" role="group" aria-label="Visibilidad de paredes">
+            <button type="button" data-w="solid" class="on">Sólidas</button>
+            <button type="button" data-w="xray">Transp.</button>
+            <button type="button" data-w="hidden">Ocultas</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: SOL E ILUMINACIÓN -->
+    <section class="st-pane" data-pane="luz">
+      <div class="st-card">
+        <div class="st-card-hd"><span>Recorrido Solar · Córdoba</span></div>
+        <div class="sunbox">
+          <div class="sunhead"><strong id="hourTxt">15:30</strong><span id="sunInfo">Sol · Villa Carlos Paz</span></div>
+          <input id="hour" type="range" min="0" max="24" step="0.25" value="15.5" aria-label="Hora del día">
+          <div class="st-quickhours" role="group" aria-label="Horarios rápidos">
+            <button type="button" data-qhour="9">09:00</button>
+            <button type="button" data-qhour="13">13:00</button>
+            <button type="button" data-qhour="17.5">17:30</button>
+            <button type="button" data-qhour="21.5">21:30</button>
+          </div>
+          <div class="seasons" role="group" aria-label="Época del año">
+            <button type="button" data-s="summer">Verano</button>
+            <button type="button" data-s="equinox" class="on">Equinoccio</button>
+            <button type="button" data-s="winter">Invierno</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="st-card">
+        <div class="st-card-hd"><span>💡 Luces por Espacio</span><span class="st-badge warm" id="wattTxt">0 W</span></div>
+        <div class="lbtnrow" style="margin-top:0">
+          <button id="btnAllLights" type="button" class="primary">Prender todas</button>
+        </div>
+        <div class="tones" role="group" aria-label="Tono de luz">
+          <button type="button" class="warm on" data-tone="warm">Cálido (3000 K)</button>
+          <button type="button" class="cool" data-tone="cool">Frío (5000 K)</button>
+        </div>
+        <div id="spaceList"></div>
+        <div class="lfoot" id="wattMeta">LED residencial estándar (~95 lm/W) calculado por superficie de cada ambiente.</div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MEDIDAS DE HABITACIONES -->
+    <section class="st-pane mpanel" data-pane="medidas">
+      <div class="st-card">
+        <div class="st-card-hd"><span>Superficies Libres</span><span class="st-badge" id="measTotal">110,8 m² int.</span></div>
+        <div id="roomMeasList"></div>
+        <div class="lfoot">Medidas interiores libres entre caras de muros (Exp. 721 aprobado y Plano 92). Clic en un ambiente para resaltarlo en 3D.</div>
+      </div>
+    </section>
+
+    <!-- TAB 4: GUÍA Y CRÉDITOS -->
+    <section class="st-pane" data-pane="guia">
+      <div class="st-card">
+        <div class="st-card-hd"><span>Atajos y Navegación</span></div>
+        <div class="st-guide-list">
+          <div class="st-guide-row"><span>Alternar 1ª Persona / Orbital</span><span class="st-kbd">F</span></div>
+          <div class="st-guide-row"><span>Caminar / desplazar</span><span class="st-kbd">WASD / ↑↓</span></div>
+          <div class="st-guide-row"><span>Girar 360° en 1ª Persona</span><span class="st-kbd">Arrastrar / ←→</span></div>
+          <div class="st-guide-row"><span>Subir / bajar altura</span><span class="st-kbd">Q / E</span></div>
+          <div class="st-guide-row"><span>Pararse / centrar punto</span><span class="st-kbd">Doble clic</span></div>
+          <div class="st-guide-row"><span>Ficha técnica de medidas</span><span class="st-kbd">Clic objeto</span></div>
+          <div class="st-guide-row"><span>Cerrar ficha o galería</span><span class="st-kbd">Esc</span></div>
+          <div class="st-guide-row"><span>Calidad gráfica del dispositivo</span><span class="st-kbd" id="qTier">—</span></div>
+        </div>
+      </div>
+      <div class="st-card">
+        <div class="st-card-hd"><span>Datos del Proyecto</span></div>
+        <p class="hint" style="margin:0;line-height:1.45">Vivienda unifamiliar según expediente municipal aprobado (planta 1:100, planilla de aberturas, cortes y planta de techos). Lote 1.949,11 m² con relieve topográfico real del agrimensor y mosaico satelital calzado. Mobiliario, revestimientos, iluminación arquitectónica y paisajismo son propuesta de diseño.</p>
+      </div>
+    </section>
+  </div>
+</aside>
+
+<nav id="actionDock" aria-label="Herramientas principales">
+  <button id="btnRenders" type="button">🖼️ Renders</button>
+  <button id="btnHvacSim" type="button" aria-pressed="false">❄️ Aires AC</button>
+  <button id="btnElecPlan" type="button">⚡ Eléctrico / Wi-Fi</button>
+  <button id="btnFpQuick" type="button" title="Alternar cámara 1ª Persona (Tecla F)">🚶 1ª Persona</button>
+</nav>
+
+<div id="loadingOverlay" hidden role="status" aria-live="polite" aria-label="Cargando escena 3D">
+  <div class="load-card">
+    <div class="load-spinner" aria-hidden="true"></div>
+    <h3 class="load-title" id="loadTitle">Cargando Calidad HD…</h3>
+    <div class="load-step" id="loadStep">Preparando texturas PBR…</div>
+    <div class="load-track"><div class="load-fill" id="loadBarFill"></div></div>
+    <div class="load-meta"><span>Texturas PBR · Iluminación HDR</span><strong id="loadPct">0%</strong></div>
+  </div>
+</div>
+
+<aside id="inspector" hidden aria-live="polite">
+  <div class="ins-head">
+    <div>
+      <span class="ins-cat" id="insCat">Elemento</span>
+      <h3 class="ins-title" id="insTitle">—</h3>
+    </div>
+    <button id="insClose" class="ins-close" type="button" aria-label="Cerrar ficha">×</button>
+  </div>
+  <div class="ins-dims">
+    <div class="ins-dim"><small id="insWLbl">Ancho</small><strong id="insW">—</strong><em id="insWcm"></em></div>
+    <div class="ins-dim"><small id="insHLbl">Alto</small><strong id="insH">—</strong><em id="insHcm"></em></div>
+    <div class="ins-dim"><small id="insDLbl">Prof.</small><strong id="insD">—</strong><em id="insDcm"></em></div>
+  </div>
+  <div class="ins-elev"><span id="insElev">Nivel: —</span><span id="insExtra"></span></div>
+  <div class="ins-meta" id="insMeta"></div>
+</aside>
+
+<aside id="hvacHud" hidden aria-live="polite" aria-label="Control de Aires Acondicionados Inverter y Mapa Térmico">
+  <div class="hv-head">
+    <div>
+      <h3 class="hv-title" id="hvacTitle">❄️ Control Aires Inverter</h3>
+      <div class="hv-sub" id="hvacSub">Exterior 36,0 °C · Sol 15:30</div>
+    </div>
+    <button id="hvacClose" class="hv-close" type="button" aria-label="Cerrar control de aires">×</button>
+  </div>
+
+  <div class="hv-seg" role="group" aria-label="Modo climático">
+    <button type="button" data-hvmode="cool" class="cool on">❄️ Verano (Frío)</button>
+    <button type="button" data-hvmode="heat" class="heat">🔥 Invierno (Calor)</button>
+  </div>
+
+  <div class="hv-presets" role="group" aria-label="Escenas rápidas de climatización">
+    <button type="button" data-hvpreset="all" class="on" title="Encender los 4 equipos">Todos</button>
+    <button type="button" data-hvpreset="day" title="Living + Oficinas ON">Día/Ofic.</button>
+    <button type="button" data-hvpreset="night" title="Solo Dormitorio ON a 22°C">Noche</button>
+    <button type="button" data-hvpreset="eco" title="Modo Eco 24°C velocidad baja">Eco</button>
+    <button type="button" data-hvpreset="off" title="Apagar todos los equipos">Off</button>
+  </div>
+
+  <div class="hv-ctrl">
+    <div class="hv-ctrl-row">
+      <span>Sincronizar todos los equipos</span>
+      <strong id="hvacSetTxt">23 °C</strong>
+    </div>
+    <input id="hvacSet" type="range" min="17" max="28" step="0.5" value="23" aria-label="Temperatura general">
+  </div>
+
+  <div class="hv-sec">
+    <span>Control Individual · 4 Splits</span>
+    <span id="hvacActiveCnt">4 / 4 ON</span>
+  </div>
+  <div class="hv-units" id="hvacUnits"></div>
+
+  <div class="hv-sec">
+    <span>Puertas · paso de aire</span>
+    <span id="hvacDoorCnt"></span>
+  </div>
+  <div class="hv-presets" role="group" aria-label="Abrir o cerrar todas las puertas">
+    <button type="button" id="hvacDoorsOpen" title="Abrir todas las puertas">Abrir todas</button>
+    <button type="button" id="hvacDoorsClose" title="Cerrar todas las puertas">Cerrar todas</button>
+  </div>
+  <div class="hv-layers" id="hvacDoors" role="group" aria-label="Puertas abiertas"></div>
+
+  <div class="hv-layers">
+    <label><input id="hvacShowMap" type="checkbox" checked> Mapa piso</label>
+    <label><input id="hvacShowFlow" type="checkbox" checked> Flujo 3D</label>
+    <label><input id="hvacShowBadges" type="checkbox" checked> Etiquetas °C</label>
+  </div>
+
+  <div class="hv-legend" aria-label="Escala térmica en grados Celsius">
+    <div class="hv-bar"></div>
+    <div class="hv-ticks">
+      <span>18°</span><span>21°</span><span>23°</span><span>25,5°</span><span>28°</span><span>31°+</span>
+    </div>
+  </div>
+
+  <div class="hv-kpis">
+    <div class="hv-kpi"><small>Prom. int.</small><strong id="hvacAvg">—</strong></div>
+    <div class="hv-kpi"><small>Consumo</small><strong id="hvacPower">—</strong></div>
+    <div class="hv-kpi"><small>Capacidad</small><strong id="hvacFgActive">—</strong></div>
+  </div>
+
+  <div class="hv-sec"><span>Diagnóstico Térmico</span></div>
+  <div class="hv-diag" id="hvacDiag"></div>
+</aside>
+
+<aside id="elecHud" hidden role="region" aria-label="Plano eléctrico, tomas, red Cat6A y cobertura Wi-Fi">
+  <div class="eh-head">
+    <div>
+      <h3>⚡ Plano Eléctrico · Red · Wi-Fi</h3>
+      <div class="eh-sub" id="elecSub">Vista tipo plano · Hub Fibra/Wi-Fi en Oficina 1</div>
+    </div>
+    <button id="elecClose" class="eh-close" type="button" aria-label="Cerrar plano eléctrico">×</button>
+  </div>
+
+  <div class="eh-actions">
+    <button id="elecCenter" type="button" class="primary">📐 Centrar Vista Plano</button>
+    <button id="elec3d" type="button">🧊 Ver Alturas 3D</button>
+  </div>
+
+  <select id="elecRoomFilter" class="eh-filter" aria-label="Filtrar plano por ambiente">
+    <option value="">🏠 Todos los ambientes (casa completa)</option>
+    <option value="oficina1">Oficina 1 (Daniela · Hub Red/Wi-Fi)</option>
+    <option value="oficina2">Oficina Walter</option>
+    <option value="dormitorio">Dormitorio Principal</option>
+    <option value="vestidor">Vestidor</option>
+    <option value="bano_ppal">Baño Principal</option>
+    <option value="bano_serv">Baño Servicio</option>
+    <option value="pasillo">Pasillo</option>
+    <option value="lavadero">Lavadero (Tablero Principal TP)</option>
+    <option value="cocina">Cocina</option>
+    <option value="comedor">Comedor (AP2 PoE)</option>
+    <option value="estar">Estar / Living</option>
+    <option value="quincho">Quincho</option>
+    <option value="cochera">Cochera Doble (Wallbox EV)</option>
+    <option value="deck">Deck Oeste</option>
+  </select>
+
+  <div class="eh-sec"><span>Capas del plano</span><span id="elecTotalBadge">— bocas</span></div>
+  <div class="eh-layers" id="elecLayerList">
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="tablero" checked><span class="eh-swatch" style="background:#e11d48"></span> Tablero Principal (TP)</label>
+      <span class="eh-cnt" id="ec_tablero">0</span>
+    </div>
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="toma10" checked><span class="eh-swatch" style="background:#2563eb"></span> Tomas 10A + USB-C</label>
+      <span class="eh-cnt" id="ec_toma10">0</span>
+    </div>
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="toma20" checked><span class="eh-swatch" style="background:#ea580c"></span> Tomas 20A / 25A / EV 32A</label>
+      <span class="eh-cnt" id="ec_toma20">0</span>
+    </div>
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="ac" checked><span class="eh-swatch" style="background:#0891b2"></span> Circuitos Split AC (20A)</label>
+      <span class="eh-cnt" id="ec_ac">0</span>
+    </div>
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="llave" checked><span class="eh-swatch" style="background:#10b981"></span> Llaves de Luz (+1,15 m)</label>
+      <span class="eh-cnt" id="ec_llave">0</span>
+    </div>
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="net" checked><span class="eh-swatch" style="background:#9333ea"></span> Red Cat6A · Hub · Wi-Fi</label>
+      <span class="eh-cnt" id="ec_net">0</span>
+    </div>
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="cables" checked><span class="eh-swatch" style="background:#7c3aed"></span> Trazado Cañerías Cat6A</label>
+      <span class="eh-cnt" id="ec_cables">0</span>
+    </div>
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="wifi" checked><span class="eh-swatch" style="background:#0d9488"></span> Mapa Cobertura Wi-Fi</label>
+      <span class="eh-cnt" id="ec_wifi">5 GHz</span>
+    </div>
+  </div>
+
+  <div class="eh-wifi">
+    <label>
+      <input id="elecAp2" type="checkbox" checked>
+      <span>Incluir 2º AP Mesh PoE (Comedor / Quincho)</span>
+    </label>
+    <div class="eh-wifi-bar" aria-hidden="true"></div>
+    <div class="eh-wifi-scale">
+      <span>-40 Óptimo</span>
+      <span>-60 Bueno</span>
+      <span>-72 Medio</span>
+      <span>-85 Débil</span>
+    </div>
+    <div class="eh-wifi-stats" id="elecWifiStats">Calculando atenuación por muros…</div>
+  </div>
+
+  <details class="eh-summary">
+    <summary><span>📋 Cuadro de Circuitos (TP 36 mód.)</span><span id="elecCircBadge">14 circ.</span></summary>
+    <table class="eh-table" id="elecCircTable">
+      <thead><tr><th>Circuito</th><th>Cable / Prot.</th><th>Bocas</th></tr></thead>
+      <tbody id="elecCircBody"></tbody>
+    </table>
+  </details>
+
+  <div class="eh-foot">
+    <strong>Clic</strong> en cualquier símbolo del plano para ver ficha técnica (altura NPT, circuito, amperaje y uso).
+  </div>
+</aside>
+
+<svg id="compass" viewBox="-40 -40 80 80" aria-hidden="true">
+  <g id="dial">
+    <circle r="34" fill="none" stroke="#cfd7dd" stroke-width="1"/>
+    <polygon points="0,-24 -4,-12 4,-12" fill="#c9362b"/>
+    <polygon points="0,24 -4,12 4,12" fill="#9aa5ae"/>
+    <text x="0" y="-26" text-anchor="middle" font-size="10" font-weight="700" fill="#c9362b">N</text>
+    <text x="0" y="34" text-anchor="middle" font-size="9" font-weight="600" fill="#52606d">S</text>
+    <text x="29" y="3" text-anchor="middle" font-size="9" font-weight="600" fill="#52606d">E</text>
+    <text x="-29" y="3" text-anchor="middle" font-size="9" font-weight="600" fill="#52606d">O</text>
+    <circle id="sunDot" cx="0" cy="-24" r="5" fill="#f5a623" stroke="#fff" stroke-width="1.5"/>
+  </g>
+</svg>
+
+<div id="navBadge" hidden>Modo desplazamiento libre (Ctrl) · Arrastrá para moverte · Rueda para avanzar/retroceder</div>
+
+<dialog id="renderModal" aria-label="Galería de renders realistas">
+  <div class="rm-box">
+    <div class="rm-top">
+      <div class="rm-tabs" id="rmTabs"></div>
+      <div class="rm-variants" id="rmVariants" role="group" aria-label="Variante decorativa"></div>
+      <div class="rm-actions">
+        <button id="rmJump" class="rm-jump" type="button">📍 Ir a este ambiente en 3D</button>
+        <button id="rmClose" class="rm-close" type="button" aria-label="Cerrar galería" autofocus>×</button>
+      </div>
+    </div>
+    <div class="rm-stage">
+      <button id="rmPrev" class="rm-nav rm-prev" type="button" aria-label="Anterior">‹</button>
+      <img id="rmImg" alt="Render realista del ambiente" decoding="async">
+      <p id="rmOffline" class="rm-offline" role="status" hidden>Sin conexión a internet: los renders se cargan desde la web</p>
+      <button id="rmNext" class="rm-nav rm-next" type="button" aria-label="Siguiente">›</button>
+    </div>
+    <div class="rm-foot">
+      <strong id="rmTitle">—</strong>
+      <span id="rmDesc">—</span>
+    </div>
+  </div>
+</dialog>
+
+<div id="netBanner" role="status" hidden>Sin conexión a internet: los renders se cargan desde la web</div>
+
+<div id="fxNotice" role="status" hidden></div>
+<p id="error" role="alert" hidden>No se pudo iniciar WebGL en este navegador. Probá con Chrome, Edge o Firefox actualizados.</p>
+
+<script id="plan" type="application/json">__PLAN_JSON__</script>
+<script>/*__THREE__*/</script>
+<script>
+(() => {
+  'use strict';
+/*__APP__*/
+})();
+</script>
+</body>
+</html>
