@@ -1,3 +1,4 @@
+    rng('luces-exteriores');
     // ---- 5. Driveway 360° Louvered Bollards along access ramp (zone: rampa) ----
     const driveSurfY = (vx, vz) => (inDrive(vx, vz, 0.12) ? groundAt(vx, vz) + 0.042 : -1e9);
     for (const bx of [DRIVE.x0 - 0.28, DRIVE.x1 + 0.28]) {

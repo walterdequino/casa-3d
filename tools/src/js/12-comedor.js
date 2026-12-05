@@ -1,5 +1,5 @@
     // ---- 4. REALISTIC PER-ROOM INTERIOR LIGHTING (sized by m² × standard residential lux ÷ ~95 lm/W) ----
-    // 4A. COMEDOR PRINCIPAL — MESA 8 PERSONAS, 8 SILLAS, ALFOMBRA, CORTINADOS PV1 E ILUMINACIÓN ARQUITECTÓNICA (19,6 m² · h = 2,63 m)
+    // 4A. COMEDOR PRINCIPAL — MESA 8 PERSONAS, 8 SILLAS, ALFOMBRA, CORTINADOS PV1 E ILUMINACIÓN ARQUITECTÓNICA (19,6 m² · h = 2,60 m)
     // Interior exacto: x 8.479..13.389 (4,91 m), z 22.253..26.320 (4,00 m) · Doble PV1 (4,00 × 2,25 m) Oeste y Este hacia Quincho
     {
       const Z = ZONES.comedor;
@@ -15,7 +15,6 @@
       const cmCeramicDkMat = new THREE.MeshStandardMaterial({ color: 0x5c5852, roughness: 0.36, envMapIntensity: 1.05 });
       const cmAmberMat     = new THREE.MeshStandardMaterial({ color: 0xa66124, roughness: 0.10, metalness: 0.08, transparent: true, opacity: 0.74, envMapIntensity: 1.65 });
       const cmLeafMat      = new THREE.MeshStandardMaterial({ color: 0x4f6647, roughness: 0.76, envMapIntensity: 0.40 });
-      const cmAdd = (mesh, parent) => { mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh; };
 
       const tx = 10.90, tz = 23.95; // Center of Comedor between Cocina (z <= 22.25) and Living Sofa (z >= 26.02)
 
@@ -62,17 +61,17 @@
 
       // Centerpiece styling on dining table: elongated Calacatta marble tray + ceramic vases + eucalyptus + amber candles
       block(tableG, cmCalacattaMat, [tx - 0.38, tz - 0.13, 0.76, 0.26, 0.760, 0.778], 0.8);
-      const vTall = cmAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.064, 0.23, 20), cmCeramicMat), tableG);
+      const vTall = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.064, 0.23, 20), cmCeramicMat), tableG);
       vTall.position.set(tx - 0.16, 0.893, tz - 0.01);
-      const vLow = cmAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.052, 0.115, 20), cmCeramicDkMat), tableG);
+      const vLow = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.052, 0.115, 20), cmCeramicDkMat), tableG);
       vLow.position.set(tx + 0.04, 0.835, tz + 0.03);
       // Organic botanical stems emerging from tall ceramic vase
       for (const [dx, dy, dz, rad] of [[-0.03, 0.17, 0.02, 0.065], [0.04, 0.21, -0.02, 0.058], [-0.01, 0.25, 0.01, 0.050], [0.05, 0.15, 0.04, 0.048]]) {
-        const sprig = cmAdd(new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 1), cmLeafMat), tableG);
+        const sprig = addCast(new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 1), cmLeafMat), tableG);
         sprig.position.set(tx - 0.16 + dx, 0.96 + dy, tz - 0.01 + dz);
       }
       for (const [cxOff, czOff, ch] of [[0.20, -0.04, 0.092], [0.28, 0.04, 0.068]]) {
-        const cdl = cmAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.032, ch, 16), cmAmberMat), tableG);
+        const cdl = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.032, ch, 16), cmAmberMat), tableG);
         cdl.position.set(tx + cxOff, 0.778 + ch / 2, tz + czOff);
       }
       realView.add(tableG);
@@ -96,22 +95,22 @@
           [-0.20, -0.19, -0.05, 0.04], [0.20, -0.19, -0.05, -0.04],
           [-0.20,  0.19,  0.05, 0.04], [0.20,  0.19,  0.05, -0.04]
         ]) {
-          const leg = cmAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.012, 0.44, 10), cmWalnutDkMat), cg);
+          const leg = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.012, 0.44, 10), cmWalnutDkMat), cg);
           leg.position.set(lx, 0.22, lz); leg.rotation.set(tiltX, 0, tiltZ);
         }
         // Subtle under-seat matte-black cross frame + padded bouclé seat cushion (h = 0.46 m)
-        const sub = cmAdd(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.022, 0.36), cmBlackMat), cg); sub.position.set(0, 0.425, 0);
-        const seat = cmAdd(new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.068, 0.45), cmChairMat), cg); seat.position.set(0, 0.468, 0.01);
+        const sub = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.022, 0.36), cmBlackMat), cg); sub.position.set(0, 0.425, 0);
+        const seat = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.068, 0.45), cmChairMat), cg); seat.position.set(0, 0.468, 0.01);
         // Rear curved timber upright posts + wraparound upholstered backrest (y 0.56..0.81)
         for (const bx of [-0.21, 0.21]) {
-          const post = cmAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.34, 10), cmWalnutDkMat), cg);
+          const post = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.34, 10), cmWalnutDkMat), cg);
           post.position.set(bx, 0.60, -0.205); post.rotation.x = -0.10;
         }
-        const back = cmAdd(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.25, 0.065), cmChairMat), cg);
+        const back = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.25, 0.065), cmChairMat), cg);
         back.position.set(0, 0.69, -0.205); back.rotation.x = -0.11;
         // Subtle curved side wings embracing the back
         for (const sgn of [-1, 1]) {
-          const wing = cmAdd(new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.17, 0.14), cmChairMat), cg);
+          const wing = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.17, 0.14), cmChairMat), cg);
           wing.position.set(sgn * 0.215, 0.665, -0.145); wing.rotation.y = sgn * 0.22;
         }
         chairsG.add(cg);
@@ -134,7 +133,7 @@
         const pvCurtG = new THREE.Group();
         tagInfo(pvCurtG, {
           name: `Cortinado Doble Piso-Techo PV1 ${sideLbl} (Comedor)`, cat: 'Textiles · Comedor',
-          w: 0.10, h: 2.60, d: z1 - z0, y0: 0.03, y1: H,
+          w: 0.10, h: H - 0.03, d: z1 - z0, y0: 0.03, y1: H,
           notes: [
             `Riel doble embutido negro mate de ${(z1 - z0).toFixed(2).replace('.', ',')} m sobre puerta-ventana corrediza PV1 ${sideLbl}`,
             'Paños laterales recogidos en lino gris piedra (0 % obstrucción de vista y paso) + gasa blanca traslúcida lateral'
@@ -144,7 +143,7 @@
         // Gathered blackout linen drapes parked cleanly on North and South edges of each 4 m opening
         for (const [cz0, cz1] of [[z0 + 0.04, z0 + 0.36], [z1 - 0.36, z1 - 0.04]]) {
           for (let cz = cz0; cz <= cz1; cz += 0.068) {
-            const fold = cmAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, H - 0.06, 10), cmCurtainMat), pvCurtG);
+            const fold = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, H - 0.06, 10), cmCurtainMat), pvCurtG);
             fold.position.set(xFold, (H - 0.03) / 2, cz);
           }
           // Subtle sheer veil slightly extending from gathered edge so center glass remains crystal clear

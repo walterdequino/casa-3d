@@ -1,5 +1,6 @@
+  rng('quincho-deck');
   // ---- realistic view: fixed fittings the plan draws (footprints from the sheet; heights and finishes after the owner's renders) ----
-  if (D.fittings) {
+  {
     const F = D.fittings, BLACK = 0x0c0d0e, SLAB = 0x1a1918, IRON = 0x050506;          // linear tints / shared constants
     const under = Math.min(...D.roof.map(r => r[4]));                                   // underside of the quincho roof (+2.56 m)
     const [cx, cz, cw, cd] = F.counter, [gx, gz, gw, gd] = F.grill, [fx, fz, fr] = F.flue;

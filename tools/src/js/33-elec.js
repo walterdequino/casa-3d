@@ -369,31 +369,56 @@
   }
 
   // ============================================================================
-  // ELECTRICAL PLAN (power only): TP, TS, pilar, circuits C1-C15 + CFV, outlets, split feeds, switches, ceiling boxes
+  // ELECTRICAL PLAN (power only): TP, TS, pilar, circuits C1-C16 + CFV, outlets, split feeds, switches, ceiling boxes
   // ============================================================================
   const elecPlan = (() => {
     const btn = $('btnElecPlan'), hud = $('elecHud');
     if (!btn || !hud) return { setActive() {}, isActive: () => false };
 
-    // Circuit directory for the TP panelboard summary table (phase noted where a single-phase load was assigned one)
+    // Circuit directory for the TP panelboard summary table. ph: phase, assigned to balance the three and to keep the
+    // daytime loads on L1, the single-phase solar inverter's phase. va: design demand. General circuits (gen) by
+    // AEA 90364-7-771: IUG 150 VA per outlet × 0,66 (15 outlets assumed), TUG 2.200 VA, TUE 3.300 VA; dedicated loads at
+    // rated power (splits: frigorías × 1,163 / COP 3,3 as in 32-hvac.js; pump input: ESTIMATE). mod: DIN modules when not
+    // a bipolar breaker (2); the boiler and the hob carry a 4P breaker + 4P RCD, the pump and the solar feed a 2P + 2P.
     const CIRCUITS = [
-      { id: 'C1',  name: 'Iluminación Privada',     spec: '1,5 mm² · C10A' },
-      { id: 'C2',  name: 'Iluminación Social',      spec: '1,5 mm² · C10A' },
-      { id: 'C3',  name: 'Ilum. Quincho/Cochera',   spec: '1,5 mm² · C10A' },
-      { id: 'C4',  name: 'Tomas Uso Gral Privada',  spec: '2,5 mm² · C16A' },
-      { id: 'C5',  name: 'Tomas Uso Gral Social',   spec: '2,5 mm² · C16A' },
-      { id: 'C6',  name: 'Heladera Exclusivo',      spec: '2,5 mm² · C16A' },
-      { id: 'C7',  name: 'Cocina Mesada / Lavavaj.',spec: '4,0 mm² · C20A' },
-      { id: 'C8',  name: 'Anafe Inducción 4Z',      spec: '6,0 mm² · C32A' },
-      { id: 'C9',  name: 'Torre Horno + Microondas',spec: '4,0 mm² · C20A' },
-      { id: 'C10', name: 'Lavadero + Baños GFCI',   spec: '2,5 mm² · C20A' },
-      { id: 'C11', name: 'Quincho + Deck IP55',     spec: '2,5 mm² · C20A' },
-      { id: 'C12', name: 'Aires Split AC (×4)',     spec: '4× 2,5–4 · C20A' },
-      { id: 'C13', name: 'Tomas Cochera IP55',      spec: '2,5 mm² · C20A' },
-      { id: 'C14', name: 'Caldera Eléctrica 10 kW 3F', spec: '4×4 mm² · 4P C20A + ID' },
-      { id: 'C15', name: 'Bomba ½ HP Cisterna (L2)', spec: '2,5 mm² · C10A + ID' },
-      { id: 'CFV', name: 'Tablero Solar TS (L1)',   spec: '2×6 mm² · 2P C32A + ID' },
+      { id: 'C1',   ph: 'L2', gen: 1, va: 1485, name: 'Iluminación Privada',      spec: '1,5 mm² · C10A' },
+      { id: 'C2',   ph: 'L2', gen: 1, va: 1485, name: 'Iluminación Social',       spec: '1,5 mm² · C10A' },
+      { id: 'C3',   ph: 'L3', gen: 1, va: 1485, name: 'Ilum. Quincho/Cochera',    spec: '1,5 mm² · C10A' },
+      { id: 'C4',   ph: 'L2', gen: 1, va: 2200, name: 'Tomas Uso Gral Privada',   spec: '2,5 mm² · C16A' },
+      { id: 'C5',   ph: 'L3', gen: 1, va: 2200, name: 'Tomas Uso Gral Social',    spec: '2,5 mm² · C16A' },
+      { id: 'C6',   ph: 'L1', gen: 1, va: 2200, name: 'Heladera Exclusivo',       spec: '2,5 mm² · C16A' },
+      { id: 'C7',   ph: 'L2', gen: 1, va: 3300, name: 'Cocina Mesada / Lavavaj.', spec: '4,0 mm² · C20A' },
+      { id: 'C8',   ph: 'L2+L3', va: 7200, mod: 8, name: 'Anafe Inducción 4Z 7,2 kW (2 fases)', spec: '4×4 mm² · 4P C20A + ID' },
+      { id: 'C9',   ph: 'L2', gen: 1, va: 3300, name: 'Torre Horno + Microondas', spec: '4,0 mm² · C20A' },
+      { id: 'C10',  ph: 'L3', gen: 1, va: 3300, name: 'Lavadero + Baños GFCI',    spec: '2,5 mm² · C20A' },
+      { id: 'C11',  ph: 'L3', gen: 1, va: 3300, name: 'Quincho + Deck IP55',      spec: '2,5 mm² · C20A' },
+      { id: 'C12a', ph: 'L1', va: 2100, name: 'Split Living 6000 fg',             spec: '4,0 mm² · C20A' },
+      { id: 'C12b', ph: 'L1', va: 1250, name: 'Split Dormitorio 3500 fg',         spec: '2,5 mm² · C20A' },
+      { id: 'C12c', ph: 'L1', va: 1250, name: 'Split Oficina Daniela 3500 fg',    spec: '2,5 mm² · C20A' },
+      { id: 'C12d', ph: 'L1', va: 1250, name: 'Split Oficina Walter 3500 fg',     spec: '2,5 mm² · C20A' },
+      { id: 'C13',  ph: 'L3', gen: 1, va: 3300, name: 'Tomas Cochera IP55',       spec: '2,5 mm² · C20A' },
+      { id: 'C14',  ph: '3F', va: 10000, mod: 8, name: 'Caldera Eléctrica 10 kW', spec: '4×4 mm² · 4P C20A + ID' },
+      { id: 'C15',  ph: 'L2', va: 550, mod: 4, name: 'Bomba ½ HP Cisterna',       spec: '2,5 mm² · C10A + ID' },
+      { id: 'C16',  ph: 'L1', gen: 1, va: 2200, name: 'Tomas Oficinas',           spec: '2,5 mm² · C16A' },
+      { id: 'CFV',  ph: 'L1', va: 0, mod: 4, name: 'Tablero Solar TS',            spec: '2×6 mm² · 2P C32A + ID' },
     ];
+    // Design current per phase, A at 220 V: general circuits × 0,7 (AEA simultaneity for the top electrification grade),
+    // dedicated loads in full. shed: with the proposed priority relay the boiler waits while the hob draws, so a phase
+    // sees the larger of the two and not their sum.
+    const IGA = 40;
+    const demand = shed => ['L1', 'L2', 'L3'].map(p => {
+      let gen = 0, ded = 0, hob = 0, boil = 0;
+      for (const c of CIRCUITS) {
+        if (c.ph !== '3F' && !c.ph.includes(p)) continue;
+        const va = c.va / (c.ph === '3F' ? 3 : c.ph.split('+').length);
+        if (c.id === 'C8') hob = va; else if (c.id === 'C14') boil = va; else if (c.gen) gen += va; else ded += va;
+      }
+      return (0.7 * gen + ded + (shed ? Math.max(hob, boil) : hob + boil)) / 220;
+    });
+    // Board size: IGA 4P (4) + SPD 3F+N (4) + one 2P RCD per phase (6) + priority relay and its contactor (3) + the
+    // circuits, plus 20 % spare (AEA), rounded up to a standard enclosure
+    const TP_USED = 17 + CIRCUITS.reduce((s, c) => s + (c.mod || 2), 0);
+    const TP_MODS = [36, 48, 54, 72, 96, 120, 144].find(m => m >= 1.2 * TP_USED);
 
     // ---- Electrical inventory (power) ----
     // Coordinates verified against ROOM_BOUNDS, D.openings & 3D furniture in tools/src/js/.
@@ -404,9 +429,9 @@
       {
         id: 'tp_main', room: 'lavadero', cat: 'tablero', code: 'TP', circ: 'C1',
         x: 12.26, z: 19.02, y: 1.55, face: 'west', dx: -0.22, dz: -0.05, size: 0.56,
-        box: [0.42, 0.54, 0.14],
-        title: 'Tablero Principal (TP) · 36 Módulos DIN',
-        spec: `IGA 4P 40A (trifásico 3×380/220 V) · 2× ID 40A/30mA Clase A + ID 4P 25A/30mA caldera + ID 2P 25A/30mA bomba + ID 2P 40A/30mA solar · SPD Tipo 2 · ${CIRCUITS.length} térmicas · Acometida 4×10 mm² + PAT < 5 Ω`,
+        box: [0.55, 0.80, 0.14],
+        title: `Tablero Principal (TP) · ${TP_MODS} Módulos DIN`,
+        spec: `IGA 4P 40A (trifásico 3×380/220 V) · 3× ID 2P 40A/30mA Clase A (uno por fase) + ID 4P 25A/30mA caldera + ID 4P 25A/30mA anafe + ID 2P 25A/30mA bomba + ID 2P 40A/30mA solar · SPD Tipo 2 · ${CIRCUITS.length} circuitos (térmicas bipolares; tetrapolares en caldera y anafe) · relé de prioridad caldera/anafe (propuesta) · ${TP_USED} módulos ocupados + 20 % de reserva · Acometida 4×10 mm² + PAT < 5 Ω`,
         use: 'Centro de distribución en muro Este de Lavadero (eje geométrico de cargas: Cocina, Oficinas, Dormitorio, Living y Cochera, oculto de zona social).'
       },
 
@@ -416,7 +441,7 @@
         x: 11.50, z: 17.86, y: 1.60, face: 'south', dx: 0.12, dz: 0.34, size: 0.54,
         box: [0.20, 0.30, 0.12],
         title: 'Caldera Eléctrica Dual 10 kW · Seccionador 4P + Bornera (Circuito Exclusivo C14 Trifásico)',
-        spec: 'Circuito EXCLUSIVO C14 · 4×4 mm² + PE 4 mm² (AEA 90364-7-771, cañería embutida: admite ~28 A) · Térmica 4P C20A + Diferencial 4P 25A/30mA Clase A en el TP · 10 kW = 15 A por fase (3 × 380 V) · el quincho (M3) nunca calienta junto con la casa: válvula de zona con prioridad casa',
+        spec: 'Circuito EXCLUSIVO C14 · 4×4 mm² + PE 4 mm² (AEA 90364-7-771, cañería embutida: admite ~28 A) · Térmica 4P C20A + Diferencial 4P 25A/30mA Clase A en el TP · 10 kW = 15 A por fase (3 × 380 V) · propuesta: relé de prioridad (contactor en C14 comandado por un relé de corriente en C8) para que la caldera espere mientras el anafe consume; la losa tiene horas de inercia y no se nota · el quincho (M3) nunca calienta junto con la casa: válvula de zona con prioridad casa',
         use: 'Dentro del módulo técnico del placard Norte del Lavadero, al lado de la caldera (fondo del módulo, libre de V2 y del TP) · ≈ 3 m de cable por cielorraso desde el TP · termostatos y sonda exterior por cable de baja tensión.'
       },
       // === PILAR DE LUZ (esquina SO del lote sobre la L.M., ya construido según las fotos) ===
@@ -445,36 +470,36 @@
         box: [0.16, 0.20, 0.10],
         title: 'Alimentación Bomba ½ HP + Presscontrol (caja estanca junto a la bomba)',
         spec: 'Circuito exclusivo C15 · 3×2,5 mm² (L2 + N + PE) ≈ 16 m: cielorraso, baja por el muro Oeste del Lavadero y sigue enterrado en caño · térmica 2P C10A + ID 2P 25A/30mA en el TP, en la fase L2 (la caldera reparte en las tres) · caja estanca IP65 con seccionador',
-        use: 'Bomba periférica ½ HP (0,37 kW) con presscontrol (ver plano sanitario) · con la reserva B la bomba va al sótano técnico Norte y el circuito la sigue.'
+        use: 'Bomba periférica ½ HP (0,37 kW) con presscontrol (ver plano sanitario) · no está en un circuito de respaldo: en un corte de luz no hay bombeo · con la reserva B la bomba va al sótano técnico Norte y el circuito la sigue.'
       },
       // === OFICINA 1 (DANIELA) ===
       {
-        id: 'of1_desk_w', room: 'oficina1', cat: 'toma10', code: 'T3', circ: 'C4',
+        id: 'of1_desk_w', room: 'oficina1', cat: 'toma10', code: 'T3', circ: 'C16',
         x: 14.55, z: 12.60, y: 0.45, face: 'south', dx: -0.08, dz: 0.28,
         title: 'Toma Triple 10A Bajo Escritorio (Oficina Daniela)',
-        spec: 'Circuito C4 · 2,5 mm² · 10A (3 módulos)',
+        spec: 'Circuito C16 · 2,5 mm² · 10A (3 módulos)',
         use: 'Computadora / notebook dock, monitores e impresora.'
       },
       {
-        id: 'of1_desk_e', room: 'oficina1', cat: 'toma10', code: 'T2+U', circ: 'C4',
+        id: 'of1_desk_e', room: 'oficina1', cat: 'toma10', code: 'T2+U', circ: 'C16',
         x: 15.72, z: 12.60, y: 0.90, face: 'south', dx: 0.10, dz: 0.28,
         title: 'Toma Doble 10A + USB-C 45W (Oficina Daniela)',
-        spec: 'Circuito C4 · 2,5 mm² · 10A + cargador USB-C PD integrado',
+        spec: 'Circuito C16 · 2,5 mm² · 10A + cargador USB-C PD integrado',
         use: 'Sobre/junto a escritorio para carga rápida de notebook, celular y lámpara.'
       },
       {
-        id: 'of1_aux_s', room: 'oficina1', cat: 'toma10', code: 'T2', circ: 'C4',
+        id: 'of1_aux_s', room: 'oficina1', cat: 'toma10', code: 'T2', circ: 'C16',
         x: 15.30, z: 15.57, y: 0.35, face: 'north', dx: 0, dz: -0.24,
         title: 'Toma Doble 10A Auxiliar Sur (Oficina Daniela)',
-        spec: 'Circuito C4 · 2,5 mm² · 10A',
+        spec: 'Circuito C16 · 2,5 mm² · 10A',
         use: 'Zona sillón de lectura / lámpara de pie / TV o monitor auxiliar.'
       },
       {
-        id: 'of1_ac', room: 'oficina1', cat: 'ac', code: 'AC', circ: 'C12',
+        id: 'of1_ac', room: 'oficina1', cat: 'ac', code: 'AC', circ: 'C12c',
         x: 13.60, z: 15.14, y: 2.30, face: 'east', dx: 0.30, dz: 0.02,
-        title: 'Circuito Split Inverter 3000–3500 fg (Oficina Daniela)',
-        spec: 'Circuito dedicado C12 · 2,5 mm² · Térmica C20A · Preinstalación sobre P3',
-        use: 'Alimentación superior oculta para Split Inverter sobre puerta P3 (cañería a azotea).'
+        title: 'Circuito Split Inverter 3500 fg (Oficina Daniela)',
+        spec: 'Circuito dedicado C12c · 2,5 mm² · Térmica C20A · Preinstalación sobre P3',
+        use: 'Alimentación superior oculta para Split Inverter 3500 fg sobre puerta P3 (cañería a azotea).'
       },
       {
         id: 'of1_sw', room: 'oficina1', cat: 'llave', code: 'L2', circ: 'C1',
@@ -486,52 +511,52 @@
 
       // === OFICINA WALTER (OFICINA 2) ===
       {
-        id: 'of2_ups', room: 'oficina2', cat: 'toma10', code: 'UPS', circ: 'C4',
+        id: 'of2_ups', room: 'oficina2', cat: 'toma10', code: 'UPS', circ: 'C16',
         x: 13.60, z: 15.84, y: 1.85, face: 'east', dx: 0.26, dz: -0.02,
         title: 'Toma Doble 10A + UPS del Rack de Red (Oficina Walter)',
-        spec: 'Circuito C4 · 2,5 mm² · 10A · Protección sobretensión',
+        spec: 'Circuito C16 · 2,5 mm² · 10A · Protección sobretensión',
         use: 'Al lado del rack de red del muro Oeste (+1,85 m): UPS para ONT de fibra, router Wi-Fi principal y switch PoE (ver plano de Red / Wi-Fi).'
       },
       {
-        id: 'of2_pc1', room: 'oficina2', cat: 'toma10', code: 'T3', circ: 'C4',
+        id: 'of2_pc1', room: 'oficina2', cat: 'toma10', code: 'T3', circ: 'C16',
         x: 14.12, z: 15.75, y: 0.45, face: 'south', dx: -0.05, dz: 0.28,
         title: 'Toma Triple 10A Torre PC Izquierda (Oficina Walter)',
-        spec: 'Circuito C4 · 2,5 mm² · 10A (3 módulos · apto UPS)',
+        spec: 'Circuito C16 · 2,5 mm² · 10A (3 módulos · apto UPS)',
         use: 'Torre PC 1, fuente y UPS bajo pedestal izquierdo del escritorio 2,55 m.'
       },
       {
-        id: 'of2_mid', room: 'oficina2', cat: 'toma10', code: 'T3', circ: 'C4',
+        id: 'of2_mid', room: 'oficina2', cat: 'toma10', code: 'T3', circ: 'C16',
         x: 14.92, z: 15.75, y: 0.45, face: 'south', dx: -0.10, dz: 0.28,
         title: 'Toma Triple 10A + USB-C Monitores 3×24" (Oficina Walter)',
-        spec: 'Circuito C4 · 2,5 mm² · 10A (3 módulos)',
+        spec: 'Circuito C16 · 2,5 mm² · 10A (3 módulos)',
         use: 'Alimentación de 3 monitores 24", hub USB, parlantes de estudio e iluminación escritorio.'
       },
       {
-        id: 'of2_pc2', room: 'oficina2', cat: 'toma10', code: 'T3', circ: 'C4',
+        id: 'of2_pc2', room: 'oficina2', cat: 'toma10', code: 'T3', circ: 'C16',
         x: 16.05, z: 15.75, y: 0.45, face: 'south', dx: 0.05, dz: 0.28,
         title: 'Toma Triple 10A Torre PC Derecha (Oficina Walter)',
-        spec: 'Circuito C4 · 2,5 mm² · 10A (3 módulos)',
+        spec: 'Circuito C16 · 2,5 mm² · 10A (3 módulos)',
         use: 'Torre PC 2 y periféricos bajo pedestal derecho del escritorio.'
       },
       {
-        id: 'of2_tv', room: 'oficina2', cat: 'toma10', code: 'T3', circ: 'C4',
+        id: 'of2_tv', room: 'oficina2', cat: 'toma10', code: 'T3', circ: 'C16',
         x: 15.10, z: 18.77, y: 1.15, face: 'north', dx: -0.10, dz: -0.26,
         title: 'Toma Triple 10A TV 65" OLED + PS5 + Soundbar',
-        spec: 'Circuito C4 · 2,5 mm² · +1,15 m tras TV + caño pasacables Ø 50 mm a rack (+0,42 m)',
+        spec: 'Circuito C16 · 2,5 mm² · +1,15 m tras TV + caño pasacables Ø 50 mm a rack (+0,42 m)',
         use: 'TV 65" OLED, PlayStation 5, soundbar y tira LED rack flotante sin cables a la vista.'
       },
       {
-        id: 'of2_shelf', room: 'oficina2', cat: 'toma10', code: 'T2', circ: 'C4',
+        id: 'of2_shelf', room: 'oficina2', cat: 'toma10', code: 'T2', circ: 'C16',
         x: 13.59, z: 16.92, y: 0.35, face: 'east', dx: 0.24, dz: 0,
         title: 'Toma Doble 10A Estantería / Puff Oeste',
-        spec: 'Circuito C4 · 2,5 mm² · 10A',
+        spec: 'Circuito C16 · 2,5 mm² · 10A',
         use: 'Carga en zona lectura/puff + alimentación LED estantería flotante Oeste.'
       },
       {
-        id: 'of2_ac', room: 'oficina2', cat: 'ac', code: 'AC', circ: 'C12',
+        id: 'of2_ac', room: 'oficina2', cat: 'ac', code: 'AC', circ: 'C12d',
         x: 13.59, z: 18.30, y: 2.30, face: 'east', dx: 0.30, dz: 0.02,
         title: 'Circuito Split Inverter Grafito 3500 fg (Oficina Walter)',
-        spec: 'Circuito dedicado C12 · 2,5 mm² · Térmica C20A · Sobre P3',
+        spec: 'Circuito dedicado C12d · 2,5 mm² · Térmica C20A · Sobre P3',
         use: 'Unidad interior Split Grafito 3500 fg a +2,20..2,49 m (condensadora en azotea).'
       },
       {
@@ -572,10 +597,10 @@
         use: 'Aspiradora, humidificador o cargador auxiliar en circulación Oeste.'
       },
       {
-        id: 'dor_ac', room: 'dormitorio', cat: 'ac', code: 'AC', circ: 'C12',
+        id: 'dor_ac', room: 'dormitorio', cat: 'ac', code: 'AC', circ: 'C12b',
         x: 12.44, z: 11.06, y: 2.30, face: 'east', dx: 0.28, dz: 0.05,
         title: 'Circuito Split Inverter 3500 fg (Dormitorio Principal)',
-        spec: 'Circuito dedicado C12 · 2,5 mm² · Térmica C20A · Pared Oeste pie de cama',
+        spec: 'Circuito dedicado C12b · 2,5 mm² · Térmica C20A · Pared Oeste pie de cama',
         use: 'Alimentación Split 3500 fg ultra silencioso (+2,18..2,48 m · condensadora en azotea).'
       },
       {
@@ -738,17 +763,17 @@
         use: 'Procesadora, batidora, licuadora o pava eléctrica.'
       },
       {
-        id: 'coc_induc', room: 'cocina', cat: 'toma20', code: '25A', circ: 'C8',
+        id: 'coc_induc', room: 'cocina', cat: 'toma20', code: '2F', circ: 'C8',
         x: 11.14, z: 20.47, y: 0.55, face: 'south', dx: -0.04, dz: 0.28, size: 0.44,
         title: 'Circuito Exclusivo Anafe Inducción 4 Zonas (7,2 kW)',
-        spec: 'Circuito EXCLUSIVO C8 · Cable 6,0 mm² · Térmica C32A · Bornera directa 32A',
+        spec: 'Circuito EXCLUSIVO C8 · en una sola fase 7,2 kW serían 32,7 A, el límite de una C32A: conexión en 2 fases (L2 + L3 + N), 16,4 A por fase · 4×4 mm² (2F + N + PE) · Térmica tetrapolar C20A + ID 4P 25A/30mA · Bornera directa · confirmar en la ficha del anafe que admite 2 fases; si es solo monofásico, limitar su potencia desde el menú al calibre del circuito',
         use: 'Alimentación dedicada bajo mesada para anafe vitrocerámico/inducción 4 zonas.'
       },
       {
         id: 'coc_hood', room: 'cocina', cat: 'toma20', code: '20A', circ: 'C7',
         x: 11.14, z: 20.47, y: 2.18, face: 'south', dx: 0.26, dz: 0.62,
         title: 'Toma Oculta Campana Extractora 90 cm (Cocina)',
-        spec: 'Circuito C7 · 2,5 mm² · +2,18 m oculto dentro de alacena extractora',
+        spec: 'Circuito C7 · 4,0 mm² · +2,18 m oculto dentro de alacena extractora',
         use: 'Motor campana 600 m³/h y sus 2 focos LED de trabajo.'
       },
       {
@@ -819,11 +844,11 @@
         use: 'Consola recibidor, difusor/cargador y retroiluminación del espejo vertical cápsula.'
       },
       {
-        id: 'est_ac', room: 'estar', cat: 'ac', code: 'AC', circ: 'C12',
+        id: 'est_ac', room: 'estar', cat: 'ac', code: 'AC', circ: 'C12a',
         x: 10.66, z: 28.81, y: 2.30, face: 'north', dx: 0.10, dz: -0.30, size: 0.44,
-        title: 'Circuito Split Inverter 5500–6000 fg (Living-Comedor)',
-        spec: 'Circuito dedicado C12 · Cable 4,0 mm² · Térmica C25A · Sobre muro TV Sur',
-        use: 'Split Inverter 5500–6000 fg (+2,18..2,50 m) cubriendo todo el Estar y Comedor.'
+        title: 'Circuito Split Inverter 6000 fg (Living-Comedor)',
+        spec: 'Circuito dedicado C12a · Cable 4,0 mm² · Térmica C20A · Sobre muro TV Sur',
+        use: 'Split Inverter 6000 fg (+2,18..2,50 m) cubriendo todo el Estar y Comedor.'
       },
       {
         id: 'est_sw', room: 'estar', cat: 'llave', code: 'L3', circ: 'C2',
@@ -906,7 +931,12 @@
     ];
 
     $('elecCircBadge').textContent = `${CIRCUITS.length} circ.`;
-    return pointPlan({
+    $('elecTpMods').textContent = TP_MODS;
+    const amps = a => a.map(v => Math.round(v)).join(' · '), dFree = demand(false), dShed = demand(true);
+    $('elecDemand').textContent = `Demanda de cálculo por fase L1 · L2 · L3 (estimación con el criterio de AEA 90364-7-771: usos generales × 0,7 + cargas fijas a potencia nominal): ${amps(dFree)} A. `
+      + `Con relé de prioridad (propuesta: la caldera espera mientras el anafe consume): ${amps(dShed)} A. `
+      + (Math.max(...dShed) > IGA ? `Supera el IGA 4P ${IGA}A previsto: la potencia a contratar, el IGA y la acometida los define el instalador con su cálculo, o se suma un gestor de cargas.` : `Entra en el IGA 4P ${IGA}A.`);
+    const plan = pointPlan({
       btn, hud, id: 'elec', cnt: 'ec', flag: 'isElec', plan: 'Plano Eléctrico', unit: 'bocas', points: ELEC_POINTS,
       cats: ['tablero', 'toma10', 'toma20', 'ac', 'llave', 'techo'],
       onRefresh(perCirc, room) {
@@ -916,7 +946,7 @@
           const n = perCirc[c.id] || 0;
           if (room && n === 0) continue;
           const tr = document.createElement('tr');
-          tr.innerHTML = `<td><strong>${c.id}</strong> ${c.name}</td><td>${c.spec}</td><td>${n || '—'}</td>`;
+          tr.innerHTML = `<td><strong>${c.id}</strong> ${c.name}</td><td>${c.ph} · ${c.spec}</td><td>${n || '—'}</td>`;
           tbody.appendChild(tr);
         }
         // The ACS heating element is not a TP circuit: the inverter's GEN port feeds it with solar surplus
@@ -924,4 +954,10 @@
           '<tr><td><strong>GEN</strong> Resistencia ACS 2 kW</td><td>Puerto GEN del inversor, en el TS (sin térmica en el TP)</td><td>—</td></tr>');
       }
     });
+    plan.summary = () => {
+      const [a1, a2, a3] = dFree, [s1, s2, s3] = dShed;
+      return { elecBocas: ELEC_POINTS.length, elecCircuits: CIRCUITS.length, elecTpModules: TP_MODS, elecIgaA: IGA,
+        elecDemandL1A: a1, elecDemandL2A: a2, elecDemandL3A: a3, elecDemandShedL1A: s1, elecDemandShedL2A: s2, elecDemandShedL3A: s3 };
+    };
+    return plan;
   })();

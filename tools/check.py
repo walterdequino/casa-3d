@@ -1,4 +1,4 @@
-"""Chequeo automático del visor: capturas contra referencias, draw calls por vista y cero errores de consola.
+"""Chequeo automático del visor: capturas contra referencias, draw calls por vista, resumen numérico y cero errores de consola.
 
 Uso:
   python -I tools/check.py                     compara cada vista con tools/ref/<vista>.png
@@ -7,6 +7,10 @@ Uso:
   python -I tools/check.py --tol 2             % máximo de píxeles distintos (más de 16 niveles); por defecto 1
 Compila el visor en tools/out/check/check.html y lo abre en Edge sin ventana, con WebGL por software
 (SwiftShader: mismo resultado en cualquier PC). Las capturas nuevas y los mapas de diferencias quedan en tools/out/check/.
+La vista demo_day abre la demo anónima (la compila tools/demo.py en la carpeta de salida) y mobile usa una pantalla de 390×844.
+Si la página expone window.__casaSummary(), la vista plan además compara sus números con tools/ref/summary.json
+(SUMMARY_TOL: diferencia relativa admitida) y deja los medidos en tools/out/check/summary.json; --update reescribe la referencia.
+Variables: CHECK_OUT (otra carpeta de salida, para correr dos chequeos a la vez) y CHECK_REF (otra carpeta de referencias).
 Requiere Microsoft Edge o Chrome (variable EDGE con la ruta si no lo encuentra), Pillow y tools/out/exp_data.json.
 El presupuesto de draw calls de cada vista está en VIEWS: si un cambio lo supera a propósito, subilo ahí.
 """
@@ -14,14 +18,16 @@ import base64, functools, http.server, json, os, shutil, socket, struct, subproc
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get("CHECK_OUT") or os.path.join(TOOLS, "out", "check")   # CHECK_OUT: separate folder for parallel runs
-REF = os.path.join(TOOLS, "ref")
-W, H = 1280, 800
-REF_SIZE = (640, 400)            # references are stored at half size to keep the repo light
+REF = os.environ.get("CHECK_REF") or os.path.join(TOOLS, "ref")
+W, H = 1280, 800                 # references are stored at half size to keep the repo light
+SUMMARY_TOL = 0.01               # numbers of __casaSummary(): relative difference allowed against ref/summary.json
+SOFT_GL = ("--use-angle=swiftshader",)   # software WebGL: pixel-stable references on any PC
 
 DAY = {"pos": [-15.93, 14.6, 19.11], "target": [0, 0, 0], "navMode": "orbit", "hour": 15.5, "season": "equinox",
        "wallMode": "solid", "real": True, "hq": False, "roof": True, "tags": False, "roomTags": True, "night": False}
 NIGHT = dict(DAY, hour=21.5, night=True)
-# name: (query, hash, saved view or None for the default one, max draw calls in one frame)
+# name: (query, hash, saved view or None for the default one, max draw calls in one frame[, extras])
+# extras: {"page": "demo"} checks the anonymous demo build, {"size": (w, h)} a phone-sized viewport
 VIEWS = {
     "plan":        ("", "", None, 750),
     "real_day":    ("", "", DAY, 2100),
@@ -35,6 +41,8 @@ VIEWS = {
     "roof_open":   ("", "snap=roof:0", None, 1650),
     "solar":       ("", "snap=solar", None, 2300),
     "low_day":     ("q=low", "", DAY, 2100),
+    "demo_day":    ("", "", DAY, 2100, {"page": "demo"}),
+    "mobile":      ("", "", DAY, 2100, {"size": (390, 844)}),
 }
 
 # Runs before the viewer's own scripts in every page: saved view from ?view=, draw-call counter.
@@ -60,11 +68,11 @@ def fail(msg):
 class Browser:
     """Headless Edge/Chrome driven over the DevTools protocol (minimal WebSocket client, stdlib only)."""
 
-    def __init__(self, exe):
+    def __init__(self, exe, w=W, h=H, flags=SOFT_GL, probe=PROBE):
         self.prof = tempfile.mkdtemp(prefix="casa3d-check-")
-        self.proc = subprocess.Popen([exe, "--headless=new", "--hide-scrollbars", "--enable-unsafe-swiftshader", "--use-angle=swiftshader",
+        self.proc = subprocess.Popen([exe, "--headless=new", "--hide-scrollbars", "--enable-unsafe-swiftshader", *flags,
                                       "--no-first-run", "--disable-extensions", "--remote-debugging-port=0", "--user-data-dir=" + self.prof,
-                                      "--window-size=%d,%d" % (W, H), "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                      "--window-size=%d,%d" % (w, h), "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         port_file = os.path.join(self.prof, "DevToolsActivePort")
         for _ in range(100):
             if os.path.isfile(port_file) and open(port_file).read().strip():
@@ -87,8 +95,12 @@ class Browser:
         self.id, self.events = 0, []
         for m in ("Page.enable", "Runtime.enable", "Log.enable"):
             self.call(m)
-        self.call("Emulation.setDeviceMetricsOverride", width=W, height=H, deviceScaleFactor=1, mobile=False)
-        self.call("Page.addScriptToEvaluateOnNewDocument", source=PROBE)
+        self.size(w, h)
+        if probe:
+            self.call("Page.addScriptToEvaluateOnNewDocument", source=probe)
+
+    def size(self, w, h):
+        self.call("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=False)
 
     def _recv(self):
         msg = b""
@@ -169,20 +181,12 @@ def find_browser():
     return next((c for c in cands if c and os.path.isfile(c)), None) or fail("no encontré Edge/Chrome: definí la variable EDGE con la ruta del ejecutable")
 
 
-def build():
-    data = os.path.join(TOOLS, "out", "exp_data.json")
-    if not os.path.isfile(data):
-        fail("falta tools/out/exp_data.json (generalo con model.py + entorno.py, como para build.py)")
-    page = os.path.join(OUT, "check.html")
-    subprocess.run([sys.executable, "-I", os.path.join(TOOLS, "build.py"), data,
-                    os.path.join(TOOLS, "lib", "three.bundle.js"), page],
-                   check=True, stdout=subprocess.DEVNULL)
-    # Serve over http like GitHub Pages: textures/ and render-*.jpg are fetched relative to the page, and file:// blocks fetch.
-    root = os.path.dirname(TOOLS)
-
+def serve(pages):
+    """Repo root over http like GitHub Pages (textures/ and renders/ are fetched relative to the page; file:// blocks fetch),
+    plus pages = {"/name.html": file built anywhere}. Returns the base URL."""
     class Handler(http.server.SimpleHTTPRequestHandler):
         def translate_path(self, path):
-            return page if urllib.parse.urlsplit(path).path == "/check.html" else super().translate_path(path)
+            return pages.get(urllib.parse.urlsplit(path).path) or super().translate_path(path)
 
         def log_message(self, *args):
             pass
@@ -191,9 +195,58 @@ def build():
         def handle_error(self, request, client_address):   # the browser drops keep-alive sockets on exit: not a failure
             pass
 
-    srv = Server(("127.0.0.1", 0), functools.partial(Handler, directory=root))
+    srv = Server(("127.0.0.1", 0), functools.partial(Handler, directory=os.path.dirname(TOOLS)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    return "http://127.0.0.1:%d/check.html" % srv.server_address[1]
+    return "http://127.0.0.1:%d" % srv.server_address[1]
+
+
+def build(demo):
+    """check.html (and check-demo.html when a demo view was asked for) in OUT; returns {page name: URL}."""
+    data, three = os.path.join(TOOLS, "out", "exp_data.json"), os.path.join(TOOLS, "lib", "three.bundle.js")
+    if not os.path.isfile(data):
+        fail("falta tools/out/exp_data.json (generalo con model.py + entorno.py, como para build.py)")
+    pages = {"/check.html": os.path.join(OUT, "check.html")}
+    subprocess.run([sys.executable, "-I", os.path.join(TOOLS, "build.py"), data, three, pages["/check.html"]], check=True, stdout=subprocess.DEVNULL)
+    if demo:
+        pages["/check-demo.html"] = os.path.join(OUT, "check-demo.html")
+        subprocess.run([sys.executable, "-I", os.path.join(TOOLS, "demo.py"), data, three, pages["/check-demo.html"]], check=True, stdout=subprocess.DEVNULL)
+    base = serve(pages)
+    return {"": base + "/check.html", "demo": base + "/check-demo.html"}
+
+
+def flat(o, pre=""):
+    """Nested summary -> {"a.b.0": leaf}."""
+    items = o.items() if isinstance(o, dict) else enumerate(o) if isinstance(o, list) else None
+    if items is None:
+        return {pre[:-1]: o}
+    return {k: v for key, val in items for k, v in flat(val, "%s%s." % (pre, key)).items()}
+
+
+def summary_diff(ref, got, tol=SUMMARY_TOL):
+    """Problems between two flattened summaries: numbers within the relative tolerance, anything else equal."""
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+    out = []
+    for k in sorted(set(ref) | set(got)):
+        a, b = ref.get(k), got.get(k)
+        if k not in ref or k not in got:
+            out.append("resumen: %s %s" % (k, "es nuevo (correr con --update)" if k not in ref else "ya no está"))
+        elif (abs(a - b) > tol * max(abs(a), abs(b)) if num(a) and num(b) else a != b):
+            out.append("resumen: %s era %r y ahora da %r" % (k, a, b))
+    return out
+
+
+def check_summary(b, update):
+    """Numbers the page exposes (window.__casaSummary()) against ref/summary.json; no problems when it does not expose any."""
+    got = b.eval("typeof window.__casaSummary === 'function' ? Promise.resolve(window.__casaSummary()).then(s => JSON.stringify(s)) : null")
+    if not got:
+        return []
+    got, ref = flat(json.loads(got)), os.path.join(REF, "summary.json")
+    for path in [os.path.join(OUT, "summary.json")] + [ref] * update:
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(got, f, ensure_ascii=False, indent=1, sort_keys=True)
+    if not os.path.isfile(ref):
+        return ["resumen: no hay referencia tools/ref/summary.json (correr con --update)"]
+    return summary_diff(json.load(open(ref, encoding="utf-8")), got)
 
 
 def run_view(b, base_url, run, query, hash_, view):
@@ -230,19 +283,27 @@ def main(argv):
         fail("vistas desconocidas: %s (disponibles: %s)" % (", ".join(unknown), ", ".join(VIEWS)))
     os.makedirs(OUT, exist_ok=True)
     os.makedirs(REF, exist_ok=True)
-    base_url, b = build(), Browser(find_browser())
+    assert summary_diff(flat({"a": {"b": [100, "x"]}, "c": 1}), flat({"a": {"b": [100.5, "y"]}, "d": 1})) == [
+        "resumen: a.b.1 era 'x' y ahora da 'y'", "resumen: c ya no está", "resumen: d es nuevo (correr con --update)"]
+    urls = build(any(VIEWS[n][4:] and VIEWS[n][4].get("page") == "demo" for n in only))
+    b = Browser(find_browser())
     bad = 0
     try:
         for run, name in enumerate(only, 1):
-            query, hash_, view, budget = VIEWS[name]
-            png, still, draws, problems = run_view(b, base_url, run, query, hash_, view)
+            query, hash_, view, budget = VIEWS[name][:4]
+            extra = VIEWS[name][4] if VIEWS[name][4:] else {}
+            w, h = extra.get("size", (W, H))
+            b.size(w, h)
+            png, still, draws, problems = run_view(b, urls[extra.get("page", "")], run, query, hash_, view)
+            if name == "plan":
+                problems += check_summary(b, update)
             shot = os.path.join(OUT, name + ".png")
             open(shot, "wb").write(png)
             if not draws:
                 problems.append("no se dibujó ningún cuadro")
             elif draws > budget:
                 problems.append("draw calls %d > presupuesto %d" % (draws, budget))
-            img = Image.open(shot).convert("RGB").resize(REF_SIZE, Image.BOX)
+            img = Image.open(shot).convert("RGB").resize((w // 2, h // 2), Image.BOX)
             ref = os.path.join(REF, name + ".png")
             if update:
                 img.save(ref, optimize=True)
@@ -252,7 +313,7 @@ def main(argv):
                 verdict = "sin referencia"
             else:
                 diff = ImageChops.difference(Image.open(ref).convert("RGB"), img).convert("L")
-                pct = sum(diff.histogram()[17:]) * 100.0 / (REF_SIZE[0] * REF_SIZE[1])
+                pct = sum(diff.histogram()[17:]) * 100.0 / (img.width * img.height)
                 verdict = "difiere %.2f%% de los píxeles" % pct
                 if pct > tol:
                     problems.append("la captura difiere %.2f%% > tolerancia %.2f%% (ver %s-diff.png)" % (pct, tol, name))

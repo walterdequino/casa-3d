@@ -1,5 +1,5 @@
     // 4C. ESTAR / LIVING (12,5 m² integrado al Comedor · Diseño integral moderno cálido + Recibidor + Baja Silueta · ~52 W LED)
-    // Interior exacto: x 8.479..13.389 (4,91 m), z 26.320..28.858 (2,54 m + transición abierta al Comedor), h = 2,63 m
+    // Interior exacto: x 8.479..13.389 (4,91 m), z 26.320..28.858 (2,54 m + transición abierta al Comedor), h = 2,60 m
     // Respeta 100 %: Puerta Principal P1 (z 28.858, x 12.189..13.389), doble V3 Este (z 26.745..27.345 y 27.904..28.504) y PV1 Oeste (z <= 26.320)
     {
       const Z = ZONES.estar;
@@ -27,7 +27,6 @@
       const lvBookDarkMat   = new THREE.MeshStandardMaterial({ color: 0x2c3036, roughness: 0.78, envMapIntensity: 0.32 });
       const lvBookSandMat   = new THREE.MeshStandardMaterial({ color: 0xc9beae, roughness: 0.82, envMapIntensity: 0.30 });
       const lvSoundGrillMat = new THREE.MeshStandardMaterial({ color: 0x23262c, roughness: 0.65, metalness: 0.55 });
-      const lvAdd = (mesh, parent) => { mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh; };
       const lvTrackWall = obj => { obj.traverse(c => { if (c.isMesh) trackWall(c); }); return obj; };
 
       // Procedural bouclé fabric texture (warm stone-grey for sofa & woven greige for area rug)
@@ -109,13 +108,13 @@
       const ringG = new THREE.Group();
       const ex = 10.58, ez = 27.55;
       tagInfo(ringG, {
-        name: 'Colgante Doble Aro LED Moderno (Estar)', cat: 'Iluminación · Estar', w: 0.68, h: 0.48, d: 0.68, y0: 2.10, y1: 2.58,
+        name: 'Colgante Doble Aro LED Moderno (Estar)', cat: 'Iluminación · Estar', w: 0.68, h: H - 2.10, d: 0.68, y0: 2.10, y1: H,
         notes: ['Dos anillos concéntricos aluminio negro mate con detalle bronce (Ø 68 cm y Ø 42 cm)', 'Difusor acrílico opalino perimetral · 18 W LED 3000K (~1700 lm · CRI ≥ 90)', 'Centrado sobre el eje del Living (x = 10,58 m · altura inferior +2,13 m)']
       });
-      const rRose = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.028, 20), fixMat), ringG); rRose.position.set(ex, H - 0.014, ez);
-      const rCollar = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.010, 18), brassMat), ringG); rCollar.position.set(ex, H - 0.032, ez);
+      const rRose = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.028, 20), fixMat), ringG); rRose.position.set(ex, H - 0.014, ez);
+      const rCollar = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.010, 18), brassMat), ringG); rCollar.position.set(ex, H - 0.032, ez);
       for (const [rad, ry, tilt] of [[0.34, 2.27, 0.05], [0.21, 2.13, -0.07]]) {
-        const ringOuter = lvAdd(new THREE.Mesh(new THREE.TorusGeometry(rad, 0.017, 12, 40), fixMat), ringG);
+        const ringOuter = addCast(new THREE.Mesh(new THREE.TorusGeometry(rad, 0.017, 12, 40), fixMat), ringG);
         ringOuter.rotation.x = Math.PI / 2 + tilt; ringOuter.position.set(ex, ry, ez);
         const ringGlow = new THREE.Mesh(new THREE.TorusGeometry(rad - 0.012, 0.009, 10, 40), Z.lensMat);
         ringGlow.rotation.x = Math.PI / 2 + tilt; ringGlow.position.set(ex, ry - 0.006, ez); ringG.add(ringGlow);
@@ -131,8 +130,8 @@
       Z.group.add(noPick(ePool), noPick(eHalo));
 
       // Garganta LED perimetral en cielorraso Oeste y Sur (~9 W total)
-      cutLed(8.51, 26.32, 8.51, 28.80, 2.57, 1, 0, 0.42, 'estar', 1.5);
-      cutLed(8.55, 28.82, 12.10, 28.82, 2.57, 0, -1, 0.42, 'estar', 1.5);
+      cutLed(8.51, 26.32, 8.51, 28.80, H - 0.06, 1, 0, 0.42, 'estar', 1.5);
+      cutLed(8.55, 28.82, 12.10, 28.82, H - 0.06, 0, -1, 0.42, 'estar', 1.5);
 
       // Lámpara de pie minimalista de lectura en rincón SO (x = 8.92, z = 28.32 · 7 W)
       Z.watts += 7;
@@ -142,10 +141,10 @@
         name: 'Lámpara de Pie Minimalista (Estar)', cat: 'Iluminación · Estar', w: 0.36, h: 1.86, d: 0.52, y0: 0, y1: 1.86,
         notes: ['Base mármol/acero negro mate Ø 30 cm · Brazo estilizado h = 1,86 m', 'Cúpula negro mate con brazo en bronce cepillado · 7 W LED (~670 lm)', 'Iluminación puntual de lectura sobre el sillón en rincón SO']
       });
-      const flBase = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.035, 20), fixMat), flG); flBase.position.set(flx, 0.018, flz);
-      const flStem = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 1.72, 10), fixMat), flG); flStem.position.set(flx, 0.88, flz);
-      const flArm  = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.012, 0.42, 10), brassMat), flG); flArm.position.set(flx + 0.14, 1.79, flz - 0.10); flArm.rotation.z = -1.1; flArm.rotation.y = 0.6;
-      const flDome = lvAdd(new THREE.Mesh(new THREE.SphereGeometry(0.14, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), fixMat), flG); flDome.position.set(flx + 0.28, 1.73, flz - 0.20);
+      const flBase = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.035, 20), fixMat), flG); flBase.position.set(flx, 0.018, flz);
+      const flStem = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 1.72, 10), fixMat), flG); flStem.position.set(flx, 0.88, flz);
+      const flArm  = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.012, 0.42, 10), brassMat), flG); flArm.position.set(flx + 0.14, 1.79, flz - 0.10); flArm.rotation.z = -1.1; flArm.rotation.y = 0.6;
+      const flDome = addCast(new THREE.Mesh(new THREE.SphereGeometry(0.14, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), fixMat), flG); flDome.position.set(flx + 0.28, 1.73, flz - 0.20);
       const flBulb = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 10), Z.lensMat); flBulb.position.set(flx + 0.28, 1.66, flz - 0.20); flG.add(flBulb);
       realView.add(flG);
       const flPool = new THREE.Mesh(poolGeo, Z.poolMat); flPool.position.set(flx + 0.28, 0.02, flz - 0.20); flPool.scale.setScalar(1.65);
@@ -160,7 +159,7 @@
           'Revestimiento protagonista de 2,60 × 2,52 m sobre muro Sur sólido (deja 31 cm libres hasta puerta principal P1)',
           'Dos paños laterales de listones verticales en nogal oscuro (47 cm c/u) sobre fieltro acústico negro',
           'Placa central de mármol/cuarzo Calacatta (1,66 × 2,52 m) con filetes verticales en bronce cepillado',
-          'Bañado superiormente por la garganta LED 3000K del cielorraso (+2,57 m)'
+          'Bañado superiormente por la garganta LED 3000K del cielorraso (+2,54 m)'
         ]
       });
       block(mediaWallG, lvFeltMat, [9.28, 28.846, 2.60, 0.012, 0, 2.52], 0.8);
@@ -227,12 +226,12 @@
       // Left rack styling: 2 stacked architecture books + brushed brass sculptural sphere
       block(tvRackG, lvBookDarkMat, [9.52, 28.50, 0.30, 0.22, 0.580, 0.606], 0.4);
       block(tvRackG, lvBookSandMat, [9.55, 28.52, 0.25, 0.18, 0.606, 0.628], 0.4);
-      const rObj = lvAdd(new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), brassMat), tvRackG);
+      const rObj = addCast(new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), brassMat), tvRackG);
       rObj.position.set(9.68, 0.662, 28.61);
       // Right rack styling: matte ceramic bowl + amber glass candle holder
-      const bowl = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.072, 0.068, 22), lvCeramicMat), tvRackG);
+      const bowl = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.072, 0.068, 22), lvCeramicMat), tvRackG);
       bowl.position.set(11.46, 0.614, 28.59);
-      const rCandle = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.036, 0.095, 16), lvAmberGlassMat), tvRackG);
+      const rCandle = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.036, 0.095, 16), lvAmberGlassMat), tvRackG);
       rCandle.position.set(11.65, 0.628, 28.62);
       // Under-cabinet floating warm LED strip (~5 W)
       cutLed(9.38, 28.56, 11.78, 28.56, 0.238, 0, -1, 0.24, 'estar', 2.0, false);
@@ -262,7 +261,7 @@
       });
       // 4 slim matte-black metal legs + 1 central support leg (h = 14 cm)
       for (const [lx, lz] of [[9.48, 26.10], [11.66, 26.10], [9.48, 26.84], [11.66, 26.84], [10.57, 26.47]]) {
-        const leg = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.011, 0.14, 12), lvBlackMat), sofaG);
+        const leg = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.011, 0.14, 12), lvBlackMat), sofaG);
         leg.position.set(lx, 0.07, lz);
       }
       // Upholstered lower base platform + clean rear backrest (visible from Comedor) + wide armrests
@@ -274,16 +273,16 @@
       for (let i = 0; i < 3; i++) {
         const cx0 = 9.565 + i * 0.680;
         block(sofaG, lvSofaMat, [cx0, 26.19, 0.668, 0.74, 0.25, 0.43], 0.8);
-        const bc = lvAdd(new THREE.Mesh(new THREE.BoxGeometry(0.655, 0.36, 0.18), lvSofaMat), sofaG);
+        const bc = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.655, 0.36, 0.18), lvSofaMat), sofaG);
         bc.position.set(cx0 + 0.334, 0.59, 26.275);
         bc.rotation.x = -0.14;
       }
       // 2 warm accent throw pillows (terracotta-taupe & sand linen) angled against armrests
-      const p1 = lvAdd(new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.38, 0.12), lvAccentMat), sofaG);
+      const p1 = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.38, 0.12), lvAccentMat), sofaG);
       p1.position.set(9.74, 0.56, 26.44); p1.rotation.set(-0.18, 0.48, 0.08);
-      const p2 = lvAdd(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.11), lvSandMat), sofaG);
+      const p2 = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.11), lvSandMat), sofaG);
       p2.position.set(11.42, 0.55, 26.44); p2.rotation.set(-0.16, -0.45, -0.07);
-      const p3 = lvAdd(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.10), lvAccentMat), sofaG);
+      const p3 = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.10), lvAccentMat), sofaG);
       p3.position.set(11.24, 0.53, 26.38); p3.rotation.set(-0.20, -0.22, -0.04);
       // Folded woven throw draped casually over West armrest
       block(sofaG, lvThrowMat, [9.388, 26.36, 0.184, 0.42, 0.596, 0.622], 0.5);
@@ -315,25 +314,25 @@
       block(coffeeTableG, lvBlackMat, [9.95, 27.35, 1.06, 0.022, 0.310, 0.332], 0.4);
       block(coffeeTableG, lvBlackMat, [9.95, 27.91, 1.06, 0.022, 0.310, 0.332], 0.4);
       // Nesting round dark-walnut table (cx = 11.12, cz = 27.82, Ø 0.54 m, h = 0.42 m)
-      const ntTop = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.028, 30), lvWalnutMat), coffeeTableG);
+      const ntTop = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.028, 30), lvWalnutMat), coffeeTableG);
       ntTop.position.set(11.12, 0.406, 27.82);
-      const ntBaseRing = lvAdd(new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.010, 10, 32).rotateX(Math.PI / 2), lvBlackMat), coffeeTableG);
+      const ntBaseRing = addCast(new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.010, 10, 32).rotateX(Math.PI / 2), lvBlackMat), coffeeTableG);
       ntBaseRing.position.set(11.12, 0.022, 27.82);
       for (let k = 0; k < 3; k++) {
         const a = k * 2.094 + 0.4;
-        const nLeg = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.375, 10), lvBlackMat), coffeeTableG);
+        const nLeg = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.375, 10), lvBlackMat), coffeeTableG);
         nLeg.position.set(11.12 + Math.cos(a) * 0.19, 0.21, 27.82 + Math.sin(a) * 0.19);
       }
       // Styling on main coffee table: matte-black tray + architecture books + candle + ceramic vase
       block(coffeeTableG, lvBlackMat, [10.02, 27.45, 0.38, 0.26, 0.360, 0.376], 0.4);
-      const ctVase = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.056, 0.155, 18), lvCeramicWMat), coffeeTableG);
+      const ctVase = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.056, 0.155, 18), lvCeramicWMat), coffeeTableG);
       ctVase.position.set(10.14, 0.453, 27.56);
-      const ctCandle = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.075, 16), lvAmberGlassMat), coffeeTableG);
+      const ctCandle = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.075, 16), lvAmberGlassMat), coffeeTableG);
       ctCandle.position.set(10.29, 0.413, 27.60);
       block(coffeeTableG, lvBookSandMat, [10.52, 27.46, 0.30, 0.23, 0.360, 0.384], 0.4);
       block(coffeeTableG, lvBookDarkMat, [10.55, 27.48, 0.25, 0.19, 0.384, 0.405], 0.4);
       // Small ceramic cup on round nesting walnut table
-      const ntBowl = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.048, 0.044, 18), lvCeramicMat), coffeeTableG);
+      const ntBowl = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.048, 0.044, 18), lvCeramicMat), coffeeTableG);
       ntBowl.position.set(11.14, 0.442, 27.80);
       realView.add(coffeeTableG);
 
@@ -353,23 +352,23 @@
       acLocal.rotation.y = 0.88; // Facing SE-E toward coffee table & TV
       // Sculptural walnut/black frame legs + side rails + armrests
       for (const [lx, lz, hLeg] of [[-0.31, -0.30, 0.54], [0.31, -0.30, 0.54], [-0.31, 0.29, 0.56], [0.31, 0.29, 0.56]]) {
-        const leg = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.015, hLeg, 12), lvWalnutDkMat), acLocal);
+        const leg = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.015, hLeg, 12), lvWalnutDkMat), acLocal);
         leg.position.set(lx, hLeg / 2, lz);
       }
       for (const sx of [-0.31, 0.31]) {
-        const arm = lvAdd(new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.036, 0.64), lvWalnutMat), acLocal);
+        const arm = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.036, 0.64), lvWalnutMat), acLocal);
         arm.position.set(sx, 0.56, 0);
-        const rail = lvAdd(new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.032, 0.60), lvBlackMat), acLocal);
+        const rail = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.032, 0.60), lvBlackMat), acLocal);
         rail.position.set(sx, 0.26, 0);
       }
-      const acCrossF = lvAdd(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.030, 0.030), lvBlackMat), acLocal); acCrossF.position.set(0, 0.26, 0.27);
-      const acCrossB = lvAdd(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.030, 0.030), lvBlackMat), acLocal); acCrossB.position.set(0, 0.24, -0.27);
+      const acCrossF = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.030, 0.030), lvBlackMat), acLocal); acCrossF.position.set(0, 0.26, 0.27);
+      const acCrossB = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.030, 0.030), lvBlackMat), acLocal); acCrossB.position.set(0, 0.24, -0.27);
       // Cognac leather seat + reclined backrest + sand lumbar cushion
-      const acSeat = lvAdd(new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.14, 0.60), lvLeatherMat), acLocal);
+      const acSeat = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.14, 0.60), lvLeatherMat), acLocal);
       acSeat.position.set(0, 0.35, 0.02); acSeat.rotation.x = -0.06;
-      const acBack = lvAdd(new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.42, 0.13), lvLeatherMat), acLocal);
+      const acBack = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.42, 0.13), lvLeatherMat), acLocal);
       acBack.position.set(0, 0.56, -0.24); acBack.rotation.x = -0.22;
-      const acLumbar = lvAdd(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.20, 0.09), lvSandMat), acLocal);
+      const acLumbar = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.20, 0.09), lvSandMat), acLocal);
       acLumbar.position.set(0, 0.48, -0.14); acLumbar.rotation.x = -0.18;
       armchairG.add(acLocal);
       realView.add(armchairG);
@@ -385,11 +384,11 @@
         ]
       });
       const stx = 9.12, stz = 26.90;
-      const stBase = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.022, 22), lvBlackMat), sideTableG); stBase.position.set(stx, 0.023, stz);
-      const stStem = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.445, 14), lvBlackMat), sideTableG); stStem.position.set(stx, 0.255, stz);
-      const stTop  = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.022, 28), lvCalacattaMat), sideTableG); stTop.position.set(stx, 0.489, stz);
-      const stRim  = lvAdd(new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.005, 8, 32).rotateX(Math.PI / 2), brassMat), sideTableG); stRim.position.set(stx, 0.489, stz);
-      const stCup  = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.030, 0.072, 14), lvCeramicWMat), sideTableG); stCup.position.set(stx + 0.05, 0.536, stz - 0.04);
+      const stBase = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.022, 22), lvBlackMat), sideTableG); stBase.position.set(stx, 0.023, stz);
+      const stStem = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.445, 14), lvBlackMat), sideTableG); stStem.position.set(stx, 0.255, stz);
+      const stTop  = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.022, 28), lvCalacattaMat), sideTableG); stTop.position.set(stx, 0.489, stz);
+      const stRim  = addCast(new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.005, 8, 32).rotateX(Math.PI / 2), brassMat), sideTableG); stRim.position.set(stx, 0.489, stz);
+      const stCup  = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.030, 0.072, 14), lvCeramicWMat), sideTableG); stCup.position.set(stx + 0.05, 0.536, stz - 0.04);
       realView.add(sideTableG);
 
       // 10) MURO OESTE: CUADRO ARQUITECTÓNICO GRAN FORMATO (1,20 × 0,95 m · z 26.95..28.15 · y 1.08..2.03 · trackWall) + MACETERO ESCULTÓRICO ALTO (NO)
@@ -420,10 +419,10 @@
         ]
       });
       const px = 8.68, pz = 26.62;
-      const pot = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.135, 0.50, 22), lvPotMat), planterG); pot.position.set(px, 0.25, pz);
-      const soil = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.148, 0.02, 18), lvSoilMat), planterG); soil.position.set(px, 0.485, pz);
-      const trunk1 = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.72, 10), lvStemMat), planterG); trunk1.position.set(px - 0.02, 0.84, pz + 0.01); trunk1.rotation.z = 0.08;
-      const trunk2 = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.014, 0.58, 10), lvStemMat), planterG); trunk2.position.set(px + 0.03, 0.76, pz - 0.02); trunk2.rotation.z = -0.14;
+      const pot = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.135, 0.50, 22), lvPotMat), planterG); pot.position.set(px, 0.25, pz);
+      const soil = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.148, 0.02, 18), lvSoilMat), planterG); soil.position.set(px, 0.485, pz);
+      const trunk1 = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.72, 10), lvStemMat), planterG); trunk1.position.set(px - 0.02, 0.84, pz + 0.01); trunk1.rotation.z = 0.08;
+      const trunk2 = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.014, 0.58, 10), lvStemMat), planterG); trunk2.position.set(px + 0.03, 0.76, pz - 0.02); trunk2.rotation.z = -0.14;
       for (const [ox, oy, oz, rad, m] of [
         [-0.04, 1.24,  0.02, 0.15, lvLeafMat1],
         [ 0.07, 1.14, -0.05, 0.14, lvLeafMat2],
@@ -432,7 +431,7 @@
         [ 0.06, 1.28,  0.07, 0.11, lvLeafMat1],
         [-0.02, 1.10,  0.09, 0.10, lvLeafMat2]
       ]) {
-        const crown = lvAdd(new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 1), m), planterG);
+        const crown = addCast(new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 1), m), planterG);
         crown.position.set(px + ox, oy, pz + oz);
       }
       realView.add(planterG);
@@ -455,10 +454,10 @@
       block(consoleG, brassMat, [13.087, 25.50, 0.006, 1.04, 0.720, 0.728], 0.4);
       // Key tray + ceramic reed diffuser on top
       block(consoleG, lvBlackMat, [13.14, 25.60, 0.18, 0.24, 0.900, 0.916], 0.3);
-      const diffVase = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.046, 0.125, 16), lvCeramicMat), consoleG);
+      const diffVase = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.046, 0.125, 16), lvCeramicMat), consoleG);
       diffVase.position.set(13.22, 0.962, 26.32);
       for (const [rx, rz] of [[-0.08, 0.12], [0.06, -0.09], [0.02, 0.14], [-0.05, -0.11]]) {
-        const reed = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.21, 6), lvWalnutDkMat), consoleG);
+        const reed = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.21, 6), lvWalnutDkMat), consoleG);
         reed.position.set(13.22, 1.06, 26.32); reed.rotation.set(rx, 0, rz);
       }
       cutLed(13.20, 25.54, 13.20, 26.50, 0.718, -1, 0, 0.40, 'estar', 2.0, false);
@@ -485,14 +484,14 @@
         haloCap.position.set(13.382, cy, mz); entryMirrorG.add(haloCap);
       }
       // Matte-black capsule frame + reflective mirror glass
-      const fRect = lvAdd(new THREE.Mesh(new THREE.BoxGeometry(0.022, mRectH, mRad * 2), lvBlackMat), entryMirrorG);
+      const fRect = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.022, mRectH, mRad * 2), lvBlackMat), entryMirrorG);
       fRect.position.set(13.368, myMid, mz);
-      const gRect = lvAdd(new THREE.Mesh(new THREE.BoxGeometry(0.008, mRectH + 0.004, (mRad - 0.014) * 2), lvMirrorMat), entryMirrorG);
+      const gRect = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.008, mRectH + 0.004, (mRad - 0.014) * 2), lvMirrorMat), entryMirrorG);
       gRect.position.set(13.356, myMid, mz);
       for (const cy of [myMid + mRectH / 2, myMid - mRectH / 2]) {
-        const fCap = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(mRad, mRad, 0.022, 28).rotateZ(Math.PI / 2), lvBlackMat), entryMirrorG);
+        const fCap = addCast(new THREE.Mesh(new THREE.CylinderGeometry(mRad, mRad, 0.022, 28).rotateZ(Math.PI / 2), lvBlackMat), entryMirrorG);
         fCap.position.set(13.368, cy, mz);
-        const gCap = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(mRad - 0.014, mRad - 0.014, 0.008, 28).rotateZ(Math.PI / 2), lvMirrorMat), entryMirrorG);
+        const gCap = addCast(new THREE.Mesh(new THREE.CylinderGeometry(mRad - 0.014, mRad - 0.014, 0.008, 28).rotateZ(Math.PI / 2), lvMirrorMat), entryMirrorG);
         gCap.position.set(13.356, cy, mz);
       }
       const mHalo = new THREE.Sprite(Z.haloMat); mHalo.position.set(13.30, myMid, mz); mHalo.scale.set(0.95, 1.65, 1);
@@ -504,7 +503,7 @@
       const v3CurtainG = new THREE.Group();
       tagInfo(v3CurtainG, {
         name: 'Cortinado Doble Piso-Techo en Ventanas V3 Este (Estar)', cat: 'Textiles · Estar',
-        w: 0.11, h: 2.60, d: 1.90, y0: 0.03, y1: 2.63,
+        w: 0.11, h: H - 0.03, d: 1.90, y0: 0.03, y1: H,
         notes: [
           'Riel doble embutido negro mate de 1,90 m cubriendo ambas ventanas verticales V3 (z 26,75..28,50 m)',
           'Paños recogidos en lino gris piedra (extremo Norte + pilar central) y gasa blanca traslúcida de piso a techo',
@@ -515,7 +514,7 @@
       // Gathered linen drape folds at North edge (26.66..26.82) and on the central pier between both V3 (27.40..27.86)
       for (const [cz0, cz1] of [[26.66, 26.82], [27.40, 27.86]]) {
         for (let cz = cz0; cz <= cz1; cz += 0.064) {
-          const fold = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, H - 0.06, 12), lvCurtainMat), v3CurtainG);
+          const fold = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, H - 0.06, 12), lvCurtainMat), v3CurtainG);
           fold.position.set(13.325, (H - 0.03) / 2, cz);
         }
       }
@@ -538,7 +537,7 @@
         wallFace: 'north', bodyMat: lvAcBodyMat, ventMat: lvAcVentMat, ledMat: lvAcLedMat, tempText: '23°',
         notes: [
           'Unidad interior Split Inverter Frío/Calor 5500–6000 fg (108 × 32 × 23 cm) acabado blanco perlado mate',
-          'Montado sobre el muro TV Sur a +2,18..2,50 m, centrado sobre la TV OLED 65" (49 cm libres sobre la TV y 13 cm a cielorraso)',
+          'Montado sobre el muro TV Sur a +2,18..2,50 m, centrado sobre la TV OLED 65" (49 cm libres sobre la TV y 10 cm a cielorraso)',
           'Impulsión Sur→Norte a lo largo del Living hacia el Comedor, por encima del sofá y sin chorro directo sobre la TV',
           'Cañería frigorífica y desagüe embutidos hacia condensadora exterior oculta en cerramiento técnico de azotea'
         ]

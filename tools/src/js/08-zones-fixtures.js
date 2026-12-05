@@ -1,3 +1,4 @@
+  rng('zonas');
   // ---- realistic view: exterior stone cladding, front planter, carport feature wall & per-space interior/exterior lighting ----
   const roofFixtures = new THREE.Group();
   realView.add(roofFixtures);

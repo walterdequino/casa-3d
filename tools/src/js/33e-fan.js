@@ -19,7 +19,7 @@
         'Caudal ≈ 7.000–9.000 m³/h en velocidad máxima (respuesta de Luz Desing en su tienda)',
         'Modo invierno: invierte el giro a baja velocidad y baja el aire tibio del cielorraso sin corriente directa',
         'Aspas a +2,31 m (25 cm bajo el cielorraso) · centrado entre isla y mesa (x 15,55 · z 23,66) · libre de colgantes, spots y faja de madera',
-        'No enfría el aire: baja la temperatura que se siente. Con 31 °C y 45 % HR, sentado y con ropa de verano (ASHRAE 55, SET): −3,4 °C a 0,8 m/s · −3,7 °C a 1,0 m/s · −4,0 °C a 1,2 m/s',
+        'No enfría el aire: baja la temperatura que se siente. Con 31 °C y 45 % HR, sentado y con ropa de verano (ASHRAE 55, SET): −3,4 °C a 0,8 m/s · −3,7 °C a 1,0 m/s · −4,0 °C a 1,2 m/s · cerca de 35 °C el efecto cae: el aire ya casi no le saca calor a la piel',
         'Más de 0,8 m/s pide control a mano de los ocupantes (ASHRAE 55): el remoto lo cumple',
         'Flujo 3D: columna que baja y se abre a ras del piso; color según velocidad (verde agua < 0,5 m/s · celeste ≈ 1 m/s · azul/violeta > 1,5 m/s)',
         'Fuentes: luzdesing.com.ar (LDV34400-N) · ASHRAE 55-2020 §5.3.3 · CBE Thermal Comfort Tool (comfort.cbe.berkeley.edu)'
@@ -184,15 +184,21 @@
       let was = null;
       const sync = () => {
         const b = hud.querySelector('[data-hvmode].on'), key = hud.hidden ? '' : (b ? b.dataset.hvmode : 'cool');
+        // The −3,4 to −4,0 °C figure holds at 31 °C and 45 % RH (header): say so against the panel's outdoor temperature
+        const ext = hvacSim.extTemp ? hvacSim.extTemp() : 31, c = ext.toFixed(0);
+        const t = key === 'heat'
+          ? 'Quincho · ventilador de techo en modo invierno: giro inverso a baja velocidad, mezcla el aire tibio del cielorraso sin corriente.'
+          : 'Quincho (sin aire acondicionado) · ventilador de techo DC 52": no enfría el aire, baja lo que se siente. '
+            + (ext >= 35 ? `Con ${c} °C afuera refresca poco: el aire está cerca de la temperatura de la piel y casi no le saca calor (los −3,4 a −4,0 °C de ASHRAE 55 valen a 31 °C).`
+              : ext < 26 ? `Con ${c} °C afuera no hace falta para refrescar.`
+              : `Sensación −3,4 a −4,0 °C bajo el ventilador (0,8–1,2 m/s · ASHRAE 55, SET), calculada a 31 °C y 45 % HR; ahora hay ${c} °C afuera${Math.abs(ext - 31) > 2 ? ': tomalo como orden de magnitud' : ''}.`);
+        if (txt.textContent !== t) txt.textContent = t;   // this node is inside the observed HUD: write only on change
         if (key === was) return;
         was = key;
         reverse = key === 'heat';
-        txt.textContent = reverse
-          ? 'Quincho · ventilador de techo en modo invierno: giro inverso a baja velocidad, mezcla el aire tibio del cielorraso sin corriente.'
-          : 'Quincho (sin aire acondicionado) · ventilador de techo DC 52": sensación −3,4 a −4,0 °C bajo el ventilador (0,8–1,2 m/s · ASHRAE 55, SET). El aire no se enfría.';
         setFlow(key === 'cool');                   // opening in summer (or switching to it) shows the flow; closing or winter hides it
       };
-      new MutationObserver(sync).observe(hud, { attributes: true, attributeFilter: ['hidden', 'class'], subtree: true });
+      new MutationObserver(sync).observe(hud, { attributes: true, attributeFilter: ['hidden', 'class'], childList: true, subtree: true });
     }
     // The inspector rebuilds #insMeta on every card: add the switch under the fan's and the quincho's notes
     new MutationObserver(() => {
@@ -208,3 +214,7 @@
 
     return { setFlow, group: fanG };
   })();
+
+  // Key numbers of the engineering panels in their design state (no dependence on the hour or on what is open), as one flat
+  // object: read by automatic checks to catch a number that changed without anyone noticing
+  window.__casaSummary = () => Object.assign({}, ...[hvacSim, elecPlan, redPlan, aguaPlan, solarPlan].map(p => (p.summary ? p.summary() : {})));

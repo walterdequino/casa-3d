@@ -1,0 +1,2 @@
+# Python 3.10+. Solo hace falta Pillow (check.py, demo.py, renders.py, entorno.py); el resto es biblioteca estándar.
+pillow>=10

@@ -90,8 +90,11 @@
     }
   })();
 
+  for (const b of document.querySelectorAll('.hv-focus')) b.setAttribute('aria-label', b.title);   // the 🎯 alone names nothing
   resize();
-  if (location.hash.startsWith('#tour') || !restore()) reset();      // the tour (35) starts from a clean state
+  if (location.hash.startsWith('#tour')) reset(true);                // the tour (35) starts from a clean Plano state
+  else if (!restore()) reset();
+  setTimeout(probeFps, 1500);
   setTimeout(loadHdriEnv, 400);
 
   // ---- Optional Headless Capture / Verification Hash (#snap=room:<key> | hvac | elec | red | agua[:3d] | solar | roof:<0|1>) ----

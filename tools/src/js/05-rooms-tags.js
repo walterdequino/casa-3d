@@ -1,39 +1,39 @@
   // ---- Exact Per-Room Interior Bounds, Click-to-Inspect Floors & Floating Room Dimension Labels ----
   // Verified against Exp. 721 approved municipal sheet & Plano 92 (1:100) to < 1 cm
   const ROOM_BOUNDS = [
-    { key: 'vestidor',   name: 'Vestidor',             sec: 'Interior',           x0: 12.416, x1: 15.152, z0:  6.109, z1:  8.307, h: 2.63, w: 2.74, d: 2.20, area:  6.01,
+    { key: 'vestidor',   name: 'Vestidor',             sec: 'Interior',           x0: 12.416, x1: 15.152, z0:  6.109, z1:  8.307, h: H, w: 2.74, d: 2.20, area:  6.01,
       plan: 'Exp. 721: 2,74 × 2,20 m · Plano 92: 2,75 × 2,20 m',
       extra: 'Placard Norte (60 cm) + pasillo libre (1,00 m) + Placard Sur (60 cm) = 2,20 m exactos' },
-    { key: 'bano_ppal',  name: 'Baño Principal',       sec: 'Interior',           x0: 15.317, x1: 17.691, z0:  5.708, z1:  8.307, h: 2.63, w: 2.37, d: 2.60, area:  6.17,
+    { key: 'bano_ppal',  name: 'Baño Principal',       sec: 'Interior',           x0: 15.317, x1: 17.691, z0:  5.708, z1:  8.307, h: H, w: 2.37, d: 2.60, area:  6.17,
       plan: 'Exp. 721: 2,38 × 2,62 m · Plano 92: 2,40 × 2,60 m',
       extra: 'Ducha completa Norte (2,37 × 0,76 m) bajo ventana V1 · Vanitory Este · Inodoro/Bidet Sur' },
-    { key: 'dormitorio', name: 'Dormitorio Principal', sec: 'Interior',           x0: 12.416, x1: 17.043, z0:  8.472, z1: 12.440, h: 2.63, w: 4.63, d: 3.97, area: 18.36,
+    { key: 'dormitorio', name: 'Dormitorio Principal', sec: 'Interior',           x0: 12.416, x1: 17.043, z0:  8.472, z1: 12.440, h: H, w: 4.63, d: 3.97, area: 18.36,
       plan: 'Exp. 721: 4,64 × 3,97 m · Plano 92: 4,65 × 3,95 m',
-      extra: 'Cama King + mesas de luz + TV 55" OLED + Split Inverter 3500 fg en pared Oeste (pie de cama) · Acceso a Vestidor (P2) y V4 Este' },
-    { key: 'oficina1',   name: 'Oficina Daniela (Of. 1)', sec: 'Interior',           x0: 13.557, x1: 16.593, z0: 12.573, z1: 15.595, h: 2.63, w: 3.04, d: 3.02, area:  9.17,
+      extra: 'Cama King + mesas de luz + TV 55" OLED + Split Inverter 3500 frigorías en pared Oeste (pie de cama) · Acceso a Vestidor (P2) y V4 Este' },
+    { key: 'oficina1',   name: 'Oficina Daniela (Of. 1)', sec: 'Interior',           x0: 13.557, x1: 16.593, z0: 12.573, z1: 15.595, h: H, w: 3.04, d: 3.02, area:  9.17,
       plan: 'Exp. 721: 3,04 × 3,02 m · Plano 92: 3,05 × 3,00 m',
-      extra: 'Split Inverter Grafito 3500 fg sobre puerta P3 · Puerta P3 y ventana V4 Este' },
-    { key: 'oficina2',   name: 'Oficina Walter',       sec: 'Interior',           x0: 13.561, x1: 16.597, z0: 15.728, z1: 18.793, h: 2.63, w: 3.04, d: 3.07, area:  9.31,
+      extra: 'Split Inverter Grafito 3500 frigorías sobre puerta P3 · Puerta P3 y ventana V4 Este' },
+    { key: 'oficina2',   name: 'Oficina Walter',       sec: 'Interior',           x0: 13.561, x1: 16.597, z0: 15.728, z1: 18.793, h: H, w: 3.04, d: 3.07, area:  9.31,
       plan: 'Exp. 721: 3,04 × 3,07 m · Plano 92: 3,05 × 3,05 m',
-      extra: 'Escritorio 2,55 m (3×24" + 2 torres PC) · TV 65" + PS5 · Split Inverter Grafito 3500 fg sobre P3 · Rack de red con ONT de fibra y router Wi-Fi principal (muro Oeste) · Cortinado doble V4 Este' },
-    { key: 'bano_serv',  name: 'Baño Servicio',        sec: 'Interior',           x0: 13.555, x1: 16.152, z0: 18.926, z1: 20.344, h: 2.63, w: 2.60, d: 1.42, area:  3.68,
+      extra: 'Escritorio 2,55 m (3×24" + 2 torres PC) · TV 65" + PS5 · Split Inverter Grafito 3500 frigorías sobre P3 · Rack de red con ONT de fibra y router Wi-Fi principal (muro Oeste) · Cortinado doble V4 Este' },
+    { key: 'bano_serv',  name: 'Baño Servicio',        sec: 'Interior',           x0: 13.555, x1: 16.152, z0: 18.926, z1: 20.344, h: H, w: 2.60, d: 1.42, area:  3.68,
       plan: 'Exp. 721: 2,60 × 1,42 m · Plano 92: 2,60 × 1,40 m',
       extra: 'Pared húmeda única Norte: Vanitory nogal 0,74 m + Bidet + Inodoro + Ducha walk-in Este bajo V6 · Puerta P2' },
-    { key: 'pasillo',    name: 'Pasillo',              sec: 'Interior',           x0: 12.416, x1: 13.402, z0: 12.573, z1: 20.454, h: 2.63, w: 0.99, d: 7.77, area:  7.66,
+    { key: 'pasillo',    name: 'Pasillo',              sec: 'Interior',           x0: 12.416, x1: 13.402, z0: 12.573, z1: 20.454, h: H, w: 0.99, d: 7.77, area:  7.66,
       plan: 'Circulación libre 0,99 × 7,77 m (Exp. 721) · 1,00 × 7,75 m (Plano 92)',
       extra: 'Conecta zona social con oficinas, lavadero, dormitorio y salida PV2 (2,05 m) al Deck Oeste' },
-    { key: 'lavadero',   name: 'Lavadero',             sec: 'Interior',           x0:  8.479, x1: 12.277, z0: 17.832, z1: 20.308, h: 2.63, w: 3.80, d: 2.48, area:  9.40,
+    { key: 'lavadero',   name: 'Lavadero',             sec: 'Interior',           x0:  8.479, x1: 12.277, z0: 17.832, z1: 20.308, h: H, w: 3.80, d: 2.48, area:  9.40,
       plan: 'Exp. 721: 3,80 × 2,49 m (4,13 m ext.) · Plano 92: 3,80 × 2,50 m',
       extra: 'Pared húmeda Sur (2,96 m · pileta + mesada Calacatta + lavarropas Inverter 10 kg + alacenas + barral) · Placard piso-techo Norte (2,14 m) · Zona Tender doble bajo V2 (techo retráctil + pie plegable) + radiador secarropa' },
-    { key: 'cocina',     name: 'Cocina',               sec: 'Interior',           x0:  8.479, x1: 13.389, z0: 20.454, z1: 22.253, h: 2.63, w: 4.91, d: 1.73, area:  8.40,
+    { key: 'cocina',     name: 'Cocina',               sec: 'Interior',           x0:  8.479, x1: 13.389, z0: 20.454, z1: 22.253, h: H, w: 4.91, d: 1.73, area:  8.40,
       plan: 'Sector mesada: 3,80 × 1,73 m (6,59 m²) · Ancho total integrado: 4,91 × 1,73 m',
       extra: 'Cocina moderna en L abierta sin isla · Heladera Inverter Combi 1 puerta (70 × 70 × 185 cm) en mocheta Oeste + alacena superior separada (5 cm ventilación) + rincón L continuo Calacatta (cafetera espresso, air fryer, estante flotante) + bacha XL negro/bronce + lavavajillas 60 cm + anafe inducción 4 zonas + campana oculta LED + vitrina vidrio acanalado LED + zócalo flotante LED + torre ventilada con descarga térmica (horno eléctrico chico de apoyo 45–50 L + microondas común de apoyo 25–28 L) + riel magnético 48V' },
-    { key: 'comedor',    name: 'Comedor',              sec: 'Interior',           x0:  8.479, x1: 13.389, z0: 22.253, z1: 26.320, h: 2.63, w: 4.91, d: 4.00, area: 19.64,
+    { key: 'comedor',    name: 'Comedor',              sec: 'Interior',           x0:  8.479, x1: 13.389, z0: 22.253, z1: 26.320, h: H, w: 4.91, d: 4.00, area: 19.64,
       plan: 'Exp. 721 y Plano 92: 4,91 × 4,00 m (entre ventanales PV1)',
       extra: 'Mesa principal nogal 2,40 × 1,06 m (8 personas) + 8 sillas bouclé + alfombra 3,20 × 2,00 m + colgante lineal LED 1,60 m + cortinados doble PV1 (4,00 × 2,25 m) Oeste y Este hacia Quincho' },
-    { key: 'estar',      name: 'Estar',                sec: 'Interior',           x0:  8.479, x1: 13.389, z0: 26.320, z1: 28.858, h: 2.63, w: 4.91, d: 2.54, area: 12.46,
+    { key: 'estar',      name: 'Estar',                sec: 'Interior',           x0:  8.479, x1: 13.389, z0: 26.320, z1: 28.858, h: H, w: 4.91, d: 2.54, area: 12.46,
       plan: 'Exp. 721: 4,92 × 2,54 m · Plano 92: 4,93 × 2,55 m',
-      extra: 'Muro TV Sur (nogal varillado + Calacatta + Smart TV 65" OLED + rack flotante LED) · Sofá 3 cuerpos bouclé + dúo mesas ratonas Calacatta/nogal + sillón cuero coñac + lámpara de pie + cuadro Oeste + Split Inverter 5500–6000 fg sobre la TV (muro Sur) · Hall ingreso P1 con consola flotante, espejo cápsula LED y cortinado doble V3' },
+      extra: 'Muro TV Sur (nogal varillado + Calacatta + Smart TV 65" OLED + rack flotante LED) · Sofá 3 cuerpos bouclé + dúo mesas ratonas Calacatta/nogal + sillón cuero coñac + lámpara de pie + cuadro Oeste + Split Inverter 5500–6000 frigorías sobre la TV (muro Sur) · Hall ingreso P1 con consola flotante, espejo cápsula LED y cortinado doble V3' },
     { key: 'quincho',    name: 'Quincho',              sec: 'Galería y Exterior', x0: 13.554, x1: 17.700, z0: 20.509, z1: 26.087, h: 2.56, w: 4.15, d: 5.58, area: 23.13,
       plan: 'Exp. 721: 4,15 × 5,58 m · Plano 92: 4,15 × 5,60 m (4,00 m libre hasta asador)',
       extra: 'Galería semicubierta (h = 2,56 m) · Asador microcemento grafito con ladrillo refractario, parrilla en V con volante, brasero y leñero · Mesada granito negro con bacha PVD, cava 60 cm y estante LED · Isla waterfall Calacatta varillada + 2 banquetas · Mesa lapacho/nogal 6 pers. con colgante lineal y faja madera · Ventilador de techo DC 52" entre isla y mesa · Muro Sur varillado con bajorrelieve exterior texturado (1,10 × 0,82 m), repisa flotante nogal/acero (vasijas cerámicas, fanal LED y romero), carro bar SO y macetero escultórico SE' },
@@ -44,6 +44,25 @@
       plan: 'Exp. 721 y Plano 92: 2,00 × 4,07 m (8,14 m²)',
       extra: 'Deck de madera lapacho con pérgola voladiza (+2,52 m) y acceso PV2 desde pasillo' },
   ];
+  // Compact version of a floating label: one line of larger type on a badge just wide enough for it. fitLabel() below
+  // swaps to it when the full label would be too small to read.
+  function compactBadge(text, font, fill, stroke, ink) {
+    const probe = sheet(1, 1)[1];
+    probe.font = font;
+    const [c, g] = sheet(Math.ceil(probe.measureText(text).width) + 56, 96);
+    g.fillStyle = fill;
+    g.beginPath();
+    if (g.roundRect) g.roundRect(4, 4, c.width - 8, 88, 20); else g.rect(4, 4, c.width - 8, 88);
+    g.fill();
+    g.strokeStyle = stroke; g.lineWidth = 4.5;
+    g.stroke();
+    g.fillStyle = ink;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = font;
+    g.fillText(text, c.width / 2, 50);
+    return texture(c);
+  }
+  const fitData = (sp, compact) => { sp.userData.fit = { w: sp.scale.x, h: sp.scale.y, full: sp.material.map, compact, ca: compact.image.width / 96 }; };
   const roomPickMeshes = {};
   for (const r of ROOM_BOUNDS) {
     const rw = r.x1 - r.x0, rd = r.z1 - r.z0;
@@ -87,6 +106,7 @@
     sp.renderOrder = 11;
     sp.position.set((r.x0 + r.x1) / 2, H + 0.18, (r.z0 + r.z1) / 2);
     sp.userData.baseH = r.h;
+    fitData(sp, compactBadge(r.name, '700 50px system-ui, "Segoe UI", Arial, sans-serif', 'rgba(18, 30, 40, 0.88)', '#58c4f6', '#ffffff'));
     roomTags.add(sp);
   }
 
@@ -109,6 +129,7 @@
     sp.scale.set(2.2, 0.55, 1);
     sp.renderOrder = 10;
     sp.position.set(x + w / 2, 0, z + d / 2);
+    fitData(sp, compactBadge(type, '600 52px system-ui, "Segoe UI", Arial, sans-serif', 'rgba(255,255,255,.94)', '#2f6f8f', '#16212a'));
     tags.add(sp);
   }
 
@@ -124,6 +145,7 @@
   const _lr = new THREE.Vector3(), _lu = new THREE.Vector3();
   // A camera-facing sprite (world size): its own material hides it, so its owner keeps toggling `visible` freely
   const spriteLabel = (sp, prio = sp.renderOrder) => ({ obj: sp, prio, show: on => { sp.material.visible = on; },
+    fit: sp.userData.fit && (() => fitLabel(sp)),
     corners: (q, R, U) => {
       _lc.setFromMatrixPosition(sp.matrixWorld); _ls.setFromMatrixScale(sp.matrixWorld);
       for (let i = 0; i < 4; i++) q[i].copy(_lc).addScaledVector(R, (i & 1 ? 0.5 : -0.5) * _ls.x).addScaledVector(U, (i & 2 ? 0.5 : -0.5) * _ls.y);
@@ -131,6 +153,19 @@
   // A flat label sx × sz centred at (x, y, z) in obj's frame, lying in the plan
   const flatLabel = (obj, x, y, z, sx, sz, prio, show) => ({ obj, prio, show,
     corners: q => { for (let i = 0; i < 4; i++) q[i].set(x + (i & 1 ? sx : -sx) / 2, y, z + (i & 2 ? sz : -sz) / 2).applyMatrix4(obj.matrixWorld); } });
+  // Readable at any distance: a room or opening label whose full version would be under FULL_PX tall on screen (type
+  // of about 9 px) shows its compact version instead, name or code without the measure, never under COMPACT_PX tall.
+  // Sizes depend on the camera only, so they are set in the declutter pass, which then tests the rectangles as drawn.
+  const FULL_PX = 40, COMPACT_PX = 18;
+  function fitLabel(sp) {
+    const f = sp.userData.fit, depth = -_lc.setFromMatrixPosition(sp.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z;
+    if (depth <= camera.near) return;
+    const pxPerM = canvas.clientHeight / (2 * Math.tan(camera.fov * Math.PI / 360) * depth);
+    const compact = f.h * pxPerM < FULL_PX, h = compact ? Math.max(f.h * 0.6, COMPACT_PX / pxPerM) : f.h;
+    sp.material.map = compact ? f.compact : f.full;
+    sp.scale.set(compact ? h * f.ca : f.w, h, 1);
+    sp.updateMatrixWorld();
+  }
   function declutterLabels() {
     const live = [], W = canvas.clientWidth, H = canvas.clientHeight;
     let key = `${W}|${H}|${camera.projectionMatrix.elements[5]}|${camera.matrixWorld.elements.join()}`;
@@ -149,6 +184,7 @@
     live.sort((a, b) => b.prio - a.prio);                // stable: same priority keeps the source order
     const placed = [];
     for (const it of live) {
+      if (it.fit) it.fit();
       it.corners(_lq, _lr, _lu);
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, front = true;
       for (const p of _lq) {

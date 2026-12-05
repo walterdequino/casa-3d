@@ -1,11 +1,17 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-AR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Self-contained viewer; only the render gallery (render-*.jpg) and the PBR textures/HDRIs (textures/) load same-origin files. -->
+<!-- Self-contained viewer; only the render gallery (renders/) and the PBR textures/HDRIs (textures/) load same-origin files. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<!-- Page config, read by 01-core.js. tools/demo.py flips it for the public demo: casa-id suffixes every localStorage key,
+     casa-demo "1" shows the sales link and the "Quiero el de mi casa" button, casa-start "real" opens in Realista. -->
+<meta name="casa-id" content="casa">
+<meta name="casa-demo" content="0">
+<meta name="casa-start" content="plan">
 <link rel="icon" href="data:,">
 <title>Casa 3D</title>
 <style>
@@ -21,7 +27,19 @@
 </style>
 </head>
 <body>
+<h1 id="pageH1" class="st-sr-only">Casa 3D · Visor 3D interactivo</h1>
 <canvas id="view" role="img" aria-label="Vista 3D interactiva de la casa y el terreno"></canvas>
+
+<a id="demoCta" class="demo-only" href="servicio.html#contacto" target="_blank" rel="noopener" hidden>Quiero el de mi casa<span class="st-sr-only"> (se abre en otra pestaña)</span></a>
+
+<div id="firstHint" role="dialog" aria-labelledby="fhTitle" hidden>
+  <div class="fh-head"><strong id="fhTitle">Cómo usar el visor</strong><span id="fhStep"></span></div>
+  <p id="fhText" aria-live="polite"></p>
+  <div class="fh-row">
+    <button id="fhSkip" type="button">Saltar</button>
+    <button id="fhNext" type="button">Siguiente</button>
+  </div>
+</div>
 
 <button id="panelToggle" type="button" hidden aria-label="Abrir panel de control">☰ Menú · Casa 3D</button>
 
@@ -43,7 +61,7 @@
     <button id="btnPanelCollapse" class="st-collapse" type="button" title="Ocultar menú" aria-label="Ocultar menú">«</button>
   </div>
 
-  <a id="btnAbout" class="st-about" href="servicio.html" target="_blank" rel="noopener"><span aria-hidden="true">✨</span> ¿Qué incluye este visor?<span class="st-sr-only"> (se abre en otra pestaña)</span> <span aria-hidden="true">›</span></a>
+  <a id="btnAbout" class="st-about demo-only" hidden href="servicio.html" target="_blank" rel="noopener"><span aria-hidden="true">✨</span> ¿Qué incluye este visor?<span class="st-sr-only"> (se abre en otra pestaña)</span> <span aria-hidden="true">›</span></a>
 
   <div class="st-modebar">
     <div class="st-seg" role="group" aria-label="Modo de visualización">
@@ -85,7 +103,7 @@
     <!-- TAB 1: VISTA Y ESTRUCTURA -->
     <section class="st-pane on" data-pane="vista">
       <div class="st-card">
-        <div class="st-card-hd"><span>Cámara y Vistas</span><span class="st-badge">Tecla F</span></div>
+        <div class="st-card-hd"><span>Cámara y Vistas</span><span class="st-badge">1ª Persona: tecla F</span></div>
         <div class="navmodes" role="group" aria-label="Modo de cámara">
           <button type="button" data-nav="orbit" class="on">Orbital</button>
           <button type="button" data-nav="fp">1ª Persona (360°)</button>
@@ -94,7 +112,9 @@
           <button id="vPersp" type="button">🎥 Perspectiva</button>
           <button id="vTop" type="button">🗺️ Planta</button>
           <button id="vEye" type="button">🚶 Peatón</button>
-          <button id="reset" type="button">↺ Reset</button>
+          <button id="reset" type="button">↺ Volver al inicio</button>
+          <button id="btnShare" type="button">🔗 Compartir vista</button>
+          <button id="btnShot" type="button">📷 Bajar imagen</button>
         </div>
       </div>
 
@@ -185,10 +205,22 @@
           <div class="st-guide-row"><span>Cerrar ficha o galería</span><span class="st-kbd">Esc</span></div>
           <div class="st-guide-row"><span>Calidad gráfica del dispositivo</span><span class="st-kbd" id="qTier">—</span></div>
         </div>
+        <button id="btnLite" class="st-lite" type="button" title="Recarga el visor con menos resolución, texturas más chicas y sin sombras de lámparas">🪶 Modo liviano</button>
       </div>
       <div class="st-card">
         <div class="st-card-hd"><span>Datos del Proyecto</span></div>
         <p class="hint" style="margin:0;line-height:1.45">Vivienda unifamiliar según expediente municipal aprobado (planta 1:100, planilla de aberturas, cortes y planta de techos). Lote 1.949,11 m² con relieve topográfico real del agrimensor y mosaico satelital calzado. Mobiliario, revestimientos, iluminación arquitectónica y paisajismo son propuesta de diseño.</p>
+      </div>
+      <div class="st-card">
+        <div class="st-card-hd"><span>Créditos</span></div>
+        <p class="hint" style="margin:0;line-height:1.45">Visor 3D. Motor gráfico: three.js, © 2010-2026 three.js authors, licencia MIT. Texturas y cielos HDRI de dominio público (CC0 1.0): Poly Haven (Charlotte Baglioni, Dario Barresi, Amal Kumar, Dimitrios Savva, Michael Jenkins, Rob Tuytel, Greg Zaal, Jarod Guest) y ambientCG.</p>
+        <details class="st-lic">
+          <summary>Licencia de three.js (MIT)</summary>
+          <p lang="en">The MIT License. Copyright © 2010-2026 three.js authors.</p>
+          <p lang="en">Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
+          <p lang="en">The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
+          <p lang="en">THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
+        </details>
       </div>
     </section>
   </div>
@@ -201,7 +233,7 @@
   <button id="btnRedPlan" type="button" aria-pressed="false">📶 Red / Wi-Fi</button>
   <button id="btnAguaPlan" type="button" aria-pressed="false">💧 Sanitaria</button>
   <button id="btnSolar" type="button" aria-pressed="false">☀️ Solar</button>
-  <button id="btnFpQuick" type="button" title="Alternar cámara 1ª Persona (Tecla F)">🚶 1ª Persona</button>
+  <button id="btnFpQuick" type="button" title="Alternar cámara 1ª Persona (tecla F)">🚶 1ª Persona</button>
 </nav>
 
 <div id="loadingOverlay" hidden role="status" aria-live="polite" aria-label="Cargando escena 3D">
@@ -243,6 +275,7 @@
     <button class="pn-min" type="button" aria-expanded="true" title="Minimizar" aria-label="Minimizar panel de aires"></button>
     <button id="hvacClose" class="hv-close" type="button" aria-label="Cerrar control de aires">×</button>
   </div>
+  <p class="hud-note"><strong>Estimación con supuestos</strong>, no un balance térmico firmado: día de diseño, infiltración y sombras son supuestos (lista abajo). El número chico es el rango.</p>
 
   <div class="hv-seg" role="group" aria-label="Modo climático">
     <button type="button" data-hvmode="cool" class="cool on">❄️ Verano (Frío)</button>
@@ -299,16 +332,29 @@
     <div class="hv-kpi"><small>Consumo</small><strong id="hvacPower">—</strong></div>
     <div class="hv-kpi"><small>Capacidad</small><strong id="hvacFgActive">—</strong></div>
   </div>
+  <div class="hv-kpis">
+    <div class="hv-kpi"><small>Energía/día</small><strong id="hvacDay">—</strong></div>
+    <div class="hv-kpi"><small>Costo/mes máx.</small><strong id="hvacCost">—</strong></div>
+    <div class="hv-kpi"><small>Pérdidas</small><strong id="hvacUa">—</strong></div>
+  </div>
+
+  <div class="hv-sec"><span>Envolvente · IRAM 11605</span></div>
+  <div class="hv-diag" id="hvacNorm"></div>
 
   <div class="hv-sec"><span>Diagnóstico Térmico</span></div>
   <div class="hv-diag" id="hvacDiag"></div>
+
+  <details class="eh-summary">
+    <summary><span>📌 Supuestos y normas</span></summary>
+    <ul class="sl-notes" id="hvacNotes"></ul>
+  </details>
 </aside>
 
 <aside id="elecHud" hidden role="region" aria-label="Plano eléctrico: tableros, circuitos, tomas y llaves">
   <div class="eh-head">
     <div>
       <h3>⚡ Plano Eléctrico</h3>
-      <div class="eh-sub" id="elecSub">Vista tipo plano · tableros, circuitos y bocas</div>
+      <div class="eh-sub" id="elecSub">Propuesta · tableros, circuitos y bocas</div>
     </div>
     <button class="pn-grip" type="button" title="Arrastrá para mover · doble clic: volver a su lugar" aria-label="Mover panel eléctrico: usá las flechas (Inicio lo devuelve a su lugar)">⠿</button>
     <button class="pn-min" type="button" aria-expanded="true" title="Minimizar" aria-label="Minimizar panel eléctrico"></button>
@@ -319,6 +365,8 @@
     <button id="elecCenter" type="button" class="primary">📐 Centrar Vista Plano</button>
     <button id="elec3d" type="button">🧊 Ver Alturas 3D</button>
   </div>
+
+  <p class="hud-note"><strong>Propuesta de anteproyecto</strong>, no un proyecto eléctrico: la instalación la proyecta, ejecuta y certifica un instalador electricista habilitado (Ley 10.281 de Córdoba). Quedan a su cargo el unifilar, la verificación de cables, la caída de tensión y el poder de corte.</p>
 
   <select id="elecRoomFilter" class="eh-filter" aria-label="Filtrar plano por ambiente">
     <option value="">🏠 Todos los ambientes (casa completa)</option>
@@ -350,7 +398,7 @@
       <span class="eh-cnt" id="ec_toma10">0</span>
     </div>
     <div class="eh-layer">
-      <label><input type="checkbox" data-elayer="toma20" checked><span class="eh-swatch" style="background:#ea580c"></span> Tomas 20A / 25A</label>
+      <label><input type="checkbox" data-elayer="toma20" checked><span class="eh-swatch" style="background:#ea580c"></span> Tomas 20A y especiales</label>
       <span class="eh-cnt" id="ec_toma20">0</span>
     </div>
     <div class="eh-layer">
@@ -368,15 +416,16 @@
   </div>
 
   <details class="eh-summary">
-    <summary><span>📋 Cuadro de Circuitos (TP 36 mód.)</span><span id="elecCircBadge">— circ.</span></summary>
+    <summary><span>📋 Cuadro de Circuitos (TP <span id="elecTpMods">—</span> mód.)</span><span id="elecCircBadge">— circ.</span></summary>
     <table class="eh-table" id="elecCircTable">
-      <thead><tr><th>Circuito</th><th>Cable / Prot.</th><th>Bocas</th></tr></thead>
+      <thead><tr><th>Circuito</th><th>Fase · Cable / Prot.</th><th>Bocas</th></tr></thead>
       <tbody id="elecCircBody"></tbody>
     </table>
+    <p class="hud-note" id="elecDemand"></p>
   </details>
 
   <div class="eh-foot">
-    <strong>Clic</strong> en cualquier símbolo del plano para ver ficha técnica (altura NPT, circuito, amperaje y uso).
+    <strong>Clic</strong> en cualquier símbolo del plano para ver ficha técnica (altura NPT, circuito, amperaje y uso). Norte, Sur, Este y Oeste son los del plano: su Norte apunta al NE real (42°).
   </div>
 </aside>
 
@@ -422,7 +471,7 @@
       <span class="eh-cnt" id="rc_fibra">—</span>
     </div>
     <div class="eh-layer">
-      <label><input type="checkbox" data-elayer="wifi" checked><span class="eh-swatch" style="background:#0d9488"></span> Cobertura Wi-Fi (estimada)</label>
+      <label><input type="checkbox" data-elayer="wifi" checked><span class="eh-swatch" style="background:#0d9488"></span> Cobertura Wi-Fi (estimada, bajada)</label>
       <span class="eh-cnt">5 GHz</span>
     </div>
   </div>
@@ -525,9 +574,10 @@
   <div class="eh-sec"><span>Ahora</span><span id="solarNowWhen">—</span></div>
   <div class="sl-now" id="solarNow"></div>
 
-  <div class="eh-sec"><span>Por año</span><span>PVGIS 2016–2023</span></div>
+  <div class="eh-sec"><span>Por año</span><span>modelo horario precalculado</span></div>
   <div class="sl-kpis" id="solarKpis"></div>
   <div class="sl-cover" id="solarCover"></div>
+  <p class="hud-note" id="solarCaveat"></p>
   <div class="sl-legend" aria-hidden="true"><span><i class="sl-gen"></i>Generación</span><span><i class="sl-load"></i>Consumo</span><span>kWh/mes</span></div>
   <div class="sl-chart" id="solarChart"></div>
 
@@ -589,7 +639,19 @@
 <div id="netBanner" role="status" hidden>Sin conexión a internet: los renders se cargan desde la web</div>
 
 <div id="fxNotice" role="status" hidden></div>
-<p id="error" role="alert" hidden>No se pudo iniciar WebGL en este navegador. Probá con Chrome, Edge o Firefox actualizados.</p>
+<div id="casaNotice" role="status" hidden><span id="casaNoticeTxt"></span><button id="casaNoticeBtn" type="button" hidden></button></div>
+<div id="error" role="alert" hidden>
+  <p>No se pudo iniciar el 3D (WebGL) en este navegador. Probá con Chrome, Edge o Firefox actualizados.</p>
+  <p>Mientras tanto podés ver los renders de los ambientes:</p>
+  <div class="err-renders">
+    <a href="renders/render-comedor-1200.webp" target="_blank" rel="noopener"><img src="renders/render-comedor-900.webp" alt="Render del comedor" loading="lazy"></a>
+    <a href="renders/render-estar-1200.webp" target="_blank" rel="noopener"><img src="renders/render-estar-900.webp" alt="Render del estar" loading="lazy"></a>
+    <a href="renders/render-cocina-1200.webp" target="_blank" rel="noopener"><img src="renders/render-cocina-900.webp" alt="Render de la cocina" loading="lazy"></a>
+    <a href="renders/render-dormitorio-principal-1200.webp" target="_blank" rel="noopener"><img src="renders/render-dormitorio-principal-900.webp" alt="Render del dormitorio principal" loading="lazy"></a>
+    <a href="renders/render-quincho-1200.webp" target="_blank" rel="noopener"><img src="renders/render-quincho-900.webp" alt="Render del quincho" loading="lazy"></a>
+  </div>
+  <p class="demo-only" hidden><a href="servicio.html" target="_blank" rel="noopener">¿Qué incluye este visor?</a></p>
+</div>
 
 <script id="plan" type="application/json">__PLAN_JSON__</script>
 <script>/*__THREE__*/</script>

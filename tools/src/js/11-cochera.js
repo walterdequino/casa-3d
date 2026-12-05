@@ -11,7 +11,6 @@
       const cgSoilMat    = new THREE.MeshStandardMaterial({ color: 0x352b22, roughness: 0.96 });
       const cgLeaf1Mat   = new THREE.MeshStandardMaterial({ color: 0x4c6244, roughness: 0.72, envMapIntensity: 0.42 });
       const cgLeaf2Mat   = new THREE.MeshStandardMaterial({ color: 0x687c5a, roughness: 0.70, envMapIntensity: 0.42 });
-      const cgAdd = (mesh, parent) => { mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh; };
 
       // 1) Cielorraso Arquitectónico con Dos Fajas de Listones de Madera Lapacho + 2 Líneas LED Continuas 48V (roofFixtures)
       Z.watts += 28;
@@ -87,7 +86,7 @@
       ag.fillText('PARC. 003', 80, 178);
       const addrFaceMat = new THREE.MeshStandardMaterial({ map: texture(ac, false, true), roughness: 0.38, metalness: 0.55 });
       block(addrG, ZONES.fachada.lensMat, [13.385, 32.092, 0.19, 0.010, 1.08, 1.40], 0.3);
-      const addrPlate = cgAdd(new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.016), addrFaceMat), addrG);
+      const addrPlate = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34, 0.016), addrFaceMat), addrG);
       addrPlate.position.set(13.48, 1.24, 32.110);
       const addrHalo = new THREE.Sprite(ZONES.fachada.haloMat); addrHalo.position.set(13.48, 1.24, 32.125); addrHalo.scale.set(0.45, 0.55, 1);
       ZONES.fachada.group.add(noPick(addrHalo));
@@ -105,19 +104,19 @@
             'Plantación serrana escultórica (olivo enano / gramíneas ornamentales) que enmarca la llegada vehicular'
           ]
         });
-        const pBody = cgAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.22, 0.58, 4).rotateY(Math.PI / 4), cgPotMat), pG);
+        const pBody = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.22, 0.58, 4).rotateY(Math.PI / 4), cgPotMat), pG);
         pBody.position.set(mx, gy + 0.29, mz);
-        const pSoil = cgAdd(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.34), cgSoilMat), pG);
+        const pSoil = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.34), cgSoilMat), pG);
         pSoil.position.set(mx, gy + 0.56, mz);
         // Sculptural multi-stem ornamental olive / sierra shrub
-        const stem = cgAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.026, 0.42, 8), cgLapachoMat), pG);
+        const stem = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.026, 0.42, 8), cgLapachoMat), pG);
         stem.position.set(mx, gy + 0.74, mz);
         for (const [ox, oy, oz, rad, mat] of [
           [0, 1.04, 0, 0.21, cgLeaf1Mat], [-0.12, 0.94, 0.08, 0.16, cgLeaf2Mat],
           [0.13, 0.96, -0.07, 0.17, cgLeaf2Mat], [0.04, 1.16, 0.05, 0.14, cgLeaf1Mat],
           [-0.08, 1.08, -0.10, 0.14, cgLeaf1Mat]
         ]) {
-          const fol = cgAdd(new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 1), mat), pG);
+          const fol = addCast(new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 1), mat), pG);
           fol.position.set(mx + ox, gy + oy, mz + oz);
         }
         realView.add(pG);

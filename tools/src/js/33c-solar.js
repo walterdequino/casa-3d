@@ -71,6 +71,11 @@
     // Equipment (seen 04/12/2026, BNA US$ 1 = $ 1.645): option B (arsolar.com.ar, Córdoba) for 9 panels, ± US$ 132 a panel.
     // Installation, AC protections and EPEC paperwork: estimate.
     const COST_B9 = 9934254, COST_PANEL = 217140, COST_INST = 2000000;
+    const PRICE_DATE = '04/12/2026';                      // shown in the HUD next to the prices (the note in NOTES repeats it)
+    // Marginal cost of extra kWh in a month on top of the house's base load (no electric heating or ACS): read by the
+    // climate HUD (32-hvac.js), so the tariff lives only here
+    const BASE_KWH = Math.round(LOAD.n.reduce((a, v) => a + v, 0) / 12);
+    const extraCost = kwh => bill(BASE_KWH + kwh, 0) - bill(BASE_KWH, 0);
 
     // ---- Geometry: 2278 × 1134 × 30 mm panels in portrait, 15° tilt, rows 3,40 m apart (1,20 m clear) ----
     // North wing: two rows north of the rooftop condenser enclosure (19-pasillo.js: x 12,95-14,55, z 13,70-14,85, 0,72 m
@@ -274,7 +279,7 @@
         'Monofásico 5 kW (5,5 kVA) · FV máx. 8 kW · 2 MPPT 150–425 V · eficiencia 97,6 % · IP65 · 26,8 kg',
         'Inyección cero (sin trámite EPEC ni medidor bidireccional): modo «Zero Export To CT» con la pinza CT en la fase de la acometida, en el TP, flecha hacia el inversor · «Solar Sell» apagado · «Zero-export Power» 20–100 W (manual Deye SUN-3.6~10K-SG05LP1-EU, §3.7 y §5.7)',
         'Por qué: sin medidor bidireccional, muchos medidores electrónicos suman como consumo la energía que sale a la red (se cobraría) · con la pinza la casa no exporta y el sobrante con batería llena se pierde (o va al tanque de ACS)',
-        'La protección anti-isla (IEC 62116) sigue activa en cualquier modo: si se corta la red, se separa de ella y solo alimenta la salida de respaldo (heladera, router, luces, bomba)',
+        'La protección anti-isla (IEC 62116) sigue activa en cualquier modo: si se corta la red, se separa de ella y solo alimenta su salida de respaldo (LOAD) · en este plano esa salida no tiene nada conectado: todos los circuitos cuelgan del TP, así que en un corte la casa queda sin energía aunque haya sol y batería · para tener respaldo (heladera, router, luces, bomba de agua) falta un tablero de cargas críticas en esa salida: pendiente de definir',
         'Puerto GEN como «Smart Load» (manual §5.10): con la batería llena y sobrante de sol enciende la resistencia de 2 kW del interacumulador de ACS (on/off); un derivador proporcional aprovecha algo más',
         'Suministro trifásico (por la caldera): este Deye es monofásico y compensa solo su fase; para cero inyección en las 3 fases, medidor trifásico CHNT/Eastron por RS485 o un híbrido trifásico (Deye SG04LP3)',
         'Certificado IEC 62109-1/2, IEC 61727, IEC 62116 y VDE-AR-N 4105: si más adelante se tramita Usuario-Generador (Ley 27.424 / Ley 10.604) solo hay que habilitar la venta',
@@ -288,7 +293,7 @@
         'El módulo es IP20 y el manual Deye pide interior, sin sol directo, lejos del calor y ventilado: va en un gabinete metálico con rejillas antilluvia, sobre zócalo, dentro de la casilla · carga 0–55 °C, descarga −20–55 °C',
         'Temperatura: la casilla mira al NO (sol de tarde), pero los listones le dan sombra y el aire circula de abajo hacia arriba: en los picos de verano queda unos grados sobre la sombra (~40 °C, estimado) · en invierno el BMS no carga bajo 0 °C',
         'Seguridad del litio (IRC R328.4 / NFPA 855; AS/NZS 5139): fuera de dormitorios y ambientes habitables, contra un muro incombustible y a ≥ 0,9 m de puertas y ventanas (la V2 del Lavadero queda a ~1,4 m) · nunca en el entretecho, que la chapa negra recalienta',
-        'Uso: carga con el excedente del mediodía y lo devuelve a la noche; reserva 10 % para cortes',
+        'Uso: carga con el excedente del mediodía y lo devuelve a la noche; reserva 10 % (en un corte solo sirve si se agrega el tablero de cargas críticas)',
         'Se puede sumar un 2º módulo más adelante (apilable)',
       ],
     });
@@ -304,7 +309,7 @@
     });
 
     // ---- State, persistence ----
-    const KEY = 'casa-3d:solar';
+    const KEY = storeKey('solar');
     // heat: b caldera eléctrica dual (default) / t splits + termotanque / n splits sin ACS eléctrica · div: surplus to the ACS
     // tank (only with the boiler) · inj: net billing with EPEC (off: zero export). Fields saved by older versions are ignored.
     let n = 10, heat = 'b', div = true, inj = false, active = false;
@@ -319,19 +324,19 @@
     const divOn = () => div && heat === 'b';
 
     // ---- Annual numbers for the current choice ----
-    function year() {
-      const sim = SIM[`${n}${heat}${+divOn()}`], part = (a, i) => a.slice(12 * i, 12 * i + 12);
-      const gen = PV1.map(v => v * n), load = LOAD[heat];
+    function year(o = { n, heat, div: divOn(), inj }) {
+      const sim = SIM[`${o.n}${o.heat}${+o.div}`], part = (a, i) => a.slice(12 * i, 12 * i + 12);
+      const gen = PV1.map(v => v * o.n), load = LOAD[o.heat];
       const exp = part(sim, 1), imp = part(sim, 2), batt = part(sim, 3), dv = part(sim, 4);
       let before = 0, after = 0, carry = 0;
       for (let m = 0; m < 12; m++) {
         before += bill(load[m], 0);
-        const net = bill(imp[m], inj ? exp[m] : 0) - carry;   // net billing (untaxed credit); a credit balance carries over
+        const net = bill(imp[m], o.inj ? exp[m] : 0) - carry;   // net billing (untaxed credit); a credit balance carries over
         after += Math.max(net, 0); carry = Math.max(-net, 0);
       }
       const sum = a => a.reduce((s, v) => s + v, 0), G = sum(gen), L = sum(load), E = sum(exp), I = sum(imp);
-      const cost = COST_B9 + (n - 9) * COST_PANEL + COST_INST;
-      return { gen, load, exp, imp, G, L, E, I, D: sum(dv), B: sum(batt), self: (G - E) / G, autarky: 1 - I / L, night: sum(batt) / sum(NIGHT[heat]),
+      const cost = COST_B9 + (o.n - 9) * COST_PANEL + COST_INST;
+      return { gen, load, exp, imp, G, L, E, I, D: sum(dv), B: sum(batt), self: (G - E) / G, autarky: 1 - I / L, night: sum(batt) / sum(NIGHT[o.heat]),
         save: before - after, cost };
     }
 
@@ -402,6 +407,7 @@
       for (const b of hud.querySelectorAll('[data-pvn]')) b.setAttribute('aria-pressed', +b.dataset.pvn === n);
       $('solarHeat').value = heat; $('solarDiv').checked = div; $('solarDiv').disabled = heat !== 'b'; $('solarInj').checked = inj;
       hud.querySelector('.eh-sub').textContent = inj ? 'Propuesta · híbrido con inyección a la red de EPEC' : 'Propuesta · híbrido con inyección cero (sin medidor bidireccional)';
+      hud.querySelectorAll('thead th')[1].textContent = inj ? 'Genera' : 'Genera (bruto)';
       hud.querySelectorAll('thead th')[3].textContent = inj ? 'Inyecta' : 'Se pierde';
       $('solarKwp').textContent = `${fmt(kwp, 2)} kWp`;
       $('solarSys').innerHTML = [
@@ -409,16 +415,20 @@
         `🔌 Inversor híbrido Deye 5 kW · ${inj ? 'inyecta a la red (trámite y medidor EPEC)' : 'inyección cero, sin trámite'}`,
         `🔥 ${HEAT_TXT[heat]}${divOn() ? ' · sobrante al tanque de ACS' : ''}`,
         '🔋 Batería LiFePO4 5,12 kWh (4,6 útiles)',
-        `💲 ${money(Y.cost - COST_INST)} equipos + ~${money(COST_INST)} instalación`,
+        `💲 ${money(Y.cost - COST_INST)} equipos + ~${money(COST_INST)} instalación · precios del ${PRICE_DATE}`,
       ].map(t => `<div>${t}</div>`).join('');
       const k = [
-        ['Genera', `${fmt(Y.G)} kWh/año`], ['Consume', `${fmt(Y.L)} kWh/año`],
+        [inj ? 'Genera' : 'Genera (bruto)', `${fmt(Y.G)} kWh/año`], ['Consume', `${fmt(Y.L)} kWh/año`],
         ['Autoconsumo', `${fmt(Y.self * 100)} %`], [inj ? 'Inyecta' : 'Se pierde', `${fmt(Y.E)} kWh/año`],
         ['Ahorro', `${money(Y.save / 12)}/mes`], ['Repago', `${fmt(Y.cost / Y.save, 1)} años`],
       ];
       $('solarKpis').innerHTML = k.map(([a, b]) => `<div class="sl-kpi"><small>${a}</small><strong>${b}</strong></div>`).join('');
       $('solarCover').textContent = `Cubre el ${fmt(Y.autarky * 100)} % del consumo · la batería cubre el ${fmt(Y.night * 100)} % de la noche`
-        + (divOn() ? ` · ${fmt(Y.D)} kWh/año del sobrante calientan el agua` : '') + (inj ? '' : ` · se pierden ${fmt(Y.E)} kWh/año (${fmt(Y.E / Y.G * 100)} % de lo que podría generar)`);
+        + (divOn() ? ` · ${fmt(Y.D)} kWh/año del sobrante calientan el agua` : '') + (inj ? '' : ` · de los ${fmt(Y.G)} kWh/año que podría generar aprovecha ${fmt(Y.G - Y.E)} y se pierden ${fmt(Y.E)} (${fmt(Y.E / Y.G * 100)} %)`)
+        + (Y.cost ? ` · repago entre ${fmt(Y.cost / (Y.save * 1.2), 1)} y ${fmt(Y.cost / (Y.save * 0.8), 1)} años si el ahorro real resulta ±20 % (supuesto)` : '')
+        + (heat === 'b' ? '' : ' · ojo al comparar: esta opción calefacciona solo los ambientes en uso, la caldera mantiene toda la casa a 22 °C (no es el mismo confort)');
+      $('solarCaveat').textContent = 'Los valores por mes salen de un modelo horario precalculado: acá solo se suman. El inversor es monofásico y con inyección cero compensa solo su fase (L1); '
+        + 'no consta que el modelo separe fases y dos tercios de la caldera trifásica quedan en las otras dos: autoconsumo y ahorro son un techo, salvo medidor trifásico por RS485 o un híbrido trifásico.';
       $('solarChart').innerHTML = chartSvg(Y);
       $('solarRows').innerHTML = MES.map((mm, m) => `<tr><td>${mm}</td><td>${fmt(Y.gen[m])}</td><td>${fmt(Y.load[m])}</td><td>${fmt(Y.exp[m])}</td><td>${fmt(Y.imp[m])}</td></tr>`).join('')
         + `<tr><td>Año</td><td>${fmt(Y.G)}</td><td>${fmt(Y.L)}</td><td>${fmt(Y.E)}</td><td>${fmt(Y.I)}</td></tr>`;
@@ -428,13 +438,17 @@
     const HEAT_OPT = { b: 'Caldera dual (losa + ACS)', t: 'Splits + termotanque', n: 'Splits, ACS no eléctrica' };
     const HEAT_TXT = { b: 'Caldera eléctrica dual: losa radiante + ACS', t: 'Splits + termotanque eléctrico', n: 'Splits, ACS no eléctrica' };
     const NOTES = [
+      'Los números por mes y por año salen de un modelo horario precalculado fuera del visor (PVGIS + consumo + batería): acá solo se suman, no se recalculan si cambian la casa, los hábitos o la tarifa.',
+      'Fases: el suministro es trifásico (por la caldera) y el inversor monofásico con inyección cero solo compensa el consumo de su fase. No consta que el modelo precalculado separe fases: con la caldera repartida en las tres, el autoconsumo, el ahorro y el repago reales pueden ser menores.',
       'Generación: PVGIS (Centro Común de Investigación de la UE), datos horarios 2016–2023, coordenadas de la ciudad, 15° mirando al frente de la casa (NE), 14 % de pérdidas del sistema, −2,6 % por sombras entre filas y cargas.',
       'Consumo: 2 personas con teletrabajo, cocina de inducción (como el plano eléctrico), splits inverter para refrescar calibrados con la simulación de Aires, heladera inverter, red, bomba ½ HP, luces LED.',
       'Caldera dual: losa radiante en toda la casa a 22 °C todo el día (con el contrapiso no conviene cortar de noche), modelo horario con las pérdidas de la simulación de Aires (303 W/K), ganancias de sol e internas (ISO 13790), EPS 50 mm bajo los caños con su pérdida a tierra, rendimiento 99 % + bomba 45 W; quincho abierto sábados y domingos de 8 a 16 h de abril a octubre; ACS 50 L por persona a 45 °C en un interacumulador de 150 L (1,3 kWh/día de pérdidas).',
-      'Splits + termotanque: calefacción con los splits a 22 °C solo en ambientes en uso; termotanque eléctrico con timer de 11 a 16 h.',
+      'Splits + termotanque: calefacción con los splits a 22 °C solo en ambientes en uso; termotanque eléctrico con timer de 11 a 16 h. La comparación con la caldera no es pareja: la losa mantiene toda la casa a 22 °C todo el día, así que la diferencia de consumo mezcla el equipo con el hábito.',
       'Inyección cero (por defecto): el inversor limita la generación con la pinza CT del tablero; lo que sobra con la batería llena se pierde y no se acredita. Derivador: resistencia de 2 kW en el tanque de ACS hasta 65 °C con el sobrante (supuesto: control proporcional; con el «smart load» on/off del Deye rinde algo menos).',
       'Tarifa EPEC residencial sin subsidio (SEF) vigente desde el 01/12/2026, impuestos estimados en ×1,40. Solo con inyección (trámite Usuario-Generador y medidor bidireccional) lo inyectado se acredita a $ 114,53/kWh sin impuestos (se descuenta del total de la factura) y el saldo a favor pasa al mes siguiente.',
-      'Precios vistos el 04/12/2026 (dólar BNA $ 1.645): equipos de la opción recomendada + ~$ 2.000.000 estimados de instalación y protecciones de CA. Repago simple a tarifa de hoy; la caldera y la losa no entran en el repago solar.',
+      'Precios vistos el 04/12/2026 (dólar BNA $ 1.645): equipos de la opción recomendada + ~$ 2.000.000 estimados de instalación y protecciones de CA. Repago simple a tarifa de hoy: no cuenta la degradación de los paneles (garantía típica N-type: −1 % el primer año y −0,4 % por año), el recambio de batería e inversor, el mantenimiento ni que la tarifa está en pesos y los equipos en dólares; la caldera y la losa no entran en el repago solar.',
+      'El «Ahora» usa un día despejado típico de cada estación (invierno 9 ± 5 °C); el panel de Clima usa un día frío de diseño (5,2 ± 3,8 °C): no son el mismo día.',
+      'A confirmar con el instalador: la generación se escala por panel sin recorte del inversor (5,85 kWp sobre 5 kW) y la corriente de los paneles por MPPT no está verificada contra las hojas de datos.',
     ];
     // Controls built here (shell.html keeps the .sl-opts container): heat option, diverter, injection
     hud.querySelector('.sl-opts').insertAdjacentHTML('afterbegin', `<label>Calefacción y ACS <select id="solarHeat">${Object.entries(HEAT_OPT).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>`
@@ -493,5 +507,11 @@
     // Live readout follows the "Sol y Luz" hour / season controls (bubbling: their own handlers have already run)
     for (const type of ['input', 'click']) document.addEventListener(type, e => { if (active && $('panel').contains(e.target)) renderLive(); });
 
-    return { setActive, isActive: () => active, setCount };
+    // Deterministic numbers for window.__casaSummary (33e-fan.js): option B as proposed (10 panels, boiler, diverter, zero export)
+    const summary = () => {
+      const Y = year({ n: 10, heat: 'b', div: true, inj: false });
+      return { solarKwp: 10 * WP / 1000, solarGenKwh: Y.G, solarUsedKwh: Y.G - Y.E, solarLostKwh: Y.E, solarLoadKwh: Y.L, solarImportKwh: Y.I,
+        solarSelfPct: 100 * Y.self, solarCoverPct: 100 * Y.autarky, solarSavingYear: Y.save, solarCost: Y.cost, solarPaybackYears: Y.cost ? Y.cost / Y.save : null };
+    };
+    return { setActive, isActive: () => active, setCount, summary, cost: extraCost };
   })();

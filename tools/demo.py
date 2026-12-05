@@ -3,20 +3,28 @@
 Usage: python -I tools/demo.py [data.json] [three.bundle.js] [out.html]
 Defaults: tools/out/exp_data.json, tools/lib/three.bundle.js, demo.html at the repo root.
 Runs build.py into a temp file, applies SANITIZE to the page (app code, styles and the embedded plan data; the three.js
-bundle never matches), copies the office renders under neutral names and fails if anything in FORBIDDEN survives.
-When a new personal string shows up (names, plan or lot numbers, suppliers, prices), add it to both lists.
-render-cochera-demo.jpg / render-cochera-2-demo.jpg are committed copies of the garage renders with the house number
-painted out (made once by hand; regenerate them if those renders change).
+bundle never matches), blurs the aerial photo embedded in the plan data until the neighbourhood cannot be recognised,
+copies the office renders under neutral names and fails if anything in FORBIDDEN survives.
+When a new personal string shows up (names, plan or lot numbers, suppliers, prices, the town), add it to both lists.
+The page says it is the demo through the config metas of shell.html: casa-id "demo", casa-demo "1", casa-start "real".
+renders/render-cochera-demo.jpg / render-cochera-2-demo.jpg are committed copies of the garage renders with the house
+number painted out (made once by hand; regenerate them if those renders change).
 """
-import glob, os, re, shutil, subprocess, sys, tempfile
+import base64, glob, io, os, re, shutil, subprocess, sys, tempfile
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
+RENDERS = os.path.join(ROOT, "renders")
+sys.path.insert(0, TOOLS)                        # -I leaves the script's folder out of sys.path
+import renders                                   # noqa: E402  WebP copies of the gallery JPGs
 
 # (old, new) plain replacements, in order (longer strings first); ('re', pattern, new) for regexes
+meta = lambda name, value: ("re", r'(<meta\b(?=[^>]*\bname="%s")[^>]*\bcontent=")[^"]*"' % name, r'\g<1>%s"' % value)   # either attribute order
 SANITIZE = [
+    # config contract of shell.html <head>
+    meta("casa-id", "demo"), meta("casa-demo", "1"), meta("casa-start", "real"),
     # approved plan / file numbers and the lot
-    ("Exp. 721 aprobado · Villa Carlos Paz", "Villa Carlos Paz, Córdoba"),
+    ("Exp. 721 aprobado · Villa Carlos Paz", "Plano municipal aprobado"),
     ("(Exp. 721 aprobado y Plano 92)", "(plano municipal aprobado)"),
     ("Exp. 721 y Plano 92", "Plano aprobado"),
     ("Exp. 721 approved municipal sheet & Plano 92", "the approved municipal plan"),
@@ -29,6 +37,14 @@ SANITIZE = [
     ("según expediente municipal aprobado", "según plano municipal aprobado"),
     ("Lote 1.949,11 m² con relieve", "Lote con relieve"),
     ('"area":1949.11', '"area":null'),                       # plan data: site.area (unused by the viewer)
+    # where it is: no town, sun coordinates to 1 decimal (plenty for the sun, ~10 km on the map)
+    ("Sol · Villa Carlos Paz", "Sol · Córdoba"),
+    ("Código de Edificación de Villa Carlos Paz", "Código de Edificación municipal"),
+    ("(Villa Carlos Paz, Córdoba: 31.424° S, 64.498° W, UTC-3)", "(Córdoba, UTC-3)"),
+    ("Villa Carlos Paz", "the town"),                          # the rest are code comments
+    ("LAT = -31.424 *", "LAT = -31.4 *"),
+    ("LON = -64.498,", "LON = -64.5,"),
+    ("(-31.42, -64.50)", "(-31.4, -64.5)"),
     # people: the two offices
     ("Oficina Daniela (Of. 1)", "Oficina 1"),
     ("Oficina Daniela (Oficina 1)", "Oficina 1"),
@@ -72,7 +88,23 @@ SANITIZE = [
 FORBIDDEN = [r"walter", r"daniela", r"\bdani\b", r"dequino", r"marcsuar", r"abest", r"af ?308", r"1[.,]?949[.,]11",
              r"expediente", r"exp\. ?\d", r"plano 92", r"(?<![\w.,])(?:721|283|003)(?![\w.,])", r"kit elegido",
              r"precios vistos", r"S-1157", r"render-oficina-walter", r"'render-cochera(?:-2)?\.jpg'",
-             r"peugeot", r"ocean blue", r"muchtek", r"sketchframer", r"14/11/20\d\d", r"growatt"]
+             r"peugeot", r"ocean blue", r"muchtek", r"sketchframer", r"14/11/20\d\d", r"growatt",
+             r"carlos paz", r"(?<![\d.])31\.424", r"(?<![\d.])64\.498", r"-31\.42, -64\.50"]
+PHOTO = r"data:image/(?:jpeg|png);base64,([A-Za-z0-9+/=]{50000,})"     # the aerial photo in the plan data (site.around.src)
+
+
+def blur_photo(html):
+    """Aerial photo -> colour blobs: 1/40 size, blurred, back to 1/4 size (the viewer stretches it over the same ground)."""
+    from PIL import Image, ImageFilter
+    hits = re.findall(PHOTO, html)
+    assert len(hits) == 1, "expected exactly one embedded aerial photo, found %d" % len(hits)
+    im = Image.open(io.BytesIO(base64.b64decode(hits[0]))).convert("RGB")
+    w, h = im.size
+    small = im.resize((max(1, w // 40), max(1, h // 40)), Image.BOX).filter(ImageFilter.GaussianBlur(1.5))
+    buf = io.BytesIO()
+    small.resize((w // 4, h // 4), Image.BICUBIC).save(buf, "JPEG", quality=70)
+    return html.replace(re.search(PHOTO, html).group(0), "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode())
+
 
 
 def main(argv):
@@ -90,15 +122,18 @@ def main(argv):
             n = html.count(rule[0])
             html = html.replace(rule[0], rule[1])
         assert n, "SANITIZE rule matches nothing (the source changed?): %r" % (rule[1] if rule[0] == "re" else rule[0])
+    html = blur_photo(html)
     lib = open(three, encoding="utf-8").read()
     assert lib in html, "three.js bundle not found verbatim in the page"
     page = html.replace(lib, "")                               # check everything except the third-party bundle
     left = [(p, m.group(0), page[max(0, m.start() - 40):m.end() + 40]) for p in FORBIDDEN for m in re.finditer(p, page, re.I)]
     assert not left, "personal data left in the demo:\n" + "\n".join("%s -> %r in ...%s..." % x for x in left[:20])
-    for f in glob.glob(os.path.join(ROOT, "render-oficina-walter*.jpg")):
-        shutil.copyfile(f, f.replace("render-oficina-walter", "render-oficina-2"))
-    for f in re.findall(r"'(render-[\w-]+\.jpg)'", html):
-        assert os.path.exists(os.path.join(ROOT, f)), "gallery file missing at the repo root: " + f
+    renders.main()
+    for f in glob.glob(os.path.join(RENDERS, "render-oficina-walter*")):
+        shutil.copy2(f, f.replace("render-oficina-walter", "render-oficina-2"))   # keeps the date: renders.py compares them
+    for f in re.findall(r"'(render-[\w-]+)\.jpg'", html):
+        for name in [f + ".jpg"] + ["%s-%d.webp" % (f, w) for w in renders.WIDTHS]:
+            assert os.path.exists(os.path.join(RENDERS, name)), "gallery file missing in renders/: " + name
     open(out, "w", encoding="utf-8", newline="\n").write(html)
     print("wrote", out, len(html.encode("utf-8")), "bytes,", len(SANITIZE), "rules, 0 personal strings left")
 

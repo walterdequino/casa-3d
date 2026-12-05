@@ -1,4 +1,31 @@
   const $ = id => document.getElementById(id);
+  // ---- page config (shell.html <head>; tools/demo.py flips it for the public demo) -----------------------------
+  // casa-id suffixes every localStorage key: two houses on one domain never share a saved view. casa-demo "1" is the
+  // public demo (sales link and "Quiero el de mi casa" button), "0" a client's deliverable. casa-start "real" opens a
+  // first visit in Realista from the street instead of the plan.
+  const pageMeta = name => (document.querySelector(`meta[name="casa-${name}"]`) || {}).content || '';
+  const CASA = { id: pageMeta('id') || 'casa', demo: pageMeta('demo') === '1', start: pageMeta('start') === 'real' ? 'real' : 'plan' };
+  const storeKey = name => `casa-3d:${name}:${CASA.id}`;
+  // Automated captures (check.py's ?run=, #snap=, #tour) take no saved view from this browser, no first-visit hint
+  // and no frame-rate probe: every run starts from the same state.
+  const AUTOMATED = /[?&]run=/.test(location.search) || /^#(snap=|tour)/.test(location.hash);
+  const REDUCED_MOTION = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (CASA.demo) {
+    document.title = $('pageH1').textContent = 'Demo · Visor 3D de tu casa';
+    for (const el of document.querySelectorAll('.demo-only')) el.hidden = false;
+  }
+  // One-line message at the top of the screen, with an optional action button. ms 0 keeps it until the action is taken.
+  let noticeTimer = 0;
+  function notice(text, action = '', onAction = null, ms = 6000) {
+    const el = $('casaNotice'), btn = $('casaNoticeBtn');
+    $('casaNoticeTxt').textContent = text;
+    btn.hidden = !action;
+    btn.textContent = action;
+    btn.onclick = () => { el.hidden = true; onAction(); };
+    el.hidden = false;
+    clearTimeout(noticeTimer);
+    if (ms) noticeTimer = setTimeout(() => { el.hidden = true; }, ms);
+  }
   // ---- device quality tier: window.CASA_QUALITY is read by the rest of the viewer ----------------------------
   // Phones/tablets (UA-CH mobile, mobile UA, iPadOS, touch-only pointer) get 'medium' on big screens with >= 4 GB
   // and >= 4 cores, else 'low'. Desktops get 'high', 'medium' with <= 4 GB or <= 4 cores, 'low' with <= 2 GB or
@@ -62,9 +89,15 @@
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   } catch (e) {
+    document.body.classList.add('no-gl');         // styles.css hides the menu, the dock and the compass: nothing would answer
     $('error').hidden = false;
     return;
   }
+  // A phone drops the WebGL context when the browser goes to the background or memory runs short: say so instead of
+  // leaving a black screen. The saved view survives a reload, so a restored context simply reloads into a clean scene
+  // (render targets, baked probes and the environment would otherwise have to be rebuilt one by one).
+  canvas.addEventListener('webglcontextlost', () => notice('El 3D se pausó para liberar memoria.', 'Recargar', () => location.reload(), 0));
+  canvas.addEventListener('webglcontextrestored', () => location.reload());
   if (!renderer.capabilities.isWebGL2 && CASA_QUALITY.tier === 'high' && !CASA_QUALITY.forced) Object.assign(CASA_QUALITY, qualityTier('medium'));
   const fullDpr = () => Math.min(devicePixelRatio, CASA_QUALITY.maxDpr);
   renderer.setPixelRatio(fullDpr());
@@ -87,8 +120,12 @@
   world.add(planView, realView, roofView, shadowRoof, tags, roomTags);
   const tagInfo = (obj, info) => { obj.userData.info = info; return obj; };
   const noPick = obj => { obj.traverse(c => { c.userData.noPick = true; }); return obj; };
+  const addCast = (mesh, parent) => { mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh; };   // furniture: casts and receives
 
-  let seed = 20261130;                          // fixed seed: the scene looks the same on every load
+  // Fixed seeds: the scene looks the same on every load. Each module restarts the sequence with rng('<its name>'), so
+  // a new rnd() call in one module never shifts what the modules after it generate (vegetation, neighbourhood, sky).
+  let seed = 20261130;
+  const rng = name => { seed = 20261130; for (let i = 0; i < name.length; i++) seed = (Math.imul(seed, 31) + name.charCodeAt(i)) >>> 0; };
   const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
   const pick = list => list[Math.floor(rnd() * list.length)];
   function sheet(w, h) {

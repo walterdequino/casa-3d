@@ -1,3 +1,4 @@
+  rng('barrio');
   // ---- realistic view: neighbouring houses traced on the aerial photo + warm night windows (zone: garden) ----
   if (A) {
     const side = new THREE.MeshStandardMaterial({ color: 0xbfb8aa, roughness: 0.95, envMapIntensity: 0.5 });

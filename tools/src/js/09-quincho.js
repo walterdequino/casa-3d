@@ -1,9 +1,10 @@
+    rng('quincho');
     // ---- 3. Entrance Spot + Quincho & Cochera Downlights + Island Pendants + Grill Light ----
-    downlight(12.80, 29.45, 2.62, 'fachada', true, 6, 2.0, 'Spot Acceso Principal P1');
+    downlight(12.80, 29.45, H - 0.01, 'fachada', true, 6, 2.0, 'Spot Acceso Principal P1');
     for (const [x, z] of [[14.6, 21.7], [16.5, 21.7], [14.6, 24.4], [16.5, 24.4]]) downlight(x, z, 2.55, 'quincho', true, 6, 2.1, 'Spot Embutido Quincho');
     for (const [x, z] of [[15.0, 27.6], [18.1, 27.6], [15.0, 30.6], [18.1, 30.6]]) downlight(x, z, 2.55, 'cochera', true, 7, 2.2, 'Spot Embutido Cochera');
     // Two modern matte-black & brushed-brass dome/cylinder pendants over the marble island (zone: quincho)
-    if (D.fittings && D.fittings.island) {
+    {
       const [ix, iz, iw, id] = D.fittings.island;
       for (const [px, lbl] of [[ix + iw * 0.28, 'Colgante Isla Quincho (Oeste)'], [ix + iw * 0.72, 'Colgante Isla Quincho (Este)']]) {
         const pz = iz + id / 2, yHang = 1.88, yCeil = 2.56;
@@ -406,7 +407,7 @@
       // Bajo estante flotante de mesada (x 13.64..15.18, y 1.655, 6 W)
       cutLed(13.64, 20.64, 15.18, 20.64, 1.655, 0, 1, 0.72, 'quincho', 4);
       // Bajo voladizo de isla waterfall bañando el varillado de nogal (x 14.82..16.28, y 0.832, 4 W)
-      if (D.fittings && D.fittings.island) {
+      {
         const [ix, iz, iw, id] = D.fittings.island;
         cutLed(ix + 0.08, iz + id - 0.22, ix + iw - 0.08, iz + id - 0.22, 0.832, 0, 1, 0.68, 'quincho', 3);
       }

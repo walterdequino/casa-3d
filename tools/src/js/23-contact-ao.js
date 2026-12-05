@@ -28,7 +28,7 @@
       }
     }
     // Under-furniture & car contact shadows
-    if (D.fittings) {
+    {
       const [ix, iz, iw, id] = D.fittings.island;
       addPool(ix + iw / 2, iz + id / 2, iw + 0.55, id + 0.55);
       const [gx, gz, gw, gd] = D.fittings.grill;

@@ -4,7 +4,7 @@ Usage: python -I build.py <data.json> <three.bundle.js> <out.html> [extra-script
 tools/src/shell.html is the page; its /*__STYLES__*/ line takes tools/src/styles.css and its /*__APP__*/ line takes
 tools/src/js/*.js concatenated in name order (one shared IIFE scope: order matters, keep the NN- prefixes).
 The optional extra script is appended for automated checks only (never for the deliverable).
-The gallery JPGs (render-*.jpg) are not inlined: they are served next to the output file.
+The gallery renders (renders/) are not inlined: they are served next to the output file.
 """
 import glob, hashlib, os, sys
 

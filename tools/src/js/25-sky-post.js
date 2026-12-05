@@ -1,3 +1,4 @@
+  rng('cielo');
   // ---- sky, real sun (Villa Carlos Paz, Córdoba: 31.424° S, 64.498° W, UTC-3) & dynamic lighting ----
   // True north comes from the georeferenced 3D DXF; East = 90° clockwise from North in XZ (+x right, +z down).
   const [nx, nz] = S.north, ex = -nz, ez = nx;

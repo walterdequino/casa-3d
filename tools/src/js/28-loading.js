@@ -195,6 +195,6 @@
     setLoadingUI(true, title, '¡Listo!', 100);
     await nextPaint();
     await new Promise(r => setTimeout(r, 120));
-    if (myId === modeTransitionId) setLoadingUI(false);
+    if (myId === modeTransitionId) { setLoadingUI(false); probeFps(); }
   }
 

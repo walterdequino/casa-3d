@@ -1,3 +1,4 @@
+  rng('texturas');
   // ---- procedural PBR materials (Albedo + Normal + Roughness) ----------------
   const [stuccoTex, stuccoNorm] = (() => {
     const s = 512, [cc, gc] = sheet(s, s), [ch, gh] = sheet(s, s);

@@ -1,7 +1,8 @@
-    // 4J. LAVADERO — DISEÑO INTEGRAL DE GUARDADO, PARED HÚMEDA Y ZONA TENDER DOBLE (3,80 × 2,48 m · 9,4 m² · h = 2,63 m)
+    rng('lavadero');
+    // 4J. LAVADERO — DISEÑO INTEGRAL DE GUARDADO, PARED HÚMEDA Y ZONA TENDER DOBLE (3,80 × 2,48 m · 9,4 m² · h = 2,60 m)
     // Puerta P2 Este (z 19.608..20.308, abre adentro contra muro Sur hasta x 11.58) · Ventana V2 Norte (x 8.733..9.983, y 1.25..2.05)
     // Pared Sur (compartida con Cocina) = pared húmeda continua 2,96 m (pileta + cajonera + lavarropas Inverter 10 kg + canastos + alacenas + barral)
-    // Pared Norte (tramo Este libre de V2) = placard piso-techo 2,14 × 0,55 × 2,63 m (módulo técnico de la caldera dual 1,52 m + escobero/blancos varillado)
+    // Pared Norte (tramo Este libre de V2) = placard piso-techo 2,14 × 0,55 × 2,60 m (módulo técnico de la caldera dual 1,52 m + escobero/blancos varillado)
     // Sector Noroeste bajo V2 = zona dedicada de tender doble (techo retráctil con poleas + pie plegable de diseño) + radiador secarropa pared Oeste
     {
       const Z = ZONES.lavadero;
@@ -47,7 +48,6 @@
         const tex = texture(c, false, true);
         return new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.65, roughness: 0.12, metalness: 0.2 });
       })();
-      const lvAdd = (mesh, parent) => { mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh; };
 
       // 1) Revestimientos de porcelanato 60×120 en paredes interiores + piso antideslizante grafito (respetando 100 % ventana V2 + antepecho y puerta P2; noPick)
       const cladG = new THREE.Group();
@@ -91,24 +91,24 @@
       block(counterG, lvSteelMat, [9.201, 19.765, 0.014, 0.430, 0.654, 0.880], 0.5);   // right wall
       block(counterG, lvSteelMat, [8.669, 19.765, 0.532, 0.014, 0.654, 0.880], 0.5);   // front wall
       block(counterG, lvSteelMat, [8.669, 20.181, 0.532, 0.014, 0.654, 0.880], 0.5);   // back wall
-      const drain = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.006, 18), lvBlackMat), counterG);
+      const drain = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.006, 18), lvBlackMat), counterG);
       drain.position.set(8.935, 0.656, 19.980);
       // Matte-black tall gooseneck pull-down faucet (behind sink at x 8.935, z 20.236)
-      const fBase = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 0.026, 16), lvBlackMat), counterG);
+      const fBase = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 0.026, 16), lvBlackMat), counterG);
       fBase.position.set(8.935, 0.933, 20.236);
-      const fStem = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.28, 14), lvBlackMat), counterG);
+      const fStem = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.28, 14), lvBlackMat), counterG);
       fStem.position.set(8.935, 1.080, 20.236);
-      const fArc = lvAdd(new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.011, 10, 20, Math.PI), lvBlackMat), counterG);
+      const fArc = addCast(new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.011, 10, 20, Math.PI), lvBlackMat), counterG);
       fArc.rotation.y = Math.PI / 2; fArc.position.set(8.935, 1.215, 20.148);
-      const fNoz = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.016, 0.072, 14), lvBlackMat), counterG);
+      const fNoz = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.016, 0.072, 14), lvBlackMat), counterG);
       fNoz.position.set(8.935, 1.180, 20.060);
-      const fLev = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.075, 10).rotateZ(Math.PI / 2), lvBlackMat), counterG);
+      const fLev = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.075, 10).rotateZ(Math.PI / 2), lvBlackMat), counterG);
       fLev.position.set(8.980, 0.985, 20.236);
       // Minimalist amber soap dispensers + neatly folded linen stack on folding area
       for (const [bx, bz, bh] of [[8.575, 20.14, 0.16], [8.575, 20.03, 0.13]]) {
-        const bt = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.030, bh, 14), lvAmberMat), counterG);
+        const bt = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.030, bh, 14), lvAmberMat), counterG);
         bt.position.set(bx, 0.920 + bh / 2, bz);
-        const pm = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.012, 0.032, 10), lvBlackMat), counterG);
+        const pm = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.012, 0.032, 10), lvBlackMat), counterG);
         pm.position.set(bx, 0.920 + bh + 0.016, bz);
       }
       // Folded crisp towels neatly stacked on folding counter (x 9.52..9.88)
@@ -164,26 +164,26 @@
       // Main chassis + rubber anti-vibration feet
       block(washerG, lvWasherMat, [10.175, 19.690, 0.600, 0.595, 0.028, 0.862], 0.6);
       for (const [fx, fz] of [[10.22, 19.74], [10.73, 19.74], [10.22, 20.23], [10.73, 20.23]]) {
-        const ft = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.022, 0.018, 12), lvBlackMat), washerG);
+        const ft = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.022, 0.018, 12), lvBlackMat), washerG);
         ft.position.set(fx, 0.021, fz);
       }
       // Control fascia: soap dispenser drawer (left), dark glass display (right), metallic rotary dial (center)
       block(washerG, lvBlackMat,   [10.180, 19.684, 0.590, 0.008, 0.725, 0.854], 0.4);
       block(washerG, lvWasherMat,  [10.188, 19.680, 0.168, 0.008, 0.734, 0.846], 0.4); // soap drawer face
       block(washerG, lvDisplayMat, [10.555, 19.680, 0.200, 0.007, 0.752, 0.828], 0.4); // digital LED touch display
-      const dial = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.024, 22).rotateX(Math.PI / 2), lvSteelMat), washerG);
+      const dial = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.024, 22).rotateX(Math.PI / 2), lvSteelMat), washerG);
       dial.position.set(10.458, 0.790, 19.676);
-      const dialCore = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.026, 20).rotateX(Math.PI / 2), lvBlackMat), washerG);
+      const dialCore = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.026, 20).rotateX(Math.PI / 2), lvBlackMat), washerG);
       dialCore.position.set(10.458, 0.790, 19.675);
       // Circular porthole door (Ø 48 cm) with recessed stainless drum & smoked glass
       const wCx = 10.475, wCy = 0.415, wCz = 19.682;
-      const drumBack = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.185, 0.014, 28).rotateX(Math.PI / 2), lvDrumInMat), washerG);
+      const drumBack = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.185, 0.014, 28).rotateX(Math.PI / 2), lvDrumInMat), washerG);
       drumBack.position.set(wCx, wCy, wCz + 0.026);
-      const doorGlass = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.195, 0.012, 28).rotateX(Math.PI / 2), lvDrumGlassMat), washerG);
+      const doorGlass = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.195, 0.012, 28).rotateX(Math.PI / 2), lvDrumGlassMat), washerG);
       doorGlass.position.set(wCx, wCy, wCz - 0.004);
-      const doorBezel = lvAdd(new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.026, 14, 34), lvBlackMat), washerG);
+      const doorBezel = addCast(new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.026, 14, 34), lvBlackMat), washerG);
       doorBezel.position.set(wCx, wCy, wCz - 0.004);
-      const doorRing = lvAdd(new THREE.Mesh(new THREE.TorusGeometry(0.192, 0.006, 10, 32), lvSteelMat), washerG);
+      const doorRing = addCast(new THREE.Mesh(new THREE.TorusGeometry(0.192, 0.006, 10, 32), lvSteelMat), washerG);
       doorRing.position.set(wCx, wCy, wCz - 0.014);
       realView.add(washerG);
 
@@ -191,15 +191,15 @@
       const upperCabG = new THREE.Group();
       tagInfo(upperCabG, {
         name: 'Alacenas Altas hasta Cielorraso + Estante + Barral de Perchas (2,96 m)', cat: 'Mobiliario · Lavadero',
-        w: 2.96, h: 1.18, d: 0.38, y0: 1.45, y1: 2.63,
+        w: 2.96, h: H - 1.45, d: 0.38, y0: 1.45, y1: H,
         notes: [
-          'Muebles superiores hasta cielorraso (+1,66 a +2,63 m · 5 puertas en nogal liso · 1,10 m³ de guardado cerrado)',
+          'Muebles superiores hasta cielorraso (+1,66 a +2,60 m · 5 puertas en nogal liso · 1,06 m³ de guardado cerrado)',
           'Estante abierto inferior (1,65 m) para frascos de jabón líquido, cápsulas y toallas dobladas de uso diario',
           'Barral de colgado en acero negro mate (1,24 m a +1,45 m) sobre lavarropas para colgar camisas y prendas directo en percha sin arrugarlas',
           'Tira LED cálida 3000K continua bajo alacena (2,90 m · 9 W) iluminando toda la mesada Calacatta y la pileta'
         ]
       });
-      // Main tall upper cabinet box (y 1.66..2.63, z 19.914..20.294) + 5 clean walnut doors
+      // Main tall upper cabinet box (y 1.66..2.60, z 19.914..20.294) + 5 clean walnut doors
       block(upperCabG, lvWalnutDkMat, [8.495, 19.936, 2.960, 0.358, 1.660, H - 0.004], 0.8);
       const nUpDoors = 5, upDw = (2.960 - 0.020) / nUpDoors;
       for (let i = 0; i < nUpDoors; i++) {
@@ -212,24 +212,24 @@
       block(upperCabG, lvWalnutDkMat, [10.123, 19.924, 0.022, 0.370, 1.502, 1.660], 0.8); // right divider
       // Styled detergent jars & folded towels inside open upper shelf
       for (const [jx, jh, jm] of [[8.64, 0.125, lvGlassJarMat], [8.76, 0.110, lvAmberMat], [8.87, 0.125, lvGlassJarMat]]) {
-        const jar = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, jh, 14), jm), upperCabG);
+        const jar = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, jh, 14), jm), upperCabG);
         jar.position.set(jx, 1.502 + jh / 2, 20.06);
-        const cap = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.016, 14), lvBlackMat), upperCabG);
+        const cap = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.016, 14), lvBlackMat), upperCabG);
         cap.position.set(jx, 1.502 + jh + 0.008, 20.06);
       }
       block(upperCabG, lvClothWhite, [9.44, 19.98, 0.28, 0.24, 1.502, 1.552], 0.5);
       block(upperCabG, lvClothGrey,  [9.45, 19.99, 0.26, 0.22, 1.552, 1.598], 0.5);
       block(upperCabG, lvBasketMat,  [9.78, 19.97, 0.30, 0.26, 1.502, 1.622], 0.6);
       // Integrated matte-black clothes hanging rod (x 10.18..11.42, y 1.45, z 20.06) + 4 neatly spaced pressed shirts on hangers
-      const hRod = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 1.24, 14).rotateZ(Math.PI / 2), lvBlackMat), upperCabG);
+      const hRod = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 1.24, 14).rotateZ(Math.PI / 2), lvBlackMat), upperCabG);
       hRod.position.set(10.80, 1.450, 20.060);
       for (const bx of [10.22, 11.38]) {
-        const br = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.21, 10), lvBlackMat), upperCabG);
+        const br = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.21, 10), lvBlackMat), upperCabG);
         br.position.set(bx, 1.555, 20.060);
       }
       for (const [sx, sMat] of [[10.38, lvClothWhite], [10.60, lvClothSand], [10.82, lvClothWhite], [11.04, lvClothGrey]]) {
         // Hanger hook + wooden bar + clean draped shirt body (hangs y 1.00..1.40, clear of 0.92 counter!)
-        const hk = lvAdd(new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.003, 6, 12), lvBlackMat), upperCabG);
+        const hk = addCast(new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.003, 6, 12), lvBlackMat), upperCabG);
         hk.rotation.y = Math.PI / 2; hk.position.set(sx, 1.445, 20.060);
         block(upperCabG, lvWalnutMat, [sx - 0.010, 19.90, 0.020, 0.32, 1.395, 1.412], 0.5);
         block(upperCabG, sMat,        [sx - 0.022, 19.91, 0.044, 0.30, 1.010, 1.395], 0.6);
@@ -238,7 +238,7 @@
       // Continuous warm LED strip under upper cabinet (2,90 m · 9 W)
       cutLed(8.53, 20.26, 11.42, 20.26, 1.472, 0, -1, 0.56, 'lavadero', 3);
 
-      // 6) PLACARD INTEGRAL DE GUARDADO PISO-TECHO EN PARED NORTE (x 10.10..12.24 · 2,14 × 0,55 × 2,63 m · 12 cm libre de V2 y 1,21 m libre antes de P2)
+      // 6) PLACARD INTEGRAL DE GUARDADO PISO-TECHO EN PARED NORTE (x 10.10..12.24 · 2,14 × 0,55 × 2,60 m · 12 cm libre de V2 y 1,21 m libre antes de P2)
       const northWardG = new THREE.Group();
       tagInfo(northWardG, {
         name: 'Placard Piso-Techo Norte (2,14 m): Escobero y Blancos (0,62 m) + Módulo Técnico (1,52 m)', cat: 'Mobiliario · Lavadero',
@@ -289,7 +289,7 @@
       const ceilTenderG = new THREE.Group();
       tagInfo(ceilTenderG, {
         name: 'Tender de Techo Retráctil con Poleas (6 Varillas · 1,28 × 0,64 m)', cat: 'Zona Tender · Lavadero',
-        w: 1.28, h: 0.60, d: 0.64, y0: 2.02, y1: H,
+        w: 1.28, h: H - 2.02, d: 0.64, y0: 2.02, y1: H,
         notes: [
           'Sistema elevable con poleas y manivela/freno en pared Oeste: baja a +1,65 m para colgar y sube hasta +2,48 m dejando 100 % del espacio libre',
           'Ubicado directamente frente a ventana Norte V2 (sol directo todo el día en Córdoba + ventilación cruzada natural)',
@@ -303,12 +303,12 @@
       }
       // 4 vertical pulley cords + ceiling routing cords toward West wall crank
       for (const [cx, cz] of [[8.72, 18.19], [9.92, 18.19], [8.72, 18.79], [9.92, 18.79]]) {
-        const cord = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, H - ctY - 0.02, 6), wireMat), ceilTenderG);
+        const cord = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, H - ctY - 0.02, 6), wireMat), ceilTenderG);
         cord.position.set(cx, (H + ctY) / 2 - 0.01, cz);
       }
       // Wall pulley cleat/crank box on West wall (x 8.505, z 18.49, y 1.32)
       block(ceilTenderG, lvBlackMat, [8.494, 18.44, 0.028, 0.10, 1.24, 1.40], 0.4);
-      const crank = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.09, 8).rotateZ(Math.PI / 2), lvSteelMat), ceilTenderG);
+      const crank = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.09, 8).rotateZ(Math.PI / 2), lvSteelMat), ceilTenderG);
       crank.position.set(8.545, 1.32, 18.49);
       // Hanging matte-black perimeter frame + 6 brushed aluminum drying rods
       block(ceilTenderG, lvBlackMat, [8.68, 18.17, 1.28, 0.024, ctY - 0.012, ctY + 0.012], 0.4);
@@ -317,7 +317,7 @@
       block(ceilTenderG, lvBlackMat, [9.936, 18.17, 0.024, 0.64, ctY - 0.012, ctY + 0.012], 0.4);
       for (let i = 0; i < 6; i++) {
         const rz = 18.23 + i * 0.104;
-        const rod = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1.24, 10).rotateZ(Math.PI / 2), lvSteelMat), ceilTenderG);
+        const rod = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1.24, 10).rotateZ(Math.PI / 2), lvSteelMat), ceilTenderG);
         rod.position.set(9.32, ctY, rz);
       }
       // 2 neatly draped crisp neutral linen garments showing real drying scale (y 1.66..2.04, clear of floor tender)
@@ -339,14 +339,14 @@
       });
       // Matte-black folding X-legs (front z 18.58 & back z 18.12)
       for (const lz of [18.12, 18.58]) {
-        const legA = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1.06, 10), lvBlackMat), floorTenderG);
+        const legA = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1.06, 10), lvBlackMat), floorTenderG);
         legA.position.set(9.28, 0.445, lz); legA.rotation.z = 0.54;
-        const legB = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1.06, 10), lvBlackMat), floorTenderG);
+        const legB = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1.06, 10), lvBlackMat), floorTenderG);
         legB.position.set(9.28, 0.445, lz); legB.rotation.z = -0.54;
       }
       // Bottom cross tie bars
       for (const bx of [9.01, 9.55]) {
-        const tie = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.48, 10).rotateX(Math.PI / 2), lvBlackMat), floorTenderG);
+        const tie = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.48, 10).rotateX(Math.PI / 2), lvBlackMat), floorTenderG);
         tie.position.set(bx, 0.028, 18.35);
       }
       // Main horizontal top frame (x 8.94..9.62, z 18.08..18.62, y 0.88)
@@ -357,20 +357,20 @@
       // Angled folding side wings (left x 8.70..8.94, right x 9.62..9.86, gently angled up to y 0.96)
       for (const [wx, dir] of [[8.82, -1], [9.74, 1]]) {
         for (const wz of [18.10, 18.60]) {
-          const arm = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.26, 8).rotateZ(Math.PI / 2 + dir * 0.28), lvBlackMat), floorTenderG);
+          const arm = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.26, 8).rotateZ(Math.PI / 2 + dir * 0.28), lvBlackMat), floorTenderG);
           arm.position.set(wx, 0.915, wz);
         }
-        const tip = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.52, 8).rotateX(Math.PI / 2), lvBlackMat), floorTenderG);
+        const tip = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.52, 8).rotateX(Math.PI / 2), lvBlackMat), floorTenderG);
         tip.position.set(wx + dir * 0.12, 0.950, 18.35);
         for (const dx of [-0.04, 0.04]) {
-          const wRod = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.50, 8).rotateX(Math.PI / 2), lvSteelMat), floorTenderG);
+          const wRod = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.50, 8).rotateX(Math.PI / 2), lvSteelMat), floorTenderG);
           wRod.position.set(wx + dx, 0.915 + (dir * dx) * 0.28, 18.35);
         }
       }
       // 6 central drying rods
       for (let i = 0; i < 6; i++) {
         const rz = 18.14 + i * 0.084;
-        const rod = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.65, 8).rotateZ(Math.PI / 2), lvSteelMat), floorTenderG);
+        const rod = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.65, 8).rotateZ(Math.PI / 2), lvSteelMat), floorTenderG);
         rod.position.set(9.28, 0.880, rz);
       }
       // 2 neatly draped neutral towels on floor tender
@@ -405,20 +405,20 @@
         ]
       });
       for (const rz of [18.94, 19.38]) {
-        const post = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.12, 12), lvBlackMat), radG);
+        const post = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.12, 12), lvBlackMat), radG);
         post.position.set(8.538, 1.28, rz);
       }
       for (let ri = 0; ri < 10; ri++) {
-        const bar = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.44, 12).rotateX(Math.PI / 2), lvBlackMat), radG);
+        const bar = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.44, 12).rotateX(Math.PI / 2), lvBlackMat), radG);
         bar.position.set(8.538, 0.78 + ri * 0.110, 19.16);
       }
       // Draped charcoal towel on heated drying radiator
       block(radG, lvClothGrey, [8.524, 19.01, 0.042, 0.30, 1.12, 1.46], 0.4);
       // 2 matte-black cylindrical hooks just North of radiator (z 18.74 & 18.84, y 1.56)
       for (const hz of [18.74, 18.84]) {
-        const hb = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.010, 14).rotateZ(Math.PI / 2), lvBlackMat), radG);
+        const hb = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.010, 14).rotateZ(Math.PI / 2), lvBlackMat), radG);
         hb.position.set(8.498, 1.56, hz);
-        const hp = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.044, 12).rotateZ(Math.PI / 2), lvBlackMat), radG);
+        const hp = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.044, 12).rotateZ(Math.PI / 2), lvBlackMat), radG);
         hp.position.set(8.520, 1.56, hz);
       }
       realView.add(radG);
@@ -430,9 +430,9 @@
         w: 0.38, h: 0.46, d: 0.38, y0: 0.01, y1: 0.47,
         notes: ['Cesto redondo Ø 38 × 46 cm de seagrass trenzado con forro interior de lino lavable']
       });
-      const bBody = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.190, 0.165, 0.44, 22), lvBasketMat), basketG);
+      const bBody = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.190, 0.165, 0.44, 22), lvBasketMat), basketG);
       bBody.position.set(8.73, 0.232, 19.22);
-      const bLiner = lvAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.180, 0.175, 0.04, 20), lvClothWhite), basketG);
+      const bLiner = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.180, 0.175, 0.04, 20), lvClothWhite), basketG);
       bLiner.position.set(8.73, 0.445, 19.22);
       realView.add(basketG);
 

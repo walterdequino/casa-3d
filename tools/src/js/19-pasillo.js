@@ -25,7 +25,7 @@
         notes: [
           'Aloja en azotea las unidades exteriores Inverter (Splits de Living 5500–6000 fg, Dormitorio 3500 fg, Oficina Walter 3500 fg y Oficina Daniela 3500 fg)',
           'Cerramiento acústico de lamas horizontales en aluminio negro mate (1,60 × 1,15 × 0,72 m) retirado de todas las fachadas',
-          'Cañerías embutidas por pleno de cubierta (+2,63..+3,30 m): 0 condensadoras visibles en fachadas Oeste ni Este'
+          'Cañerías embutidas por pleno de cubierta (+2,60..+3,30 m): 0 condensadoras visibles en fachadas Oeste ni Este'
         ]
       });
       const rx0 = 12.95, rz0 = 13.70, rw = 1.60, rd = 1.15, ry0 = 3.30, ry1 = 4.02;
@@ -60,7 +60,7 @@
         wallFace: 'east', bodyMat: o1AcBodyMat, ventMat: o1AcVentMat, ledMat: hvacLedMat, tempText: '23°',
         notes: [
           'Unidad interior Split Inverter Frío/Calor 3500 fg acabado grafito mate (88 × 29 × 21 cm) igual al de Oficina Walter',
-          'Montado sobre puerta P3 en pared Oeste (z = 14,70..15,58 m · y = +2,20..2,49 m · 10 cm sobre marco P3 y 14 cm bajo cielorraso)',
+          'Montado sobre puerta P3 en pared Oeste (z = 14,70..15,58 m · y = +2,20..2,49 m · 10 cm sobre marco P3 y 11 cm bajo cielorraso)',
           'Impulsión Oeste→Este con condensadora oculta en cerramiento técnico de azotea (fachadas limpias)'
         ]
       });

@@ -7,13 +7,13 @@ Completar `[Tu marca]` y `[WhatsApp]` antes de publicar.
 
 | Tramo | Toma | Texto |
 |---|---|---|
-| 0–3 s | Plano 2D que se levanta a 3D | Recorré tu casa antes de construir |
-| 3–8 s | Vuelo orbital al atardecer | Tu proyecto en tu terreno real |
+| 0–5 s | Vuelo orbital al atardecer | Recorré tu casa antes de construir |
+| 5–8 s | Plano 2D que se levanta a 3D | Con tus planos y tu terreno real |
 | 8–14 s | Primera persona: entrada, living, cocina | Entrá y caminá cada ambiente |
 | 14–18 s | Sol del día a la noche | Sol real según fecha y hora |
 | 18–24 s | Plano eléctrico y sanitario | Eléctrica, sanitaria y losa radiante |
 | 24–29 s | Mapa térmico + ventilador | Confort térmico y flujo de aire |
-| 29–34 s | Paneles solares + gráfico | Paneles solares: consumo, ahorro y repago |
+| 29–34 s | Paneles solares + gráfico | Paneles solares: consumo y ahorro |
 | 34–40 s | Placa final | Pasame tus planos por WhatsApp |
 
 Ganchos alternativos para testear (0–2 s):
@@ -23,29 +23,29 @@ Ganchos alternativos para testear (0–2 s):
 
 ## 2. Locución (~40 s)
 
-- 0–3 s: ¿Vas a construir? Recorré tu casa antes.
-- 3–8 s: Con tus planos y tu terreno real, la armo en un visor web 3D.
+- 0–5 s: ¿Vas a construir? Recorré tu casa antes.
+- 5–8 s: Con tus planos y tu terreno real, la armo en un visor web 3D.
 - 8–14 s: La recorrés en primera persona desde el navegador o el celular: entrada, living, cocina.
 - 14–18 s: Probás el sol real, día y noche, según fecha y hora.
 - 18–24 s: Ves eléctrica con bocas y circuitos, y sanitaria: agua, cloaca, pluvial y losa radiante.
 - 24–29 s: Simulás invierno y verano por ambiente, con calefacción, aire y el flujo del ventilador.
-- 29–34 s: También evaluás paneles solares en el techo, con consumo mensual, ahorro y repago.
+- 29–34 s: También evaluás paneles solares en el techo, con consumo mensual y ahorro.
 - 34–40 s: Ideal si construís en steel frame o en seco. Escribime por [WhatsApp]. [Tu marca].
 
 ## 3. Subtítulos (.srt)
 
 ```srt
 1
-00:00:00,000 --> 00:00:02,800
+00:00:00,000 --> 00:00:04,800
 ¿Vas a construir?
 Recorré tu casa antes.
 
 2
-00:00:03,000 --> 00:00:05,400
+00:00:05,000 --> 00:00:06,400
 Con tus planos y tu terreno real,
 
 3
-00:00:05,400 --> 00:00:07,800
+00:00:06,400 --> 00:00:07,800
 la armo en un visor web 3D.
 
 4
@@ -87,7 +87,7 @@ en el techo,
 
 12
 00:00:31,500 --> 00:00:33,900
-con consumo mensual, ahorro y repago.
+con consumo mensual y ahorro.
 
 13
 00:00:34,100 --> 00:00:37,200
@@ -104,14 +104,14 @@ Escribime por [WhatsApp].
 
 Agregar o alargar: abrir el link en el celular (+4–5 s), giro lento en living/cocina (+3–4 s), sol con cambio de estación (+3–4 s), eléctrica y sanitaria por separado (+6–7 s), térmica invierno/verano con ventilador (+5 s), gráfico solar más tiempo en pantalla (+3 s), cierre explicando qué mandar (+4 s).
 
-- 0–5 s: Si estás por construir, un plano 2D no alcanza para ver tu casa.
-- 5–12 s: Con tus planos y tu terreno real, armo un visor 3D web antes de empezar la obra.
+- 0–7 s: Con tus planos y tu terreno real, armo un visor 3D web antes de empezar la obra.
+- 7–12 s: Porque un plano 2D no alcanza para ver tu casa.
 - 12–17 s: Funciona directo en el navegador, también en el celular, sin instalar nada.
 - 17–26 s: La recorrés en primera persona: entrada, living, cocina. Sentís las medidas reales y lo compartís fácil con tu familia.
 - 26–34 s: Probás el sol real según fecha y hora, día y noche, para ver cómo entra la luz todo el año.
 - 34–47 s: Revisás el plano eléctrico con bocas y circuitos, y el sanitario: agua, cloaca, pluvial y losa radiante. Si construís en steel frame o en seco, definirlo antes evita cambios en obra.
 - 47–57 s: Simulás la parte térmica por ambiente en invierno y verano, con calefacción y aire acondicionado, más el flujo de aire del ventilador de techo.
-- 57–65 s: Y evaluás paneles solares en tu techo con el gráfico mensual de consumo, ahorro y repago.
+- 57–65 s: Y evaluás paneles solares en tu techo con el gráfico mensual de consumo y ahorro.
 - 65–75 s: Me pasás tus planos y el terreno, y te entrego el visor listo para usar. Escribime por [WhatsApp]. [Tu marca].
 
 ## 5. Música
@@ -123,7 +123,7 @@ Estilos:
 
 Fuentes libres para uso comercial (revisar la licencia de cada pista): YouTube Audio Library, Pixabay Music, Mixkit.
 
-Momentos: 0:03 se abre el instrumento principal (pasa de 2D a 3D); 0:08 entra la base rítmica suave (empieza la caminata); 0:34 sale la percusión y queda el acorde sobre la placa final.
+Momentos: 0:05 se abre el instrumento principal (pasa de 2D a 3D); 0:08 entra la base rítmica suave (empieza la caminata); 0:34 sale la percusión y queda el acorde sobre la placa final.
 
 ## 6. Textos para publicar
 
@@ -138,7 +138,7 @@ Qué podés ver y probar antes de construir:
 - Sol real día y noche según fecha y hora
 - Plano eléctrico (bocas y circuitos) y sanitario (agua, cloaca, pluvial y losa radiante)
 - Simulación térmica por ambiente (invierno/verano, calefacción y aire) + flujo de aire del ventilador
-- Paneles solares con consumo mensual, ahorro y repago
+- Paneles solares con consumo mensual y ahorro
 
 Si estás proyectando tu casa, sobre todo en steel frame o construcción en seco, decidir todo esto antes te ahorra dudas y cambios en obra.
 
@@ -151,7 +151,7 @@ Escribime por [WhatsApp] o mandame mensaje directo con tus planos y lo vemos. �
 
 En [Tu marca] te armo un visor 3D web interactivo con tus planos y tu terreno real. Lo abrís directo desde el celular o la compu, sin bajar programas.
 
-Podés recorrer cada ambiente en primera persona, probar cómo entra el sol según fecha y hora, revisar la instalación eléctrica y sanitaria (con losa radiante), ver la simulación térmica de invierno y verano con calefacción, aire y ventilador, y evaluar paneles solares con consumo mensual, ahorro y repago.
+Podés recorrer cada ambiente en primera persona, probar cómo entra el sol según fecha y hora, revisar la instalación eléctrica y sanitaria (con losa radiante), ver la simulación térmica de invierno y verano con calefacción, aire y ventilador, y evaluar paneles solares con consumo mensual y ahorro.
 
 Muy práctico si vas a construir en steel frame o en seco y querés definir todo con claridad antes de arrancar.
 
@@ -171,7 +171,7 @@ Incluye:
 - Plano eléctrico (bocas y circuitos)
 - Plano sanitario (agua, cloaca, pluvial y losa radiante)
 - Simulación térmica por ambiente en invierno y verano (calefacción y aire acondicionado) + flujo de aire del ventilador de techo
-- Paneles solares con consumo mensual, ahorro y repago
+- Paneles solares con consumo mensual y ahorro
 
 Consultame por mensaje o por [WhatsApp] contándome tu proyecto. — [Tu marca]
 

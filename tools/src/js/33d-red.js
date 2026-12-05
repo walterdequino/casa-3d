@@ -49,7 +49,7 @@
       },
       {
         id: 'com_ap2', room: 'comedor', cat: 'net', code: 'AP2', circ: 'NET',
-        x: 12.90, z: 24.00, y: 2.60, face: 'ceil', dx: 0, dz: 0, size: 0.56,
+        x: 12.90, z: 24.00, y: H - 0.03, face: 'ceil', dx: 0, dz: 0, size: 0.56,
         box: [0.22, 0.045, 0.22], isAp2: true,
         title: 'Punto de Acceso Wi-Fi 6/7 PoE Secundario (AP2 Mesh)',
         spec: 'Cat6A PoE+ desde el rack de la Oficina Walter · Montaje cielorraso +2,60 m (cero enchufe 220V)',
@@ -92,7 +92,7 @@
       { id: 'c_dorm',  pts: [[13.48, 16.20], [13.48, 12.44], [15.38, 12.44]], dropY: 1.15 },
       { id: 'c_of2d',  pts: [[13.70, 16.20], [13.70, 15.78], [15.22, 15.78]], dropY: 0.65 },
       { id: 'c_of2t',  pts: [[13.70, 16.20], [13.70, 18.75], [15.72, 18.75]], dropY: 1.15 },
-      { id: 'c_ap2',   pts: [[13.48, 16.20], [13.48, 24.00], [12.90, 24.00]], dropY: 2.60, isAp2: true },
+      { id: 'c_ap2',   pts: [[13.48, 16.20], [13.48, 24.00], [12.90, 24.00]], dropY: H - 0.02, isAp2: true },
       { id: 'c_estar', pts: [[13.48, 24.00], [13.48, 28.80], [10.62, 28.80]], dropY: 1.15 },
       { id: 'c_cam',   pts: [[13.48, 28.80], [12.13, 28.80], [12.13, 29.35]], dropY: 1.45 },   // drops inside the entry wing wall, clear of P1
       { id: 'c_coc',   pts: [[13.48, 24.00], [13.48, 26.28], [18.72, 26.28]], dropY: 1.25 },
@@ -169,9 +169,11 @@
 
     // ---- Wi-Fi 5 GHz coverage (y 0.055 m), an ESTIMATE from a multi-wall indoor model (ITU-R P.1238 site-specific /
     // COST 231): free-space loss at 5.5 GHz from 1 m (20·log10(5500) − 27.55 = 47.3 dB) + 20·log10(d) + a fixed loss per
-    // wall crossed. Steel-frame walls (metal studs, plasterboard, foil-faced wool) attenuate more than a plain partition
-    // at 5 GHz: 8 dB per wall assumed. Router / AP: 20 dBm EIRP. Furniture and people are not modelled.
-    const EIRP = 20, L1M = 20 * Math.log10(5500) - 27.55, WALL_DB = 8;
+    // wall crossed, by wall type (ASSUMED, no site survey): outer steel-frame wall with foil-faced wool 25 dB (the foil is
+    // close to a metal sheet; order of ITU-R P.2109's "thermally-efficient" buildings), inner partition (metal studs +
+    // plasterboard) 8 dB, clear double glazing 4 dB. Open doorways are free. Router / AP: 20 dBm EIRP. Downlink only: a
+    // phone transmits with less power, so its uplink is weaker than the map. Furniture and people are not modelled.
+    const EIRP = 20, L1M = 20 * Math.log10(5500) - 27.55, WALL_DB = { ext: 25, part: 8, glass: 4 };
     const AP1 = { x: RACK.x + 0.05, z: RACK.z };    // main router, in the rack
     const AP2 = { x: 12.90, z: 24.00 };             // PoE mesh AP, Comedor ceiling
     // Wall centrelines from the plan + the Quincho / Cochera solid wall (z 26.15)
@@ -182,24 +184,36 @@
       else          wifiWalls.push([wx + ww / 2, wz, wx + ww / 2, wz + wd]);
     }
     wifiWalls.push([13.55, 26.16, 19.55, 26.16]);
+    for (const [ox, oz, ow, od, , , glazed] of D.openings) {   // glazing: its centreline, flagged (5th value)
+      if (glazed) wifiWalls.push(ow >= od ? [ox, oz + od / 2, ox + ow, oz + od / 2, 1] : [ox + ow / 2, oz, ox + ow / 2, oz + od, 1]);
+    }
+    // A wall is a partition where both of its sides are inside the heated house; otherwise it is envelope
+    const heated = ROOM_BOUNDS.filter(r => r.sec === 'Interior');
+    const indoors = (x, z) => heated.some(r => x > r.x0 - 0.2 && x < r.x1 + 0.2 && z > r.z0 - 0.2 && z < r.z1 + 0.2);
     // Footprint (roof outlines + Deck Oeste) clips the map to the house
     const maskRects = D.roof.map(([x, z, w, d]) => [x - 0.08, z - 0.08, x + w + 0.08, z + d + 0.08]);
     maskRects.push([10.18, 13.52, 12.32, 17.75]);
     const inFootprint = (x, z) => maskRects.some(r => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]);
-    function segsIntersect(ax, az, bx, bz, cx, cz, dx, dz) {
+    function segsIntersect(ax, az, bx, bz, cx, cz, dx, dz) {   // 0, or where along a→b the segments cross
       const r1x = bx - ax, r1z = bz - az, r2x = dx - cx, r2z = dz - cz;
       const denom = r1x * r2z - r1z * r2x;
-      if (Math.abs(denom) < 1e-7) return false;
+      if (Math.abs(denom) < 1e-7) return 0;
       const qpx = cx - ax, qpz = cz - az;
       const t = (qpx * r2z - qpz * r2x) / denom;
-      if (t <= 0.02 || t >= 0.98) return false;
+      if (t <= 0.02 || t >= 0.98) return 0;
       const u = (qpx * r1z - qpz * r1x) / denom;
-      return u >= 0 && u <= 1;
+      return u >= 0 && u <= 1 ? t : 0;
     }
     function rssiFromAp(ap, x, z) {
-      let walls = 0;
-      for (const w of wifiWalls) if (segsIntersect(ap.x, ap.z, x, z, w[0], w[1], w[2], w[3])) walls++;
-      return EIRP - L1M - 20 * Math.log10(Math.max(1, Math.hypot(x - ap.x, z - ap.z))) - walls * WALL_DB;
+      let loss = 0;
+      for (const w of wifiWalls) {
+        const t = segsIntersect(ap.x, ap.z, x, z, w[0], w[1], w[2], w[3]);
+        if (!t) continue;
+        if (w[4]) { loss += WALL_DB.glass; continue; }
+        const px = ap.x + t * (x - ap.x), pz = ap.z + t * (z - ap.z), ox = w[1] === w[3] ? 0 : 0.35, oz = 0.35 - ox;
+        loss += indoors(px + ox, pz + oz) && indoors(px - ox, pz - oz) ? WALL_DB.part : WALL_DB.ext;
+      }
+      return EIRP - L1M - 20 * Math.log10(Math.max(1, Math.hypot(x - ap.x, z - ap.z))) - loss;
     }
     const rssiAt = (x, z, useAp2) => useAp2 ? Math.max(rssiFromAp(AP1, x, z), rssiFromAp(AP2, x, z)) : rssiFromAp(AP1, x, z);
     function rssiToRgba(dbm) {                     // emerald (−42) → lime (−58) → amber (−67) → orange (−75) → crimson (−84)
@@ -236,10 +250,14 @@
     }
     const ap2Rings = apRings(AP2.x, AP2.z, 0x0d9488);
     LAYERS.wifi.add(apRings(AP1.x, AP1.z, 0x9333ea), ap2Rings);
-    $('redWifiNote').textContent = 'Estimación, no medición: modelo multipared de interiores (ITU-R P.1238 / COST 231) a 5,5 GHz, '
-      + 'router y AP de 20 dBm, 8 dB por cada muro de steel frame que cruza la señal (perfiles metálicos y lana con foil '
-      + 'atenúan más que un tabique común). Muebles y personas restan unos dB más.';
+    $('redWifiNote').textContent = 'Estimación, no medición, y solo de bajada (router → equipo): el celular transmite con menos potencia, '
+      + 'así que la subida es más débil que lo pintado. Modelo multipared de interiores (ITU-R P.1238 / COST 231) a 5,5 GHz, router y AP de 20 dBm. '
+      + `Pérdida supuesta por cruce, sin ensayo en obra: muro exterior de steel frame con lana y foil de aluminio ${WALL_DB.ext} dB, `
+      + `tabique interior ${WALL_DB.part} dB, vidrio DVH claro ${WALL_DB.glass} dB. Muebles y personas restan unos dB más.`;
 
+    const ZONES = [['Privada (Of.1/2 · Dorm.)', [[15.0, 13.8], [15.0, 17.2], [15.0, 10.4]]],
+      ['Social (Coc. · Com. · Estar)', [[10.5, 21.4], [10.8, 24.2], [10.5, 27.6]]], ['Quincho &amp; Cochera', [[15.5, 23.2], [16.5, 28.5]]]];
+    const zoneAvg = (pts, useAp2) => Math.round(pts.reduce((s, [x, z]) => s + rssiAt(x, z, useAp2), 0) / pts.length);
     function updateWifiHeatmap() {
       const useAp2 = $('redAp2').checked;
       const img = hmCtx.createImageData(hmW, hmH), data = img.data;
@@ -260,15 +278,14 @@
         e.stemMat.opacity = useAp2 ? 0.78 : 0.22;
       }
       // Average signal in 3 zones
-      const avg = pts => Math.round(pts.reduce((s, [x, z]) => s + rssiAt(x, z, useAp2), 0) / pts.length);
       const grade = v => v >= -58 ? 'Óptimo' : v >= -67 ? 'Bueno' : v >= -74 ? 'Regular' : 'Débil';
-      const row = (name, v) => `<div><strong>${name}:</strong> ${v} dBm (${grade(v)})</div>`;
-      $('redWifiStats').innerHTML = row('Privada (Of.1/2 · Dorm.)', avg([[15.0, 13.8], [15.0, 17.2], [15.0, 10.4]]))
-        + row('Social (Coc. · Com. · Estar)', avg([[10.5, 21.4], [10.8, 24.2], [10.5, 27.6]]))
-        + row('Quincho &amp; Cochera', avg([[15.5, 23.2], [16.5, 28.5]]));
+      $('redWifiStats').innerHTML = ZONES.map(([name, pts]) => { const v = zoneAvg(pts, useAp2); return `<div><strong>${name}:</strong> ${v} dBm (${grade(v)})</div>`; }).join('');
       render();
     }
     $('redAp2').addEventListener('change', updateWifiHeatmap);
 
+    // Deterministic numbers for window.__casaSummary (33e-fan.js): both access points on
+    plan.summary = () => ({ redPoints: NET_POINTS.length, redCat6Runs: CAT6_ROUTES.length, redWifiPrivadaDbm: zoneAvg(ZONES[0][1], true),
+      redWifiSocialDbm: zoneAvg(ZONES[1][1], true), redWifiQuinchoCocheraDbm: zoneAvg(ZONES[2][1], true) });
     return plan;
   })();

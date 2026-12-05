@@ -1,6 +1,6 @@
 # Guía de Comandos y Controles · Casa 3D
 
-Referencia rápida para navegar, inspeccionar medidas, controlar iluminación/sol y compilar o publicar el visor [casa-3d.html](casa-3d.html).
+Referencia rápida para navegar, inspeccionar medidas, controlar iluminación/sol y compilar o publicar el visor (`index.html`).
 
 ---
 
@@ -117,20 +117,37 @@ Abre la lente a `64°` (estilo gran angular arquitectónico sin recortes de pare
 
 ---
 
-## 6. Comandos de Proyecto (Compilar y Publicar)
+## 6. Comandos de Proyecto (Compilar, Chequear y Video)
 
-Desde PowerShell en la carpeta `C:\Users\poly_\OneDrive\Local\sr-wd\CASA`:
+Desde PowerShell en la carpeta del repo. Una vez: `pip install -r requirements.txt` (Python 3.10+; solo Pillow). El chequeo y el video usan Edge o Chrome, y el video además ffmpeg (`winget install Gyan.FFmpeg`).
 
-- **Recompilar `casa-3d.html`** después de editar los fuentes del visor en `tools\src\` (`shell.html`, `styles.css` y `js\NN-*.js`, que se concatenan en orden numérico):
+- **Todo de una vez** (modelo y entorno si están las fuentes en `fuentes\`, renders WebP, `index.html`, `demo.html`, chequeo y números de `servicio.html`):
   ```powershell
-  python -I tools/build.py tools/out/exp_data.json tools/lib/three.bundle.js casa-3d.html
+  python -I tools/build_all.py
+  python -I tools/build_all.py --skip check     # saltear pasos: model, renders, build, demo, check, servicio
   ```
-  Las texturas PBR (HD) y los cielos HDRI se cargan desde la carpeta `textures/` (fuentes CC0 en `textures/CREDITS.md`); publicá esa carpeta junto al HTML. Sin ella (o abriendo el archivo local) el visor usa las texturas básicas.
-- **Demo anónima para `servicio.html`** (mismo visor sin nombres, números de casa, patente, proveedores ni precios; falla si queda algún dato personal):
+- **Recompilar solo `index.html`** después de editar los fuentes del visor en `tools\src\` (`shell.html`, `styles.css` y `js\NN-*.js`, que se concatenan en orden numérico):
+  ```powershell
+  python -I tools/build.py tools/out/exp_data.json tools/lib/three.bundle.js index.html
+  ```
+  Las texturas PBR (HD) y los cielos HDRI se cargan desde la carpeta `textures/` (fuentes CC0 en `textures/CREDITS.md`) y los renders de la galería desde `renders/`; publicá esas carpetas junto al HTML. Sin `textures/` (o abriendo el archivo local) el visor usa las texturas básicas.
+- **Renders de la galería:** los JPG originales van en `renders\`; después de agregar o cambiar uno, generá sus copias WebP (900 y 1200 px):
+  ```powershell
+  python -I tools/renders.py
+  ```
+- **Demo anónima para `servicio.html`** (mismo visor sin nombres, números de casa, patente, proveedores, precios ni ciudad, con la foto aérea difuminada; falla si queda algún dato personal):
   ```powershell
   python -I tools/demo.py
   ```
-- **Publicar cambios en GitHub Pages:**
+- **Chequeo automático** (capturas contra `tools\ref\`, draw calls, errores de consola y números del resumen):
   ```powershell
-  .\tools\publish.ps1 "Descripción breve del cambio"
+  python -I tools/check.py                      # todas las vistas, incluidas demo_day y mobile
+  python -I tools/check.py --only plan,hvac     # algunas
+  python -I tools/check.py --update             # regenerar referencias y tools/ref/summary.json tras un cambio intencional
+  ```
+- **Video promocional** (graba `demo.html#tour`; salida en `tools\out\video\`, y el video de la página en `promo\tour.mp4`):
+  ```powershell
+  python -I tools/tour.py                                   # horizontal y vertical: master, -redes, -web y portadas
+  python -I tools/tour.py --format feed                     # 4:5 (1080×1350) para el feed de Instagram y Facebook
+  python -I tools/tour.py --solo-redes --audio pista.mp3 --voz locucion.mp3   # copias con música y locución, sin regrabar
   ```

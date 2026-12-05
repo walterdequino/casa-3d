@@ -110,6 +110,7 @@
   controls.addEventListener('start', cancelFocusAnim);
   function flyTo(endPos, endTarget, targetMode = null, dur = 360) {
     cancelFocusAnim();
+    if (REDUCED_MOTION) dur = 1;                  // "reduce motion": the camera jumps instead of flying
     const startPos = camera.position.clone();
     const startTarget = controls.target.clone();
     if (targetMode && targetMode !== navMode) setNavMode(targetMode, false);

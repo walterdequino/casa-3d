@@ -3,12 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Self-contained promo page: inline CSS, no scripts, fonts, CDNs or trackers; images from promo/ beside it. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<!-- The numbers inside <data data-n="key"> come from the viewer (window.__casaSummary): tools/build_all.py rewrites them. -->
+<!-- Self-contained promo page: inline CSS, no scripts, fonts, CDNs or trackers; images and the tour video from promo/ beside it. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Tu casa en 3D antes de construirla · [Nombre de tu marca]</title>
 <meta name="description" content="Con los planos de tu casa armo un visor 3D navegable: terreno real, sol de tu ubicación, interiores, renders, medidas punto a punto, instalaciones eléctrica, de red, sanitaria y solar, simulación térmica y recorrido automático. Se abre con un link.">
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/png" href="promo/favicon.png">
+<link rel="apple-touch-icon" href="promo/favicon.png">
+<!-- Link preview (WhatsApp, Facebook, X). Once the site has its domain: add og:url and make og:image / twitter:image absolute
+     (https://dominio/promo/og.jpg): WhatsApp does not resolve relative image paths. -->
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_AR">
+<meta property="og:title" content="Tu casa en 3D, antes de construirla">
+<meta property="og:description" content="Con tus planos armo un visor 3D navegable: terreno real, sol, interiores, renders, instalaciones y simulación térmica. Se abre con un link.">
+<meta property="og:image" content="promo/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Una casa de ejemplo en el visor 3D: el frente con la cochera y las sierras de fondo.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="promo/og.jpg">
 <style>
   :root {
     color-scheme: light;
@@ -83,8 +97,9 @@
   .feat p { margin: 0 0 8px; color: var(--muted); }
   .feat ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 15px; }
   .feat.wide { grid-column: 1 / -1; }
-  .feat.wide img.phone { width: auto; height: 400px; aspect-ratio: auto; margin: 16px auto 0; border-radius: 22px; border: 6px solid var(--navy); }
-  @media (min-width: 720px) { .feat.wide { flex-direction: row; align-items: center; gap: 8px; } .feat.wide img.phone { margin: 18px 0 18px 24px; } .feat.wide .body { max-width: 560px; } }
+  .feat.wide .phone { width: auto; height: 400px; aspect-ratio: auto; margin: 16px auto 0; border-radius: 22px; border: 6px solid var(--navy); }
+  .feat.wide video.phone { height: 480px; max-width: 100%; aspect-ratio: 9 / 16; background: var(--navy); }
+  @media (min-width: 720px) { .feat.wide { flex-direction: row; align-items: center; gap: 8px; } .feat.wide .phone { margin: 18px 0 18px 24px; } .feat.wide .body { max-width: 560px; } }
   .renders { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
   .renders img { aspect-ratio: 4 / 3; }
   .note { margin-top: 18px; padding: 12px 16px; border-radius: 12px; background: #eaf2f7; color: #24404f; font-size: 15px; }
@@ -148,14 +163,14 @@
       </div>
       <figure>
         <img src="promo/hero-casa-hd.webp" width="1600" height="900" fetchpriority="high" alt="La casa de ejemplo en el visor, modo HD: el frente con la cochera, el acceso y las sierras de fondo, con la luz de la tarde.">
-        <figcaption>Captura del visor de ejemplo: una vivienda real en Villa Carlos Paz, Córdoba.</figcaption>
+        <figcaption>Captura del visor de ejemplo: una vivienda real en las sierras de Córdoba.</figcaption>
       </figure>
     </div>
     <div class="wrap">
       <ul class="stats" aria-label="La casa de ejemplo en números">
         <li><strong>14</strong><span>espacios para recorrer por dentro</span></li>
         <li><strong>31</strong><span>renders fotorrealistas</span></li>
-        <li><strong>66 + 10</strong><span>bocas eléctricas y puntos de red con su ficha</span></li>
+        <li><strong><data data-n="elecBocas" value="66">66</data> + <data data-n="redPoints" value="10">10</data></strong><span>bocas eléctricas y puntos de red con su ficha</span></li>
         <li><strong>4</strong><span>splits en la simulación térmica</span></li>
       </ul>
       <p class="stats-note">Números de la casa de ejemplo; en la tuya dependen de tu proyecto.</p>
@@ -265,10 +280,10 @@
           <img src="promo/electrica.webp" width="1200" height="750" loading="lazy" decoding="async" alt="Plano eléctrico sobre la planta: tableros, tomas, llaves y circuitos de aire marcados en cada ambiente, con el panel de capas y el cuadro de circuitos.">
           <div class="body">
             <h3>Plano eléctrico</h3>
-            <p>Cada boca en su lugar, con su altura, su circuito y su uso: 66 en la casa de ejemplo.</p>
+            <p>Cada boca en su lugar, con su altura, su circuito y su uso: <data data-n="elecBocas" value="66">66</data> en la casa de ejemplo.</p>
             <ul>
               <li>Tableros, tomas, llaves, aires y cajas de techo, en capas que se prenden y apagan.</li>
-              <li>Tablero principal con sus 16 circuitos: sección de cable y protección.</li>
+              <li>Tablero principal con sus <data data-n="elecCircuits" value="20">20</data> circuitos: sección de cable y protección.</li>
               <li>Vista de alturas en 3D: cada boca a su altura real sobre el piso.</li>
             </ul>
           </div>
@@ -277,7 +292,7 @@
           <img src="promo/red-wifi.webp" width="1200" height="750" loading="lazy" decoding="async" alt="Plano de red y Wi-Fi sobre la planta: puntos de red, recorrido de las cañerías, router en una oficina y mapa de cobertura Wi-Fi en colores.">
           <div class="body">
             <h3>Red y Wi-Fi</h3>
-            <p>Un plano aparte para la red: 10 puntos Cat6A en el ejemplo, con el router en una de las oficinas.</p>
+            <p>Un plano aparte para la red: <data data-n="redPoints" value="10">10</data> puntos Cat6A en el ejemplo, con el router en una de las oficinas.</p>
             <ul>
               <li>Recorrido de las cañerías y bajada de fibra desde la línea municipal hasta el router.</li>
               <li>Cobertura Wi-Fi 5 GHz estimada ambiente por ambiente, que tiene en cuenta los muros.</li>
@@ -294,7 +309,7 @@
               <li>Agua fría y caliente, reserva y bomba: 3 ubicaciones para comparar.</li>
               <li>Cálculo de la bomba hasta la ducha más lejana.</li>
               <li>Cloaca con verificación de pendiente hacia cada calle, ventilaciones y pluvial.</li>
-              <li>Losa radiante: sus 19 circuitos, los colectores y la caldera eléctrica dual.</li>
+              <li>Losa radiante: sus <data data-n="aguaRadCircuits" value="19">19</data> circuitos, los colectores y la caldera eléctrica dual.</li>
             </ul>
           </div>
         </article>
@@ -304,7 +319,7 @@
             <h3>Energía solar</h3>
             <p>Paneles sobre tu techo real, con sus sombras y números.</p>
             <ul>
-              <li>En el ejemplo, 10 paneles de 585 W (5,85 kWp), con 8 y 9 para comparar.</li>
+              <li>En el ejemplo, 10 paneles de 585 W (<data data-n="solarKwp" value="5.85">5,85</data> kWp), con 8 y 9 para comparar.</li>
               <li>Generación mes a mes con datos horarios PVGIS 2016–2023.</li>
               <li>Consumo de la casa y batería, con o sin inyección a la red; el sobrante puede calentar el agua.</li>
               <li>Ahorro por mes con la tarifa vigente y los supuestos a la vista; con los precios de tus equipos, también los años de repago.</li>
@@ -320,18 +335,21 @@
               <li>Envolvente calculada con los materiales del contrato de obra (IRAM 11601 y 11605).</li>
               <li>Ventanas por ISO 10077-1, piso por ISO 13370, clima del SMN 1991–2020.</li>
               <li>Cada split con su control, escenas, puertas abiertas o cerradas y diagnóstico.</li>
-              <li>Invierno: losa radiante con caldera eléctrica dual de 10 kW (calefacción y agua caliente), dimensionada para el día de diseño.</li>
+              <li>Invierno: losa radiante con caldera eléctrica dual de <data data-n="hvacBoilerKw" value="10">10</data> kW (calefacción y agua caliente), dimensionada para el día de diseño.</li>
             </ul>
           </div>
         </article>
-        <article class="feat">
-          <img src="promo/tour.webp" width="1200" height="750" loading="lazy" decoding="async" alt="Cuadro del recorrido automático: vista a la altura de los ojos del estar, el comedor y la cocina, con el texto «Recorrela en primera persona».">
+        <article class="feat wide">
+          <video class="phone" controls muted playsinline preload="none" poster="promo/tour-poster.jpg" width="720" height="1280" aria-label="Video del recorrido automático de la casa de ejemplo, 40 segundos, con los textos en pantalla.">
+            <source src="promo/tour.mp4" type="video/mp4">
+            <a href="promo/tour.mp4">Ver el video del recorrido (MP4)</a>
+          </video>
           <div class="body">
             <h3>Recorrido automático y video</h3>
             <p>El visor se recorre solo: una visita guiada con textos, para mostrar en una pantalla o compartir como video.</p>
             <ul>
               <li>Exterior, caminata por adentro, sol, instalaciones, clima y energía solar en una sola pasada.</li>
-              <li>Versión horizontal de ~75 s y vertical de ~40 s para redes.</li>
+              <li>Versión horizontal de ~75 s, y vertical o 4:5 de ~40 s para redes.</li>
               <li>Video MP4 listo para mandar, con los textos también como subtítulos.</li>
             </ul>
           </div>
@@ -434,6 +452,10 @@
         <details>
           <summary>¿Puedo compartir el visor?</summary>
           <p>Sí: es un link, así que lo podés mandar a quien quieras y abrirlo en cualquier dispositivo.</p>
+        </details>
+        <details>
+          <summary>¿Qué pasa con mis planos y mis datos?</summary>
+          <p>Se usan solo para armar tu visor y no se comparten con terceros. Tu visor se abre con un link, y vos decidís a quién se lo pasás. La demo de esta página es una casa real, publicada sin nombres, dirección ni datos personales.</p>
         </details>
         <details>
           <summary>¿Cuánto cuesta y cuánto tarda?</summary>

@@ -20,8 +20,8 @@ HOUSE = (500, 800, 900, 1620)       # the building on the ground-floor plan
 SITE = (200, 100, 1260, 2780)       # whole "PLANTA baja" drawing (lot, streets, survey)
 SCHEDULE_BOX = (3680, 955, 4020, 1075)
 
-HEIGHT = 2.63                       # interior clear height (dimensioned on corte a-a / b-b)
-ROOF_MAIN = (2.63, 3.30)            # enclosed house: underside / top of fascia (+3.30 on the cortes)
+HEIGHT = 2.60                       # interior clear height: the builder's contract (the cortes a-a / b-b dimension 2.63)
+ROOF_MAIN = (HEIGHT, 3.30)          # enclosed house: ceiling / top of fascia (+3.30 on the cortes)
 ROOF_LOW = (2.56, 2.85)             # quincho + carport roof, lower (vista a-a, +2.85)
 LOT_AREA = 1949.11                  # "Sup. de terreno" on the sheet; self-check for the lot polygon
 SIDEWALK, ROADWAY = 2.00, 8.00      # L.C.V - L.M = 2.00 (corte b-b); public street 12.00 wide

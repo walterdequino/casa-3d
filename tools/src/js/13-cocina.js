@@ -1,4 +1,4 @@
-    // 4B. COCINA — DISEÑO ARQUITECTÓNICO EN L ABIERTA SIN ISLA (3,80 × 1,73 m + apertura total al Comedor · h = 2,63 m)
+    // 4B. COCINA — DISEÑO ARQUITECTÓNICO EN L ABIERTA SIN ISLA (3,80 × 1,73 m + apertura total al Comedor · h = 2,60 m)
     // Muro Norte (x 8.479..12.283, z 20.454, 3,80 m): Rincón L continuo Café & Air Fryer + Bacha XL + Lavavajillas 60 cm + Anafe 4 zonas + Torre Ventilada (Horno eléctrico chico de apoyo + Microondas común de apoyo con chimenea térmica)
     // Muro Oeste (x 8.479, z 21.30..22.186, oculta tras mocheta de 79 cm): Heladera Inverter Combi 1 puerta (70 × 70 × 185 cm) + alacena superior separada con 5 cm de ventilación
     // Sin isla · Integración abierta con Comedor, vidrio acanalado LED, zócalo flotante LED y riel magnético 48V
@@ -80,7 +80,6 @@
       const kcDwDispMat     = makeLedScreen('ECO', '#7ee8b4');
       const kcCookDispMat   = makeLedScreen('3·6·9', '#ff7b54');
       const kcFridgeDispMat = makeLedScreen('4°C', '#9ae6ff');
-      const kcAdd = (mesh, parent) => { mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh; };
 
       // 1) SALPICADERO CONTINUO CALACATTA EN L + ESTANTE FLOTANTE + TIRA DE TOMAS NEGRO MATE (sin hueco contra heladera)
       const backG = new THREE.Group();
@@ -96,20 +95,20 @@
       block(backG, kcMarbleMat, [8.500, 20.472, 0.740, 0.105, 1.275, 1.298], 0.8); // floating quartz ledge
       // Airtight glass jars with walnut lids (coffee, tea, sugar) on floating quartz ledge
       for (const [jx, jh, fillMat] of [[8.57, 0.115, kcCoffeeMat], [8.67, 0.132, kcCeramicWarmMat], [8.77, 0.105, kcCeramicMat]]) {
-        const jar = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, jh, 16), kcGlassClrMat), backG);
+        const jar = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, jh, 16), kcGlassClrMat), backG);
         jar.position.set(jx, 1.298 + jh / 2, 20.524);
-        const fill = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, jh * 0.62, 14), fillMat), backG);
+        const fill = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, jh * 0.62, 14), fillMat), backG);
         fill.position.set(jx, 1.298 + jh * 0.33, 20.524);
-        const lid = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.037, 0.016, 16), kcWalnutMat), backG);
+        const lid = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.037, 0.016, 16), kcWalnutMat), backG);
         lid.position.set(jx, 1.298 + jh + 0.008, 20.524);
       }
       // Designer olive-oil & balsamic-vinegar glass cruets with slim brushed-brass pour spouts
       for (const [bx, bh, bMat] of [[8.98, 0.160, kcOliveGlassMat], [9.08, 0.145, kcAmberMat]]) {
-        const bot = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.027, bh, 16), bMat), backG);
+        const bot = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.027, bh, 16), bMat), backG);
         bot.position.set(bx, 1.298 + bh / 2, 20.524);
-        const neck = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.016, 0.022, 12), bMat), backG);
+        const neck = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.016, 0.022, 12), bMat), backG);
         neck.position.set(bx, 1.298 + bh + 0.011, 20.524);
-        const spout = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.008, 0.026, 10), brassMat), backG);
+        const spout = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.008, 0.026, 10), brassMat), backG);
         spout.position.set(bx, 1.298 + bh + 0.032, 20.524);
       }
       realView.add(noPick(backG));
@@ -137,51 +136,51 @@
       block(counterG, kcSteelMat, [9.991, 20.555, 0.014, 0.450, 0.656, 0.865], 0.5);
       block(counterG, kcSteelMat, [9.309, 20.555, 0.682, 0.014, 0.656, 0.865], 0.5);
       block(counterG, kcSteelMat, [9.309, 20.991, 0.682, 0.014, 0.656, 0.865], 0.5);
-      const kDrain = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.006, 18), kcBlackMat), counterG);
+      const kDrain = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.006, 18), kcBlackMat), counterG);
       kDrain.position.set(9.65, 0.658, 20.78);
-      const kDrainRim = kcAdd(new THREE.Mesh(new THREE.RingGeometry(0.040, 0.048, 18).rotateX(-Math.PI / 2), kcSteelMat), counterG);
+      const kDrainRim = addCast(new THREE.Mesh(new THREE.RingGeometry(0.040, 0.048, 18).rotateX(-Math.PI / 2), kcSteelMat), counterG);
       kDrainRim.position.set(9.65, 0.662, 20.78);
       // Matte-black architectural pull-down gooseneck faucet with brushed-brass accent rings (x 9.65, z 20.510)
-      const kfBase = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.027, 0.024, 16), kcBlackMat), counterG);
+      const kfBase = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.027, 0.024, 16), kcBlackMat), counterG);
       kfBase.position.set(9.65, 0.917, 20.510);
-      const kfCollar = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.019, 0.012, 16), brassMat), counterG);
+      const kfCollar = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.019, 0.012, 16), brassMat), counterG);
       kfCollar.position.set(9.65, 0.935, 20.510);
-      const kfStem = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.275, 14), kcBlackMat), counterG);
+      const kfStem = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.275, 14), kcBlackMat), counterG);
       kfStem.position.set(9.65, 1.076, 20.510);
-      const kfArc = kcAdd(new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.011, 10, 22, Math.PI), kcBlackMat), counterG);
+      const kfArc = addCast(new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.011, 10, 22, Math.PI), kcBlackMat), counterG);
       kfArc.rotation.y = Math.PI / 2; kfArc.position.set(9.65, 1.210, 20.602);
-      const kfNozRing = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.010, 14), brassMat), counterG);
+      const kfNozRing = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.010, 14), brassMat), counterG);
       kfNozRing.position.set(9.65, 1.202, 20.694);
-      const kfNoz = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.017, 0.068, 14), kcBlackMat), counterG);
+      const kfNoz = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.017, 0.068, 14), kcBlackMat), counterG);
       kfNoz.position.set(9.65, 1.164, 20.694);
-      const kfLev = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.074, 10).rotateZ(Math.PI / 2), kcBlackMat), counterG);
+      const kfLev = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.074, 10).rotateZ(Math.PI / 2), kcBlackMat), counterG);
       kfLev.position.set(9.698, 0.972, 20.510);
-      const kfLevTip = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.012, 10).rotateZ(Math.PI / 2), brassMat), counterG);
+      const kfLevTip = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.012, 10).rotateZ(Math.PI / 2), brassMat), counterG);
       kfLevTip.position.set(9.736, 0.972, 20.510);
       // Built-in matte-black soap dispenser (x 9.79) + amber apothecary soap bottle (x 9.90)
-      const kDispBase = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.014, 14), kcBlackMat), counterG);
+      const kDispBase = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.014, 14), kcBlackMat), counterG);
       kDispBase.position.set(9.79, 0.912, 20.515);
-      const kDispStem = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.009, 0.048, 12), kcBlackMat), counterG);
+      const kDispStem = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.009, 0.048, 12), kcBlackMat), counterG);
       kDispStem.position.set(9.79, 0.942, 20.515);
-      const kDispHead = kcAdd(new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.010, 0.056), kcBlackMat), counterG);
+      const kDispHead = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.010, 0.056), kcBlackMat), counterG);
       kDispHead.position.set(9.79, 0.968, 20.535);
-      const kSoap = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.145, 14), kcAmberMat), counterG);
+      const kSoap = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.145, 14), kcAmberMat), counterG);
       kSoap.position.set(9.90, 0.978, 20.525);
-      const kPump = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.030, 10), kcBlackMat), counterG);
+      const kPump = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.030, 10), kcBlackMat), counterG);
       kPump.position.set(9.90, 1.064, 20.525);
       // Prep zone styling: walnut cutting board + minimalist ceramic bowl with fresh lemons & herbs
       block(counterG, kcWalnutMat, [10.12, 20.58, 0.36, 0.26, 0.905, 0.928], 0.6);
       block(counterG, kcWalnutDkMat, [10.42, 20.67, 0.028, 0.08, 0.926, 0.930], 0.4); // carved board grip groove
-      const kBowlFoot = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.062, 0.016, 20), kcCeramicWarmMat), counterG);
+      const kBowlFoot = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.062, 0.016, 20), kcCeramicWarmMat), counterG);
       kBowlFoot.position.set(10.61, 0.913, 20.67);
-      const kBowl = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.068, 0.064, 22), kcCeramicMat), counterG);
+      const kBowl = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.068, 0.064, 22), kcCeramicMat), counterG);
       kBowl.position.set(10.61, 0.952, 20.67);
       for (const [lx, ly, lz, rz] of [[10.575, 0.986, 20.66, 0.25], [10.642, 0.988, 20.68, -0.30], [10.608, 1.006, 20.645, 0.15]]) {
-        const lem = kcAdd(new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 12), kcLemonMat), counterG);
+        const lem = addCast(new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 12), kcLemonMat), counterG);
         lem.scale.set(1.25, 0.88, 0.92); lem.rotation.z = rz; lem.position.set(lx, ly, lz);
       }
       for (const [hx, hz, ry] of [[10.655, 20.635, 0.5], [10.560, 20.695, -0.8]]) {
-        const herb = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.005, 0.055, 8), kcHerbMat), counterG);
+        const herb = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.005, 0.055, 8), kcHerbMat), counterG);
         herb.rotation.set(0.55, ry, 0.35); herb.position.set(hx, 0.995, hz);
       }
       realView.add(counterG);
@@ -203,23 +202,23 @@
       block(airFryerG, kcSteelMat,    [8.73, 20.98, 0.08, 0.23, 0.905, 0.934], 0.4); // stainless drip tray
       block(airFryerG, kcBlackMat,    [8.74, 20.99, 0.06, 0.21, 0.933, 0.938], 0.4); // drip grate
       // Pressure gauge dial + chrome grouphead + portafilter with walnut handle
-      const epGauge = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.008, 16).rotateZ(Math.PI / 2), kcCeramicMat), airFryerG);
+      const epGauge = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.008, 16).rotateZ(Math.PI / 2), kcCeramicMat), airFryerG);
       epGauge.position.set(8.752, 1.158, 21.095);
-      const epGroup = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.036, 16), kcSteelMat), airFryerG);
+      const epGroup = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.036, 16), kcSteelMat), airFryerG);
       epGroup.position.set(8.765, 1.062, 21.095);
-      const epHandle = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.012, 0.11, 12).rotateZ(Math.PI / 2), kcWalnutMat), airFryerG);
+      const epHandle = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.012, 0.11, 12).rotateZ(Math.PI / 2), kcWalnutMat), airFryerG);
       epHandle.position.set(8.832, 1.054, 21.095);
       // Steam wand + top cup-warmer rail with 2 ceramic espresso cups + active cup on drip tray
-      const epWand = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.11, 8), kcSteelMat), airFryerG);
+      const epWand = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.11, 8), kcSteelMat), airFryerG);
       epWand.rotation.z = -0.22; epWand.position.set(8.768, 1.028, 21.175);
       block(airFryerG, kcSteelMat, [8.54, 20.98, 0.19, 0.23, 1.210, 1.218], 0.4);
       for (const [cx, cy, cz, cMat] of [[8.765, 0.968, 21.095, kcCeramicWarmMat], [8.61, 1.242, 21.05, kcCeramicMat], [8.61, 1.242, 21.14, kcCeramicMat]]) {
-        const cup = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.022, 0.056, 16), cMat), airFryerG);
+        const cup = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.022, 0.056, 16), cMat), airFryerG);
         cup.position.set(cx, cy, cz);
       }
       // Digital matte-black Air Fryer on North counter (x 8.86..9.18, z 20.62..20.94, clear in front of floating ledge)
       for (const [fx, fz] of [[8.89, 20.65], [9.15, 20.65], [8.89, 20.91], [9.15, 20.91]]) {
-        const afFoot = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.010, 10), kcBlackMat), airFryerG);
+        const afFoot = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.010, 10), kcBlackMat), airFryerG);
         afFoot.position.set(fx, 0.910, fz);
       }
       block(airFryerG, kcBlackMat,    [8.86, 20.62, 0.32, 0.32, 0.915, 1.218], 0.4); // main matte-black housing
@@ -308,9 +307,9 @@
       block(cooktopG, kcSteelMat,    [10.84, 20.52, 0.006, 0.52, 0.906, 0.919], 0.4); // left brushed trim
       block(cooktopG, kcSteelMat,    [11.434, 20.52, 0.006, 0.52, 0.906, 0.919], 0.4); // right brushed trim
       for (const [bx, bz, br] of [[10.99, 20.66, 0.088], [11.29, 20.65, 0.072], [10.99, 20.88, 0.070], [11.29, 20.87, 0.095]]) {
-        const ring = kcAdd(new THREE.Mesh(new THREE.RingGeometry(br - 0.005, br, 28).rotateX(-Math.PI / 2), kcSteelMat), cooktopG);
+        const ring = addCast(new THREE.Mesh(new THREE.RingGeometry(br - 0.005, br, 28).rotateX(-Math.PI / 2), kcSteelMat), cooktopG);
         ring.position.set(bx, 0.9192, bz);
-        const dot = kcAdd(new THREE.Mesh(new THREE.CircleGeometry(0.007, 12).rotateX(-Math.PI / 2), kcSteelMat), cooktopG);
+        const dot = addCast(new THREE.Mesh(new THREE.CircleGeometry(0.007, 12).rotateX(-Math.PI / 2), kcSteelMat), cooktopG);
         dot.position.set(bx, 0.9195, bz);
       }
       block(cooktopG, kcCookDispMat, [11.02, 20.985, 0.24, 0.028, 0.917, 0.920], 0.3);
@@ -318,14 +317,14 @@
       // Decorative matte-black cast-iron casserole pot (non-pickable prop so cooktop height stays exact)
       {
         const potG = new THREE.Group();
-        const pot = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.092, 0.112, 24), kcBlackMat), potG);
+        const pot = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.092, 0.112, 24), kcBlackMat), potG);
         pot.position.set(10.99, 0.975, 20.66);
-        const potLid = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.099, 0.014, 24), kcGraphiteMat), potG);
+        const potLid = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.099, 0.014, 24), kcGraphiteMat), potG);
         potLid.position.set(10.99, 1.036, 20.66);
-        const potKnob = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.015, 0.020, 14), brassMat), potG);
+        const potKnob = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.015, 0.020, 14), brassMat), potG);
         potKnob.position.set(10.99, 1.051, 20.66);
         for (const sx of [-0.098, 0.098]) {
-          const pH = kcAdd(new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.005, 8, 14, Math.PI), kcBlackMat), potG);
+          const pH = addCast(new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.005, 8, 14, Math.PI), kcBlackMat), potG);
           pH.rotation.set(Math.PI / 2, 0, sx < 0 ? Math.PI / 2 : -Math.PI / 2);
           pH.position.set(10.99 + sx, 1.008, 20.66);
         }
@@ -336,9 +335,9 @@
       const upperCabG = new THREE.Group();
       tagInfo(upperCabG, {
         name: 'Alacenas Piso-Techo + Vitrina Vidrio Acanalado LED + Campana Oculta (3,15 m)', cat: 'Mobiliario · Cocina',
-        w: 3.15, h: 1.11, d: 0.38, y0: 1.52, y1: H,
+        w: 3.15, h: H - 1.52, d: 0.38, y0: 1.52, y1: H,
         notes: [
-          'Alacenas piso-techo (+1,52 a +2,63 m · 38 cm prof.) en nogal con faja perimetral negra mate al cielorraso',
+          'Alacenas piso-techo (+1,52 a +2,60 m · 38 cm prof.) en nogal con faja perimetral negra mate al cielorraso',
           'Vitrina central (1,40 m · 3 puertas): vidrio acanalado vertical (fluted/reeded glass) con marco aluminio negro mate, estantes iluminados e iluminación LED cálida 3000K para vajilla y copas',
           'Sector Oeste (77 cm): puertas nogal + nicho abierto cálido sobre estación café/air fryer',
           'Sector Este (98 cm): campana extractora oculta negra mate (90 cm · 600 m³/h) con rejilla inoxidable y 2 focos LED de trabajo'
@@ -357,7 +356,7 @@
         [8.94, 0.036, 0.130, kcAmberMat],
         [9.08, 0.038, 0.115, kcCeramicMat]
       ]) {
-        const obj = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(cr, cr * 0.92, ch, 16), mat), upperCabG);
+        const obj = addCast(new THREE.Mesh(new THREE.CylinderGeometry(cr, cr * 0.92, ch, 16), mat), upperCabG);
         obj.position.set(cx, 1.542 + ch / 2, 20.66);
       }
       // Center 3-door Fluted/Reeded Glass Vitrine (x 9.250..10.650): top walnut doors (y 2.18..H) + fluted glass doors (y 1.52..2.18)
@@ -376,23 +375,23 @@
       }
       // Minimalist tableware & stemmed wine glasses glowing behind the fluted glass
       for (const px of [9.46, 9.74]) {
-        const stack = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.106, 0.088, 20), kcCeramicMat), upperCabG);
+        const stack = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.106, 0.088, 20), kcCeramicMat), upperCabG);
         stack.position.set(px, 1.586, 20.64);
       }
       for (const bx of [9.48, 9.72, 9.96]) {
-        const bowlS = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.048, 0.064, 18), kcCeramicWarmMat), upperCabG);
+        const bowlS = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.048, 0.064, 18), kcCeramicWarmMat), upperCabG);
         bowlS.position.set(bx, 1.789, 20.64);
       }
       for (const [gx, gy] of [[10.18, 1.542], [10.30, 1.542], [10.42, 1.542], [10.22, 1.757], [10.34, 1.757], [10.46, 1.757]]) {
-        const gBase = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.006, 14), kcGlassClrMat), upperCabG);
+        const gBase = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.006, 14), kcGlassClrMat), upperCabG);
         gBase.position.set(gx, gy + 0.003, 20.65);
-        const gStem = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.068, 10), kcGlassClrMat), upperCabG);
+        const gStem = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.068, 10), kcGlassClrMat), upperCabG);
         gStem.position.set(gx, gy + 0.040, 20.65);
-        const gCup = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.020, 0.072, 16), kcGlassClrMat), upperCabG);
+        const gCup = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.020, 0.072, 16), kcGlassClrMat), upperCabG);
         gCup.position.set(gx, gy + 0.108, 20.65);
       }
       for (const px of [9.50, 9.78, 10.06]) {
-        const mug = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.030, 0.086, 16), kcCeramicMat), upperCabG);
+        const mug = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.030, 0.086, 16), kcCeramicMat), upperCabG);
         mug.position.set(px, 2.015, 20.64);
       }
       // 3 slim matte-black aluminum frames fitted with procedural vertical fluted/reeded glass (y 1.52..2.18)
@@ -413,7 +412,7 @@
       block(upperCabG, kcSteelMat, [10.780, 20.530, 0.720, 0.240, 1.521, 1.528], 0.4);
       Z.watts += 4;
       for (const hx of [10.94, 11.34]) {
-        const hTrim = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.008, 14), kcBlackMat), upperCabG);
+        const hTrim = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.008, 14), kcBlackMat), upperCabG);
         hTrim.position.set(hx, 1.523, 20.66);
         const hLens = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.006, 14), Z.lensMat);
         hLens.position.set(hx, 1.520, 20.66);
@@ -429,17 +428,17 @@
       cutLed(8.51, 20.48, 11.60, 20.48, 1.506, 0, 1, 0.58, 'cocina', 3);
       cutLed(9.28, 20.485, 10.62, 20.485, 2.160, 0, 1, 0.60, 'cocina', 3);
 
-      // 8A) TORRE DE GUARDADO Y NICHOS VENTILADOS CON DESCARGA TÉRMICA (Este x 11.630..12.280 · 65 × 65 × 263 cm · mirando al Sur)
+      // 8A) TORRE DE GUARDADO Y NICHOS VENTILADOS CON DESCARGA TÉRMICA (Este x 11.630..12.280 · 65 × 65 × 260 cm · mirando al Sur)
       // Separada en 3 grupos clicables: towerCabG (carpintería + chimenea trasera 8 cm + barrera térmica), ovenG (horno de apoyo) y microG (microondas común de apoyo)
       const towerCabG = new THREE.Group();
       tagInfo(towerCabG, {
-        name: 'Torre de Guardado y Nichos Ventilados con Descarga Térmica (65 × 65 × 263 cm)', cat: 'Mobiliario · Cocina',
+        name: 'Torre de Guardado y Nichos Ventilados con Descarga Térmica (65 × 65 × 260 cm)', cat: 'Mobiliario · Cocina',
         w: 0.65, h: H, d: 0.65, y0: 0, y1: H,
         notes: [
-          'Columna en nogal (65 × 65 × 263 cm · ancho interior útil 60,6 cm) contenida 16,6 cm dentro de la mocheta Este (82 cm)',
+          'Columna en nogal (65 × 65 × 260 cm · ancho interior útil 60,6 cm) contenida 16,6 cm dentro de la mocheta Este (82 cm)',
           'Base ignífuga en cuarzo/piedra (+0,855 a +0,885 m) + nicho abierto ventilado para horno (+0,885 a +1,42 m · 53,5 cm libres) revestido con chapas deflectoras',
           'Chimenea trasera de evacuación de calor de 8 cm detrás del fondo falso + barrera térmica doble (5 cm · +1,42 a +1,47 m) aislando el microondas superior',
-          'Nicho 100% abierto para microondas común de apoyo (+1,47 a +1,87 m · 40 cm libres), guardado inferior para asaderas, alacena superior (+1,87 a +2,55 m) y rejilla negra de descarga superior (+2,55 a +2,61 m)'
+          'Nicho 100% abierto para microondas común de apoyo (+1,47 a +1,87 m · 40 cm libres), guardado inferior para asaderas, alacena superior (+1,87 a +2,52 m) y rejilla negra de descarga superior (+2,52 a +2,58 m)'
         ]
       });
       // Toe-kick recessed plinth with rear intake airflow space (y 0..0.085)
@@ -480,17 +479,17 @@
       for (let i = 0; i < 3; i++) {
         block(towerCabG, kcBlackMat, [11.664, 20.536, 0.582, 0.014, 1.822 + i * 0.015, 1.829 + i * 0.015], 0.3); // microwave rear vent slot
       }
-      // Upper storage cabinet (y 1.870..2.550) leaving rear 8 cm chimney clear up to the top exhaust grille
-      block(towerCabG, kcWalnutDkMat, [11.652, 20.536, 0.606, 0.548, 1.870, 2.550], 0.8);
+      // Upper storage cabinet (y 1.870..H - 0.080) leaving rear 8 cm chimney clear up to the top exhaust grille
+      block(towerCabG, kcWalnutDkMat, [11.652, 20.536, 0.606, 0.548, 1.870, H - 0.080], 0.8);
       block(towerCabG, kcBlackMat,    [11.634, 21.078, 0.642, 0.018, 1.870, 1.890], 0.4); // bottom Gola finger pull
-      block(towerCabG, kcWalnutMat,   [11.634, 21.084, 0.642, 0.022, 1.890, 2.548], 0.8); // upper walnut door
-      // Top metallic matte-black thermal discharge louver grille (y 2.550..2.615) + ceiling shadow trim (y 2.615..2.628)
-      block(towerCabG, kcBlackMat, [11.630, 20.536, 0.650, 0.548, 2.550, 2.558], 0.4); // plenum floor
-      block(towerCabG, kcBlackMat, [11.630, 20.456, 0.650, 0.650, 2.615, H - 0.002], 0.4); // top shadow cap
-      block(towerCabG, kcBlackMat, [11.630, 21.084, 0.018, 0.022, 2.550, 2.615], 0.3); // left grille frame
-      block(towerCabG, kcBlackMat, [12.262, 21.084, 0.018, 0.022, 2.550, 2.615], 0.3); // right grille frame
+      block(towerCabG, kcWalnutMat,   [11.634, 21.084, 0.642, 0.022, 1.890, H - 0.082], 0.8); // upper walnut door
+      // Top metallic matte-black thermal discharge louver grille (y H - 0.080..H - 0.015) + ceiling shadow trim (y H - 0.015..H - 0.002)
+      block(towerCabG, kcBlackMat, [11.630, 20.536, 0.650, 0.548, H - 0.080, H - 0.072], 0.4); // plenum floor
+      block(towerCabG, kcBlackMat, [11.630, 20.456, 0.650, 0.650, H - 0.015, H - 0.002], 0.4); // top shadow cap
+      block(towerCabG, kcBlackMat, [11.630, 21.084, 0.018, 0.022, H - 0.080, H - 0.015], 0.3); // left grille frame
+      block(towerCabG, kcBlackMat, [12.262, 21.084, 0.018, 0.022, H - 0.080, H - 0.015], 0.3); // right grille frame
       for (let i = 0; i < 4; i++) {
-        block(towerCabG, kcBlackMat, [11.648, 21.088, 0.614, 0.018, 2.556 + i * 0.014, 2.563 + i * 0.014], 0.3); // exhaust louver slats
+        block(towerCabG, kcBlackMat, [11.648, 21.088, 0.614, 0.018, H - 0.074 + i * 0.014, H - 0.067 + i * 0.014], 0.3); // exhaust louver slats
       }
       realView.add(towerCabG);
 
@@ -508,7 +507,7 @@
       });
       // 4 rubber/steel feet elevating the oven 2 cm above the stone base (y 0.885..0.905)
       for (const [fx, fz] of [[11.725, 20.716], [12.185, 20.716], [11.725, 21.050], [12.185, 21.050]]) {
-        const oFoot = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.016, 0.020, 12), kcBlackMat), ovenG);
+        const oFoot = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.016, 0.020, 12), kcBlackMat), ovenG);
         oFoot.position.set(fx, 0.895, fz);
       }
       // Matte-black benchtop oven housing (x 11.685..12.225 = 54 cm, z 20.676..21.084 = 40.8 cm + 1.2 cm door = 42 cm, y 0.905..1.235 = 33 cm + 2 cm feet = 35 cm)
@@ -530,9 +529,9 @@
       block(ovenG, kcGraphiteMat, [12.126, 21.084, 0.091, 0.012, 0.916, 1.224], 0.4);
       block(ovenG, kcOvenDispMat, [12.134, 21.092, 0.075, 0.006, 1.174, 1.212], 0.3);
       for (const ky of [1.124, 1.052, 0.980]) {
-        const kn = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.016, 0.018, 16).rotateX(Math.PI / 2), kcBlackMat), ovenG);
+        const kn = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.016, 0.018, 16).rotateX(Math.PI / 2), kcBlackMat), ovenG);
         kn.position.set(12.172, ky, 21.104);
-        const knRing = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.0165, 0.004, 16).rotateX(Math.PI / 2), kcSteelMat), ovenG);
+        const knRing = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.0165, 0.004, 16).rotateX(Math.PI / 2), kcSteelMat), ovenG);
         knRing.position.set(12.172, ky, 21.112);
       }
       realView.add(ovenG);
@@ -551,7 +550,7 @@
       });
       // 4 rubber feet resting on the insulated walnut shelf (y 1.470..1.484)
       for (const [fx, fz] of [[11.748, 20.748], [12.162, 20.748], [11.748, 21.050], [12.162, 21.050]]) {
-        const mFoot = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.014, 0.014, 12), kcBlackMat), microG);
+        const mFoot = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.014, 0.014, 12), kcBlackMat), microG);
         mFoot.position.set(fx, 1.477, fz);
       }
       // Freestanding graphite/black cabinet (x 11.710..12.200 = 49 cm, z 20.710..21.076 = 36.6 cm + 1.4 cm door = 38 cm, y 1.484..1.770 = 28.6 cm + 1.4 cm feet = 30 cm)
@@ -574,13 +573,13 @@
       block(microG, kcSteelMat, [12.106, 21.088, 0.072, 0.006, 1.508, 1.542], 0.3); // push-button door release
       realView.add(microG);
 
-      // 9A) ALACENA SUPERIOR Y ENMARCADO EN NOGAL SOBRE HELADERA (Oeste · y 1.90..2.63 · 5 cm cámara ventilación libre)
+      // 9A) ALACENA SUPERIOR Y ENMARCADO EN NOGAL SOBRE HELADERA (Oeste · y 1.90..2.60 · 5 cm cámara ventilación libre)
       const fridgeCabG = new THREE.Group();
       tagInfo(fridgeCabG, {
-        name: 'Alacena Superior y Enmarcado sobre Heladera (74 × 88 × 73 cm)', cat: 'Mobiliario · Cocina',
-        w: 0.74, h: 0.73, d: 0.88, y0: 1.90, y1: H,
+        name: 'Alacena Superior y Enmarcado sobre Heladera (74 × 88 × 70 cm)', cat: 'Mobiliario · Cocina',
+        w: 0.74, h: H - 1.90, d: 0.88, y0: 1.90, y1: H,
         notes: [
-          'Alacena superior doble en nogal (+1,90 a +2,63 m · 73 cm alto × 74 cm prof. × 88 cm ancho total con panel lateral)',
+          'Alacena superior doble en nogal (+1,90 a +2,60 m · 70 cm alto × 74 cm prof. × 88 cm ancho total con panel lateral)',
           'Deja cámara libre real de 5 cm (+1,85 a +1,90 m) sobre la heladera para disipación térmica reglamentaria',
           'Incluye panel lateral divisorio en nogal piso-techo (z = 21,30 m) con detalle acanalado de remate contra el retorno L y faja negra al cielorraso'
         ]
@@ -611,7 +610,7 @@
       });
       // 4 leveling feet (y 0..0.020)
       for (const [fx, fz] of [[8.58, 21.45], [9.16, 21.45], [8.58, 22.05], [9.16, 22.05]]) {
-        const fFoot = kcAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.022, 0.020, 12), kcBlackMat), fridgeG);
+        const fFoot = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.022, 0.020, 12), kcBlackMat), fridgeG);
         fFoot.position.set(fx, 0.010, fz);
       }
       // Insulated main body (x 8.530..9.184, z 21.400..22.100, y 0.020..1.850)

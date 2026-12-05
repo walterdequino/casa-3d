@@ -1,4 +1,5 @@
-  // ---- Photorealistic Room Renders Gallery Modal (render-*.jpg beside index.html, fetched on demand · up to 3 views per room) ----
+  // ---- Photorealistic Room Renders Gallery Modal (renders/ beside index.html, fetched on demand · up to 3 views per room) ----
+  // file names the original JPG; the gallery shows its WebP copies (tools/renders.py: <name>-900.webp and <name>-1200.webp)
   const RENDER_GALLERY = [
     {
       key: 'dormitorio', name: 'Dormitorio Principal', variant: 1, tag: 'Opción 1', file: 'render-dormitorio-principal.jpg',
@@ -86,11 +87,11 @@
     },
     {
       key: 'comedor', name: 'Comedor', variant: 1, tag: 'Opción 1', file: 'render-comedor.jpg',
-      desc: '4,91 × 4,00 m (19,6 m² · h = 2,63 m) · Opción 1: Moderno cálido-oscuro · Mesa nogal oscuro 2,40 × 1,06 m (8 pers.) sobre pedestal negro/bronce + sillas bouclé gris piedra + alfombra greige + colgante lineal LED 1,60 m + cortinados doble PV1'
+      desc: '4,91 × 4,00 m (19,6 m² · h = 2,60 m) · Opción 1: Moderno cálido-oscuro · Mesa nogal oscuro 2,40 × 1,06 m (8 pers.) sobre pedestal negro/bronce + sillas bouclé gris piedra + alfombra greige + colgante lineal LED 1,60 m + cortinados doble PV1'
     },
     {
       key: 'comedor', name: 'Comedor', variant: 2, tag: 'Opción 2', file: 'render-comedor-2.jpg',
-      desc: '4,91 × 4,00 m (19,6 m² · h = 2,63 m) · Opción 2: Serrano cálido-claro · Mesa roble ahumado 2,40 × 1,06 m (8 pers.) + sillas lino crema bouclé + alfombra arena + colgante lineal bronce/negro LED + cortinados lino en doble PV1'
+      desc: '4,91 × 4,00 m (19,6 m² · h = 2,60 m) · Opción 2: Serrano cálido-claro · Mesa roble ahumado 2,40 × 1,06 m (8 pers.) + sillas lino crema bouclé + alfombra arena + colgante lineal bronce/negro LED + cortinados lino en doble PV1'
     },
     {
       key: 'comedor', name: 'Comedor', variant: 3, tag: '3 · Noche', file: 'render-comedor-3.jpg',
@@ -148,8 +149,10 @@
     $('btnRenders').textContent = hits.length ? `🖼️ Renders (${hits.length}) · ${hits[0].name}` : `🖼️ Renders (${RENDER_GALLERY.length})`;
   }
   syncRenderBtn();
-  // The JPGs are only requested while the gallery is open; the neighbours are fetched ahead so the arrows feel instant.
+  // The images are only requested while the gallery is open; the neighbours are fetched ahead so the arrows feel instant.
   const rmDlg = $('renderModal'), rmImg = $('rmImg'), rmOffline = $('rmOffline');
+  const renderSrc = (file, w) => `renders/${file.slice(0, -4)}-${w}.webp`;
+  const setRenderImg = (img, file) => Object.assign(img, { sizes: '100vw', srcset: `${renderSrc(file, 900)} 900w, ${renderSrc(file, 1200)} 1200w`, src: renderSrc(file, 1200) });
   const setRenderOffline = off => { rmOffline.hidden = !off; rmImg.hidden = off; };
   rmImg.addEventListener('load', () => setRenderOffline(false));
   rmImg.addEventListener('error', () => setRenderOffline(true));
@@ -164,9 +167,9 @@
     const n = RENDER_GALLERY.length;
     curRenderIdx = ((idx % n) + n) % n;
     const item = RENDER_GALLERY[curRenderIdx];
-    rmImg.src = item.file;
+    setRenderImg(rmImg, item.file);
     setRenderOffline(navigator.onLine === false && !(rmImg.complete && rmImg.naturalWidth));
-    for (const d of [-1, 1]) new Image().src = RENDER_GALLERY[(curRenderIdx + d + n) % n].file;
+    for (const d of [-1, 1]) setRenderImg(new Image(), RENDER_GALLERY[(curRenderIdx + d + n) % n].file);
     $('rmImg').alt = `Render realista · ${item.name} (${item.tag || 'Opción ' + item.variant})`;
     $('rmTitle').textContent = `${item.name} · ${item.tag || 'Opción ' + item.variant}`;
     $('rmDesc').textContent = item.desc;

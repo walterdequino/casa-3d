@@ -1,5 +1,6 @@
+    rng('bano-principal');
     // 4F. BAÑO PRINCIPAL (6,2 m² · Diseño integral arquitectónico + 30 W LED)
-    // Interior exacto según plano aprobado: x 15.317..17.691 (2,37 m), z 5.708..8.307 (2,60 m), y 0..2.63 m
+    // Interior exacto según plano aprobado: x 15.317..17.691 (2,37 m), z 5.708..8.307 (2,60 m), y 0..2.60 m
     // Puerta P2 Oeste (z 6.89..7.59) · Ventana V1 Norte (x 15.50..17.50, y 2.00..2.40) · Ducha Norte · Vanitory Este · Inodoro/Bidet Sur
     {
       const Z = ZONES.bano_ppal;
@@ -36,7 +37,6 @@
       const towelGreyMat = new THREE.MeshStandardMaterial({ color: 0x767b82, roughness: 0.96, envMapIntensity: 0.35 });
       const amberBottleMat = new THREE.MeshStandardMaterial({ color: 0x6b3a16, roughness: 0.18, metalness: 0.05, envMapIntensity: 1.4 });
 
-      const bpAdd = (mesh, parent) => { mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh; };
 
       // 1) Revestimientos de porcelanato en paredes interiores (respetando 100% la ventana V1 y puerta P2; noPick para que muros y piso se seleccionen limpio)
       const cladG = new THREE.Group();
@@ -79,9 +79,9 @@
       const nWash = new THREE.Mesh(new THREE.PlaneGeometry(nw - 0.04, nh - 0.04), Z.poolMat);
       nWash.position.set(nx0 + nw / 2, ny0 + nh / 2, 5.732); Z.group.add(noPick(nWash));
       for (const [bxN, rB, hB, matB] of [[nx0 + 0.18, 0.028, 0.16, amberBottleMat], [nx0 + 0.28, 0.026, 0.14, blackMetalMat], [nx0 + 0.38, 0.024, 0.12, ceramicMat]]) {
-        const bBody = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(rB, rB * 1.05, hB, 16), matB), nicheG);
+        const bBody = addCast(new THREE.Mesh(new THREE.CylinderGeometry(rB, rB * 1.05, hB, 16), matB), nicheG);
         bBody.position.set(bxN, ny0 + 0.018 + hB / 2, 5.752);
-        const bPump = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.011, 0.028, 10), blackMetalMat), nicheG);
+        const bPump = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.011, 0.028, 10), blackMetalMat), nicheG);
         bPump.position.set(bxN, ny0 + 0.018 + hB + 0.014, 5.752);
       }
       realView.add(nicheG);
@@ -94,15 +94,15 @@
         notes: ['Flor de ducha lluvia cuadrada extraplana 30 × 30 cm a +2,22 m', 'Monocomando empotrado con desviador a +1,12 m', 'Duchador de mano cilíndrico con soporte mural en acero negro mate']
       });
       block(shFixG, blackMetalMat, [17.662, 6.06, 0.015, 0.14, 1.04, 1.24], 0.3);
-      const mixKnob = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.045, 16).rotateZ(Math.PI / 2), blackMetalMat), shFixG);
+      const mixKnob = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.045, 16).rotateZ(Math.PI / 2), blackMetalMat), shFixG);
       mixKnob.position.set(17.64, 1.11, 6.13);
-      const mixLever = bpAdd(new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.085, 0.018), blackMetalMat), shFixG);
+      const mixLever = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.085, 0.018), blackMetalMat), shFixG);
       mixLever.position.set(17.62, 1.14, 6.13);
-      const divKnob = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.032, 14).rotateZ(Math.PI / 2), blackMetalMat), shFixG);
+      const divKnob = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.032, 14).rotateZ(Math.PI / 2), blackMetalMat), shFixG);
       divKnob.position.set(17.645, 1.20, 6.13);
       block(shFixG, blackMetalMat, [17.30, 6.118, 0.38, 0.024, 2.24, 2.264], 0.3);
       block(shFixG, blackMetalMat, [17.16, 5.98, 0.30, 0.30, 2.21, 2.228], 0.3);
-      const wand = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.011, 0.21, 14), blackMetalMat), shFixG);
+      const wand = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.011, 0.21, 14), blackMetalMat), shFixG);
       wand.position.set(17.62, 1.16, 5.95);
       realView.add(shFixG);
 
@@ -122,7 +122,7 @@
       block(scrG, blackMetalMat, [17.655, sgZ - 0.014, 0.022, 0.028, sgY0, sgY0 + sgH], 0.4);   // East wall U-channel
       block(scrG, blackMetalMat, [15.331, sgZ - 0.013, 2.346, 0.026, sgY0 + sgH - 0.022, sgY0 + sgH], 0.4); // wall-to-wall top rail
       for (const hz of [sgZ - 0.042, sgZ + 0.042]) {
-        const pull = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.36, 12), blackMetalMat), scrG);
+        const pull = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.36, 12), blackMetalMat), scrG);
         pull.position.set(16.10, 1.06, hz);
       }
       realView.add(scrG);
@@ -153,9 +153,9 @@
       Z.group.add(noPick(vFloorGlow));
       // Minimalist countertop tray + amber soap dispenser + folded hand towel on South side
       block(vanG, bathMarbleMat, [17.32, 7.62, 0.18, 0.30, 0.86, 0.875], 0.4);
-      const soapB = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.13, 18), blackMetalMat), vanG); soapB.position.set(17.41, 0.94, 7.70);
-      const soapP = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.032, 12), blackMetalMat), vanG); soapP.position.set(17.41, 1.02, 7.70);
-      const cup = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.095, 18), ceramicMat), vanG); cup.position.set(17.41, 0.922, 7.82);
+      const soapB = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.13, 18), blackMetalMat), vanG); soapB.position.set(17.41, 0.94, 7.70);
+      const soapP = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.032, 12), blackMetalMat), vanG); soapP.position.set(17.41, 1.02, 7.70);
+      const cup = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.095, 18), ceramicMat), vanG); cup.position.set(17.41, 0.922, 7.82);
       block(vanG, towelLightMat, [17.26, 8.02, 0.24, 0.18, 0.86, 0.915], 0.4);
       realView.add(vanG);
 
@@ -173,18 +173,18 @@
         new THREE.Vector2(0.188, 0.085), new THREE.Vector2(0.150, 0.032),
         new THREE.Vector2(0.032, 0.018), new THREE.Vector2(0.001, 0.018)
       ];
-      const sinkMesh = bpAdd(new THREE.Mesh(new THREE.LatheGeometry(sinkProfile, 36), ceramicMat), sinkG);
+      const sinkMesh = addCast(new THREE.Mesh(new THREE.LatheGeometry(sinkProfile, 36), ceramicMat), sinkG);
       sinkMesh.position.set(17.39, 0.86, 7.014);
-      const drainCap = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.008, 18), blackMetalMat), sinkG);
+      const drainCap = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.008, 18), blackMetalMat), sinkG);
       drainCap.position.set(17.39, 0.882, 7.014);
       // High-arc matte black faucet behind sink (x = 17.61, z = 7.014)
-      const fBase = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.023, 0.29, 18), blackMetalMat), sinkG);
+      const fBase = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.023, 0.29, 18), blackMetalMat), sinkG);
       fBase.position.set(17.61, 1.005, 7.014);
-      const fSpout = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.011, 0.16, 14).rotateZ(Math.PI / 2), blackMetalMat), sinkG);
+      const fSpout = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.011, 0.16, 14).rotateZ(Math.PI / 2), blackMetalMat), sinkG);
       fSpout.position.set(17.53, 1.12, 7.014);
-      const fTip = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.009, 0.026, 12), blackMetalMat), sinkG);
+      const fTip = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.009, 0.026, 12), blackMetalMat), sinkG);
       fTip.position.set(17.455, 1.108, 7.014);
-      const fHandle = bpAdd(new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.012, 0.085), blackMetalMat), sinkG);
+      const fHandle = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.012, 0.085), blackMetalMat), sinkG);
       fHandle.position.set(17.61, 1.158, 7.04);
       realView.add(sinkG);
 
@@ -211,18 +211,18 @@
       });
       const wcX = 16.29, wcZ = 8.01;
       // Sculpted skirted ceramic bowl (oval cylinder + rounded front)
-      const wcBase = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.16, 0.39, 28), ceramicMat), wcG);
+      const wcBase = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.16, 0.39, 28), ceramicMat), wcG);
       wcBase.scale.set(1.0, 1.0, 1.38); wcBase.position.set(wcX, 0.195, wcZ);
       block(wcG, ceramicMat, [wcX - 0.175, wcZ, 0.35, 0.27, 0, 0.39], 0.5);                   // flush back skirt to South wall
-      const wcSeat = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.182, 0.182, 0.028, 28), ceramicMat), wcG);
+      const wcSeat = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.182, 0.182, 0.028, 28), ceramicMat), wcG);
       wcSeat.scale.set(1.0, 1.0, 1.36); wcSeat.position.set(wcX, 0.405, wcZ - 0.01);
       // Slim cistern tank against South wall + matte-black dual flush button
       block(wcG, ceramicMat, [wcX - 0.18, 8.135, 0.36, 0.15, 0.39, 0.81], 0.5);
-      const flushBtn = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.012, 18), blackMetalMat), wcG);
+      const flushBtn = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.012, 18), blackMetalMat), wcG);
       flushBtn.position.set(wcX, 0.816, 8.21);
       // Matte black toilet roll holder beside WC
       block(wcG, blackMetalMat, [wcX + 0.25, 8.22, 0.13, 0.07, 0.62, 0.638], 0.3);
-      const tpRoll = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.105, 16).rotateZ(Math.PI / 2), towelLightMat), wcG);
+      const tpRoll = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.105, 16).rotateZ(Math.PI / 2), towelLightMat), wcG);
       tpRoll.position.set(wcX + 0.315, 0.628, 8.23);
       realView.add(wcG);
 
@@ -234,16 +234,16 @@
         notes: ['Bidet carenado blanco brillante a juego con inodoro', 'Grifería mezcladora con transferencia y lluvia en negro mate', 'Ubicación exacta según planta aprobada (x = 15,69 m)']
       });
       const bidX = 15.69, bidZ = 8.03;
-      const bidBody = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.172, 0.155, 0.385, 28), ceramicMat), bidG);
+      const bidBody = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.172, 0.155, 0.385, 28), ceramicMat), bidG);
       bidBody.scale.set(1.0, 1.0, 1.32); bidBody.position.set(bidX, 0.192, bidZ);
       block(bidG, ceramicMat, [bidX - 0.172, bidZ, 0.344, 0.25, 0, 0.385], 0.5);
       // Inner recessed basin shadow + matte-black 3-piece mixer
-      const bidRim = bpAdd(new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.024, 12, 28).rotateX(Math.PI / 2), ceramicMat), bidG);
+      const bidRim = addCast(new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.024, 12, 28).rotateX(Math.PI / 2), ceramicMat), bidG);
       bidRim.scale.set(1.0, 1.0, 1.24); bidRim.position.set(bidX, 0.388, bidZ - 0.03);
-      const bidBowl = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.07, 0.015, 20), new THREE.MeshStandardMaterial({ color: 0xe6e8eb, roughness: 0.14 })), bidG);
+      const bidBowl = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.07, 0.015, 20), new THREE.MeshStandardMaterial({ color: 0xe6e8eb, roughness: 0.14 })), bidG);
       bidBowl.scale.set(1.0, 1.0, 1.2); bidBowl.position.set(bidX, 0.378, bidZ - 0.03);
       for (const bxOff of [-0.075, 0, 0.075]) {
-        const tap = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, bxOff === 0 ? 0.075 : 0.052, 12), blackMetalMat), bidG);
+        const tap = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, bxOff === 0 ? 0.075 : 0.052, 12), blackMetalMat), bidG);
         tap.position.set(bidX + bxOff, 0.385 + (bxOff === 0 ? 0.038 : 0.026), 8.215);
       }
       realView.add(bidG);
@@ -256,11 +256,11 @@
         notes: ['Secatoallas eléctrico 44 × 86 cm en acero pintado negro mate (80 W)', '8 barras horizontales calefaccionadas en pared Sur junto al vanitory']
       });
       for (const rx of [16.68, 17.08]) {
-        const post = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.86, 12), blackMetalMat), radG);
+        const post = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.86, 12), blackMetalMat), radG);
         post.position.set(rx, 1.37, 8.245);
       }
       for (let ri = 0; ri < 8; ri++) {
-        const bar = bpAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.40, 12).rotateZ(Math.PI / 2), blackMetalMat), radG);
+        const bar = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.40, 12).rotateZ(Math.PI / 2), blackMetalMat), radG);
         bar.position.set(16.88, 1.00 + ri * 0.105, 8.245);
       }
       // Draped grey spa towel on radiator

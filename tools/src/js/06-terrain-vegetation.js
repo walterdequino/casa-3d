@@ -1,3 +1,4 @@
+  rng('vegetacion');
   // ---- realistic view: ground --------------------------------------------------
   const TW = (G.nx - 1) * G.step, TD = (G.ny - 1) * G.step, lot = S.lot, LN = lot.length;
   function groundAt(x, z) {              // bilinear sample of the height grid

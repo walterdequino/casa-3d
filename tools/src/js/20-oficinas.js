@@ -23,7 +23,7 @@
     }
 
     // 4I-B. OFICINA WALTER (ex Oficina 2 · 9,3 m² · Diseño integral Tech & Gaming · 50 W LED)
-    // Interior exacto: x 13.561..16.597 (3,04 m), z 15.728..18.793 (3,07 m), y 0..2.63 m
+    // Interior exacto: x 13.561..16.597 (3,04 m), z 15.728..18.793 (3,07 m), y 0..2.60 m
     // Puerta P3 Oeste (z 17.893..18.793, abre hacia adentro x 13.56..14.45) · Ventana V4 Este (z 16.25..18.45, y 1.00..2.25)
     // Pared Norte: Escritorio Nogal 2,55 m + 3 Monitores 24" + 2 Torres PC en pedestales · Pared Sur: TV 65" OLED + Rack flotante + PS5 + Soundbar
     // Pared Oeste: Estantería flotante iluminada + Puff lounge + Split AC Grafito sobre P3 · Pared Este: Cortinado doble piso-techo
@@ -49,7 +49,6 @@
       const wAcVentMat = new THREE.MeshStandardMaterial({ color: 0x111316, roughness: 0.58, metalness: 0.35 });
       const wAcLedMat = new THREE.MeshBasicMaterial({ color: 0xcceeff });
       const wPlantMat = new THREE.MeshStandardMaterial({ color: 0x3b593c, roughness: 0.78, envMapIntensity: 0.4 });
-      const wAdd = (mesh, parent) => { mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh; };
 
       // Procedural refined dark UI textures for the 3 × 24" monitors & 65" 4K OLED TV (non-garish architectural dark mode)
       const makeMonitorMat = (variant) => {
@@ -158,7 +157,7 @@
         name: 'Panel Acústico Nogal Varillado Piso-Techo (Oficina Walter)', cat: 'Diseño · Oficina Walter',
         w: 2.58, h: H, d: 0.03, y0: 0, y1: H,
         notes: [
-          'Revestimiento acústico en fieltro negro + listones verticales de nogal oscuro (2,58 × 2,63 m)',
+          'Revestimiento acústico en fieltro negro + listones verticales de nogal oscuro (2,58 × 2,60 m)',
           'Mejora absorción acústica en videollamadas y gaming, con continuidad estética respecto al Dormitorio Principal y Baño Principal',
           'Incluye doble tira LED cálida 3000K oculta: garganta superior en techo + luz rasante detrás del escritorio (6 W totales)'
         ]
@@ -209,39 +208,39 @@
       block(deskG, wFeltMat, [14.595, 16.09, 0.96, 0.42, 0.755, 0.760], 0.6);
       block(deskG, wBlackMat, [14.84, 16.26, 0.33, 0.13, 0.760, 0.774], 0.3);
       block(deskG, wDarkMetalMat, [14.855, 16.272, 0.30, 0.106, 0.774, 0.782], 0.3);
-      const mouseM = wAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.032, 16), wBlackMat), deskG);
+      const mouseM = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.032, 16), wBlackMat), deskG);
       mouseM.scale.set(0.95, 1, 1.55); mouseM.position.set(15.32, 0.776, 16.32);
       // Pair of compact studio monitor speakers flanking the 3-monitor span (angled 16° toward user)
       for (const [sx, sAng] of [[14.07, 0.28], [16.08, -0.28]]) {
         const spG = new THREE.Group();
         spG.position.set(sx, 0.755, 15.94); spG.rotation.y = sAng;
-        const spBody = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.235, 0.185), wBlackMat), spG);
+        const spBody = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.235, 0.185), wBlackMat), spG);
         spBody.position.y = 0.118;
         for (const sideX of [-0.074, 0.074]) {
-          const cheek = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.228, 0.178), wWalnutMat), spG);
+          const cheek = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.228, 0.178), wWalnutMat), spG);
           cheek.position.set(sideX, 0.118, 0);
         }
-        const woofer = wAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.034, 0.014, 20).rotateX(Math.PI / 2), brassMat), spG);
+        const woofer = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.034, 0.014, 20).rotateX(Math.PI / 2), brassMat), spG);
         woofer.position.set(0, 0.088, 0.092);
-        const dustCap = wAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.016, 14).rotateX(Math.PI / 2), wBlackMat), spG);
+        const dustCap = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.016, 14).rotateX(Math.PI / 2), wBlackMat), spG);
         dustCap.position.set(0, 0.088, 0.095);
-        const tweeter = wAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.012, 16).rotateX(Math.PI / 2), wDarkMetalMat), spG);
+        const tweeter = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.012, 16).rotateX(Math.PI / 2), wDarkMetalMat), spG);
         tweeter.position.set(0, 0.182, 0.092);
         deskG.add(spG);
       }
       // Minimalist headphone stand + over-ear studio headphones (left) & notebook + ceramic espresso mug (right)
-      const hpBase = wAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.055, 0.010, 18), wBlackMat), deskG);
+      const hpBase = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.055, 0.010, 18), wBlackMat), deskG);
       hpBase.position.set(13.94, 0.760, 16.28);
-      const hpStem = wAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.25, 12), wDarkMetalMat), deskG);
+      const hpStem = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.25, 12), wDarkMetalMat), deskG);
       hpStem.position.set(13.94, 0.885, 16.28);
-      const hpArc = wAdd(new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.011, 10, 22, Math.PI), wLeatherMat), deskG);
+      const hpArc = addCast(new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.011, 10, 22, Math.PI), wLeatherMat), deskG);
       hpArc.position.set(13.94, 0.945, 16.28);
       for (const hdx of [-0.065, 0.065]) {
-        const cup = wAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.028, 16).rotateZ(Math.PI / 2), wBlackMat), deskG);
+        const cup = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.028, 16).rotateZ(Math.PI / 2), wBlackMat), deskG);
         cup.position.set(13.94 + hdx, 0.91, 16.28);
       }
       block(deskG, wLeatherMat, [16.01, 16.22, 0.16, 0.22, 0.755, 0.769], 0.3);
-      const mug = wAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.030, 0.085, 18), wBlackMat), deskG);
+      const mug = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.030, 0.085, 18), wBlackMat), deskG);
       mug.position.set(16.24, 0.798, 16.32);
       realView.add(deskG);
 
@@ -300,16 +299,16 @@
       });
       // Central heavy-duty desk clamp + vertical riser column + articulated rear arm struts
       block(monG, wBlackMat, [15.025, 15.775, 0.10, 0.075, 0.745, 0.780], 0.3);
-      const mPost = wAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.38, 16), wBlackMat), monG);
+      const mPost = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.38, 16), wBlackMat), monG);
       mPost.position.set(15.075, 0.96, 15.815);
       // Articulated lateral arms behind monitors
       for (const sgn of [-1, 1]) {
-        const arm1 = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.024, 0.026), wBlackMat), monG);
+        const arm1 = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.024, 0.026), wBlackMat), monG);
         arm1.position.set(15.075 + sgn * 0.16, 1.065, 15.86); arm1.rotation.y = -sgn * 0.22;
-        const arm2 = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.022, 0.024), wBlackMat), monG);
+        const arm2 = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.022, 0.024), wBlackMat), monG);
         arm2.position.set(15.075 + sgn * 0.40, 1.065, 15.945); arm2.rotation.y = -sgn * 0.44;
       }
-      const cVesa = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.14), wBlackMat), monG);
+      const cVesa = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.14), wBlackMat), monG);
       cVesa.position.set(15.075, 1.065, 15.89);
 
       const monSpecs = [
@@ -320,9 +319,9 @@
       for (const ms of monSpecs) {
         const mSub = new THREE.Group();
         mSub.position.set(ms.cx, 1.065, ms.cz); mSub.rotation.y = ms.ry;
-        const chassis = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.540, 0.310, 0.020), wBlackMat), mSub);
+        const chassis = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.540, 0.310, 0.020), wBlackMat), mSub);
         chassis.position.z = -0.004;
-        const vesaBack = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.018), wDarkMetalMat), mSub);
+        const vesaBack = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.018), wDarkMetalMat), mSub);
         vesaBack.position.z = -0.018;
         const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.526, 0.296), ms.mat);
         screen.position.z = 0.007; mSub.add(screen);
@@ -346,34 +345,34 @@
       // 5-star base & casters
       for (let i = 0; i < 5; i++) {
         const a = i * (Math.PI * 2 / 5) + 0.3;
-        const leg = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.024, 0.30), wBlackMat), chG);
+        const leg = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.024, 0.30), wBlackMat), chG);
         leg.position.set(Math.sin(a) * 0.15, 0.068, Math.cos(a) * 0.15); leg.rotation.y = a;
-        const wheel = wAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.028, 12).rotateZ(Math.PI / 2), wDarkMetalMat), chG);
+        const wheel = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.028, 12).rotateZ(Math.PI / 2), wDarkMetalMat), chG);
         wheel.position.set(Math.sin(a) * 0.285, 0.026, Math.cos(a) * 0.285); wheel.rotation.y = a;
       }
-      const piston = wAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.36, 16), wBlackMat), chG);
+      const piston = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.36, 16), wBlackMat), chG);
       piston.position.y = 0.255;
-      const mech = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.045, 0.24), wBlackMat), chG);
+      const mech = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.045, 0.24), wBlackMat), chG);
       mech.position.y = 0.445;
       // Contoured seat cushion (facing -z toward desk)
-      const seat = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.068, 0.48), wLeatherMat), chG);
+      const seat = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.068, 0.48), wLeatherMat), chG);
       seat.position.set(0, 0.495, -0.02);
       // Ergonomic S-curve high backrest + lumbar frame + headrest (at +z behind user)
-      const backFrame = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.62, 0.042), wBlackMat), chG);
+      const backFrame = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.62, 0.042), wBlackMat), chG);
       backFrame.position.set(0, 0.825, 0.225); backFrame.rotation.x = 0.08;
-      const backMesh = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.56, 0.026), wMeshChairMat), chG);
+      const backMesh = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.56, 0.026), wMeshChairMat), chG);
       backMesh.position.set(0, 0.825, 0.208); backMesh.rotation.x = 0.08;
-      const lumbar = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.095, 0.036), wDarkMetalMat), chG);
+      const lumbar = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.095, 0.036), wDarkMetalMat), chG);
       lumbar.position.set(0, 0.67, 0.22);
-      const hrStem = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.11, 0.022), wBlackMat), chG);
+      const hrStem = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.11, 0.022), wBlackMat), chG);
       hrStem.position.set(0, 1.15, 0.25);
-      const headrest = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.135, 0.045), wLeatherMat), chG);
+      const headrest = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.135, 0.045), wLeatherMat), chG);
       headrest.position.set(0, 1.225, 0.235); headrest.rotation.x = -0.14;
       // Pair of 4D matte-black T-armrests
       for (const sx of [-0.285, 0.285]) {
-        const post = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.19, 0.038), wBlackMat), chG);
+        const post = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.19, 0.038), wBlackMat), chG);
         post.position.set(sx, 0.565, 0.02);
-        const pad = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.026, 0.24), wLeatherMat), chG);
+        const pad = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.026, 0.24), wLeatherMat), chG);
         pad.position.set(sx, 0.665, -0.01);
       }
       realView.add(chG);
@@ -447,12 +446,12 @@
       // PS5 vertical silhouette at x = 14.685, z = 18.59 (cleanly West of TV left edge x = 14.775!)
       const ps5Unit = new THREE.Group();
       ps5Unit.position.set(14.685, 0.54, 18.59); ps5Unit.rotation.y = 0.18;
-      const psBase = wAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.076, 0.012, 22), wBlackMat), ps5Unit);
+      const psBase = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.076, 0.012, 22), wBlackMat), ps5Unit);
       psBase.position.y = 0.006;
-      const psCore = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.365, 0.22), wPs5CoreMat), ps5Unit);
+      const psCore = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.365, 0.22), wPs5CoreMat), ps5Unit);
       psCore.position.y = 0.194;
       for (const sgn of [-1, 1]) {
-        const wing = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.382, 0.248), wPs5WhiteMat), ps5Unit);
+        const wing = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.382, 0.248), wPs5WhiteMat), ps5Unit);
         wing.position.set(sgn * 0.040, 0.201, -0.004);
         wing.rotation.z = -sgn * 0.045; // iconic subtle outward flare at top
         const ledBar = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.28, 0.005), wPs5BlueLed);
@@ -469,10 +468,10 @@
       for (const cxOff of [-0.058, 0.058]) {
         const ctrlG = new THREE.Group();
         ctrlG.position.set(16.18 + cxOff, 0.595, 18.57); ctrlG.rotation.x = -0.35;
-        wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.028, 0.056), wPs5WhiteMat), ctrlG);
-        wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.030, 0.034), wBlackMat), ctrlG);
+        addCast(new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.028, 0.056), wPs5WhiteMat), ctrlG);
+        addCast(new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.030, 0.034), wBlackMat), ctrlG);
         for (const gx of [-0.042, 0.042]) {
-          const grip = wAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.011, 0.068, 12), wPs5WhiteMat), ctrlG);
+          const grip = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.011, 0.068, 12), wPs5WhiteMat), ctrlG);
           grip.position.set(gx, -0.016, 0.022); grip.rotation.x = 0.55; grip.rotation.z = gx < 0 ? 0.18 : -0.18;
         }
         ps5G.add(ctrlG);
@@ -511,14 +510,14 @@
           [13.60, 17.34 + bi * 0.030, 0.14, 0.024, 1.652, 1.652 + 0.19 + (bi % 2) * 0.03], 0.4);
       }
       // Small ceramic planter + foliage on top shelf (z = 16.84, y = 2.032)
-      const pot = wAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.044, 0.095, 16), wBlackMat), shelfG);
+      const pot = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.044, 0.095, 16), wBlackMat), shelfG);
       pot.position.set(13.67, 2.08, 16.84);
       for (const [dx, dy, dz, r] of [[0, 0.06, 0, 0.055], [0.03, 0.04, 0.03, 0.044], [-0.02, 0.05, -0.03, 0.048], [0.04, -0.02, 0.02, 0.036]]) {
-        const lf = wAdd(new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), wPlantMat), shelfG);
+        const lf = addCast(new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), wPlantMat), shelfG);
         lf.position.set(13.67 + dx, 2.13 + dy, 16.84 + dz);
       }
       // Minimalist matte-brass sculptural cube & dark frames
-      const cube = wAdd(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.08), brassMat), shelfG);
+      const cube = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.08), brassMat), shelfG);
       cube.position.set(13.67, 1.692, 16.92); cube.rotation.y = 0.35;
       realView.add(shelfG);
 
@@ -533,11 +532,11 @@
           'Ubicado junto a pared Oeste dejando 39 cm de despeje total respecto al giro de puerta P3 y 53 cm hasta la silla'
         ]
       });
-      const pBase = wAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.045, 28), wBlackMat), poufG);
+      const pBase = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.045, 28), wBlackMat), poufG);
       pBase.position.set(13.94, 0.0225, 17.20);
-      const pBody = wAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.255, 0.34, 28), wPoufMat), poufG);
+      const pBody = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.255, 0.34, 28), wPoufMat), poufG);
       pBody.position.set(13.94, 0.215, 17.20);
-      const pTop = wAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.042, 28), wPoufMat), poufG);
+      const pTop = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.042, 28), wPoufMat), poufG);
       pTop.position.set(13.94, 0.405, 17.20);
       realView.add(poufG);
 
@@ -557,7 +556,7 @@
       const oCurtG = new THREE.Group();
       tagInfo(oCurtG, {
         name: 'Cortinado Doble Blackout + Gasa Piso-Techo (Ventana V4)', cat: 'Textiles · Oficina Walter',
-        w: 2.66, h: 2.61, d: 0.11, y0: 0.02, y1: H,
+        w: 2.66, h: H - 0.02, d: 0.11, y0: 0.02, y1: H,
         notes: [
           'Riel embutido negro mate de 2,66 m sobre ventana Este V4 (2,20 × 1,25 m)',
           'Blackout lino grafito para control total de reflejos en los 3 monitores y TV OLED 65" + gasa blanca traslúcida'
@@ -566,7 +565,7 @@
       block(oCurtG, wBlackMat, [16.475, 16.02, 0.085, 2.66, H - 0.035, H - 0.005], 0.4);
       for (const [cz0, cz1] of [[16.05, 16.29], [18.40, 18.66]]) {
         for (let cz = cz0; cz <= cz1; cz += 0.064) {
-          const fold = wAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.038, H - 0.06, 12), wCurtainMat), oCurtG);
+          const fold = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.038, H - 0.06, 12), wCurtainMat), oCurtG);
           fold.position.set(16.525, (H - 0.04) / 2, cz);
         }
       }
@@ -576,7 +575,7 @@
       realView.add(oCurtG);
 
       // 9) Aire Acondicionado Split Inverter Grafito 3500 fg sobre Puerta P3 (Pared Oeste · 0,88 × 0,29 × 0,21 m · y 2,20..2,49 m)
-      // 10 cm libre sobre marco P3 (2,10 m), 14 cm libre a cielorraso (2,63 m) y 12 cm libre respecto a estantería flotante (z = 17,74)
+      // 10 cm libre sobre marco P3 (2,10 m), 11 cm libre a cielorraso (2,60 m) y 12 cm libre respecto a estantería flotante (z = 17,74)
       buildSplitAC({
         name: 'Aire Acondicionado Split Inverter Grafito 3500 fg (Oficina Walter)', cat: 'Climatización · Oficina Walter',
         cx: 13.562, cz: 18.30, y0: 2.20, w: 0.88, h: 0.29, d: 0.21,

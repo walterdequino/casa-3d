@@ -1,60 +1,46 @@
-"""Graba el recorrido automático del visor (modo #tour) en MP4 para el video promocional, sin audio.
+"""Graba el recorrido automático del visor (modo #tour) en MP4 para el video promocional.
 
 Uso:
   python -I tools/tour.py                          horizontal (1920×1080, versión larga ~75 s) y vertical (1080×1920, ~40 s)
-  python -I tools/tour.py --format vertical        solo uno: horizontal | vertical | both
+  python -I tools/tour.py --format feed            solo uno: horizontal | vertical | feed (4:5, 1080×1350, ~40 s) | both | all
   python -I tools/tour.py --fps 30 --page demo.html --version short
+  python -I tools/tour.py --solo-redes             no graba: rehace las copias (redes, web, portadas) desde los MP4 ya grabados
+  python -I tools/tour.py --solo-redes --audio pista.mp3 --voz locucion.mp3     les agrega música y/o locución
 Abre la página en Edge/Chrome sin ventana (con la GPU), sirve la raíz del repo por http (texturas y renders son relativos),
 avanza __tour.seek(t) cuadro por cuadro, captura cada uno y lo pasa a ffmpeg: H.264 yuv420p, CRF 18, faststart.
-Salida: tools/out/video/tour-<formato>.mp4 y tour-<formato>.srt (los textos en pantalla, para subtitular).
+Salida en tools/out/video/ (o --out), siempre las tres versiones de cada formato más las portadas:
+  tour-<formato>.mp4          master de alta calidad, sin audio, y tour-<formato>.srt (los textos en pantalla, para subtitular)
+  tour-<formato>-redes.mp4    para redes y WhatsApp (ver COPIES: tamaño, CRF, tope de bitrate y peso previsto)
+  tour-<formato>-web.mp4      liviano (< 5 MB) para la página; el vertical se copia además a promo/tour.mp4 con su
+                              portada promo/tour-poster.jpg, que es lo que muestra servicio.html
+  tour-<formato>-portada-N.jpg  3 cuadros clave con su texto en pantalla, para usar de portada
+--audio mezcla una pista de música (se repite si es más corta, con fundido de entrada y salida) y --voz una locución; con
+las dos, la música baja sola debajo de la voz. El audio va en las copias redes y web; el master queda mudo. Guardá la
+licencia de cada pista junto al archivo.
 Grabá siempre la demo anónima recién generada (python -I tools/demo.py): el recorrido vive en las fuentes del visor.
 Textos, tiempos, marca y WhatsApp: objeto TOUR al principio de tools/src/js/35-tour.js. Para grabar con OBS en cambio,
-abrí demo.html#tour (o #tour=vertical) en el navegador: se reproduce solo, en tiempo real.
+abrí demo.html#tour (o #tour=vertical, #tour=feed) en el navegador: se reproduce solo, en tiempo real.
 Requiere ffmpeg (una vez: winget install Gyan.FFmpeg): variable FFMPEG con la ruta, o en el PATH.
 """
-import argparse, base64, functools, http.server, json, os, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
+import argparse, base64, os, re, shutil, subprocess, sys, time
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)                        # -I leaves the script's folder out of sys.path
-import check                                     # noqa: E402  DevTools client and browser lookup
+import check                                     # noqa: E402  DevTools client, http server and browser lookup
 
 OUT = os.path.join(TOOLS, "out", "video")
-SIZES = {"horizontal": (1920, 1080), "vertical": (1080, 1920)}
-
-
-class Browser(check.Browser):
-    """check.py's DevTools client on the GPU at the video size (check.py pins SwiftShader for pixel-stable references)."""
-
-    def __init__(self, exe, w, h):
-        self.prof = tempfile.mkdtemp(prefix="casa3d-tour-")
-        self.proc = subprocess.Popen([exe, "--headless=new", "--hide-scrollbars", "--enable-gpu", "--ignore-gpu-blocklist",
-                                      "--enable-unsafe-swiftshader", "--no-first-run", "--disable-extensions", "--mute-audio",
-                                      "--remote-debugging-port=0", "--user-data-dir=" + self.prof, "--window-size=%d,%d" % (w, h),
-                                      "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        port_file = os.path.join(self.prof, "DevToolsActivePort")
-        for _ in range(100):
-            if os.path.isfile(port_file) and open(port_file).read().strip():
-                break
-            time.sleep(0.2)
-        else:
-            self.close(); check.fail("el navegador no abrió el puerto de DevTools")
-        port = open(port_file).read().split()[0]
-        pages = json.load(urllib.request.urlopen("http://127.0.0.1:%s/json/list" % port))
-        u = urllib.parse.urlsplit(next(p for p in pages if p["type"] == "page")["webSocketDebuggerUrl"])
-        self.sock = socket.create_connection((u.hostname, u.port))
-        self.f = self.sock.makefile("rb")
-        self.sock.sendall(("GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                           "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n"
-                           % (u.path, u.netloc, base64.b64encode(os.urandom(16)).decode())).encode())
-        if b" 101 " not in self.f.readline():
-            check.fail("DevTools rechazó la conexión")
-        while self.f.readline() not in (b"\r\n", b""):
-            pass
-        self.id, self.events = 0, []
-        for m in ("Page.enable", "Runtime.enable", "Log.enable"):
-            self.call(m)
-        self.call("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=False)
+PROMO = os.path.join(ROOT, "promo")
+SIZES = {"horizontal": (1920, 1080), "vertical": (1080, 1920), "feed": (1080, 1350)}
+GPU = ("--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio")   # check.py pins SwiftShader for pixel-stable references
+# Copies re-encoded from the master: suffix -> format -> (size, CRF, max video bitrate kbit/s, audio kbit/s, size target MB)
+COPIES = {
+    "redes": {"horizontal": ((1280, 720), 26, 4000, 160, 35), "vertical": ((1080, 1920), 26, 5000, 160, 25),
+              "feed": ((1080, 1350), 26, 5000, 160, 25)},
+    "web": {"horizontal": ((854, 480), 28, 400, 64, 5), "vertical": ((720, 1280), 28, 800, 96, 5), "feed": ((720, 900), 28, 800, 96, 5)},
+}
+PAGE_FORMAT = "vertical"                         # the one servicio.html embeds (promo/tour.mp4 + promo/tour-poster.jpg)
+COVERS = (0, 2, -2)                              # captions whose mid frame becomes a cover: opening, walk, solar
 
 
 def find_ffmpeg():
@@ -62,24 +48,6 @@ def find_ffmpeg():
              os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "WinGet", "Links", "ffmpeg.exe")]   # PATH not refreshed yet
     return next((c for c in cands if c and os.path.isfile(c)), None) or check.fail(
         "no encontré ffmpeg: instalalo (winget install Gyan.FFmpeg) o definí la variable FFMPEG con la ruta")
-
-
-def serve(page):
-    """Repo root over http (textures/, render-*.jpg); the page itself at /__tour.html, wherever it was built."""
-    class Handler(http.server.SimpleHTTPRequestHandler):
-        def translate_path(self, path):
-            return page if urllib.parse.urlsplit(path).path == "/__tour.html" else super().translate_path(path)
-
-        def log_message(self, *args):
-            pass
-
-    class Server(http.server.ThreadingHTTPServer):
-        def handle_error(self, request, client_address):   # the browser drops keep-alive sockets on exit
-            pass
-
-    srv = Server(("127.0.0.1", 0), functools.partial(Handler, directory=ROOT))
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    return "http://127.0.0.1:%d/__tour.html" % srv.server_address[1]
 
 
 def srt_time(t):
@@ -90,7 +58,7 @@ def srt_time(t):
 def record(url, fmt, fps, version, ffmpeg, exe):
     w, h = SIZES[fmt]
     name = os.path.join(OUT, "tour-" + fmt)
-    b = Browser(exe, w, h)
+    b = check.Browser(exe, w, h, flags=GPU, probe=None)
     try:
         b.call("Page.navigate", url="%s?q=high#tour=%s%s" % (url, fmt, ":" + version if version else ""))
         if not b.wait("!!(window.__tour && (__tour.ready || __tour.error))", 300):
@@ -126,21 +94,97 @@ def record(url, fmt, fps, version, ffmpeg, exe):
     return not errors
 
 
+def srt_spans(fmt):
+    """[(from s, to s)] of every caption in tour-<fmt>.srt."""
+    secs = lambda h, m, s_, ms: int(h) * 3600 + int(m) * 60 + int(s_) + int(ms) / 1000
+    stamp = r"(\d+):(\d+):(\d+),(\d+)"
+    text = open(os.path.join(OUT, "tour-%s.srt" % fmt), encoding="utf-8").read()
+    return [(secs(*m.groups()[:4]), secs(*m.groups()[4:])) for m in re.finditer(stamp + " --> " + stamp, text)]
+
+
+def run(cmd, what):
+    if subprocess.run(cmd).returncode:
+        check.fail("ffmpeg terminó con error al hacer " + what)
+
+
+def audio_args(music, voice, dur, kbps):
+    """ffmpeg inputs (after the video, input 0) and output options for the sound track: looped music with fades, the voice
+    over it, and the music ducked under the voice when both are given."""
+    if not (music or voice):
+        return [], ["-an"]
+    ins = (["-stream_loop", "-1", "-i", music] if music else []) + (["-i", voice] if voice else [])
+    fades = "afade=t=in:d=1,afade=t=out:st=%.2f:d=2" % max(0, dur - 2)
+    if music and voice:
+        graph = ("[1:a]aresample=48000,volume=0.8,%s[m];[2:a]aresample=48000,asplit[v][key];"
+                 "[m][key]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=500[duck];"
+                 "[duck][v]amix=inputs=2:duration=first:normalize=0[a]" % fades)
+    else:
+        graph = "[1:a]aresample=48000%s[a]" % ("," + fades if music else "")
+    return ins, ["-filter_complex", graph, "-map", "0:v", "-map", "[a]", "-c:a", "aac", "-b:a", "%dk" % kbps, "-t", "%.3f" % dur]
+
+
+def copy(ffmpeg, fmt, kind, music, voice):
+    """tour-<fmt>-<kind>.mp4 next to the master tour-<fmt>.mp4: smaller H.264, same frames, no re-render."""
+    (w, h), crf, kbps, akbps, target = COPIES[kind][fmt]
+    src, dst = (os.path.join(OUT, "tour-%s%s.mp4" % (fmt, s)) for s in ("", "-" + kind))
+    if not os.path.isfile(src):
+        check.fail("no existe %s: grabalo primero (sin --solo-redes)" % src)
+    ins, out = audio_args(music, voice, srt_spans(fmt)[-1][1], akbps)
+    run([ffmpeg, "-loglevel", "error", "-y", "-i", src, *ins, "-vf", "scale=%d:%d:flags=lanczos" % (w, h), "-r", "30",
+         "-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", str(crf), "-maxrate", "%dk" % kbps,
+         "-bufsize", "%dk" % (2 * kbps), "-pix_fmt", "yuv420p", "-movflags", "+faststart", *out, dst], dst)
+    mb = os.path.getsize(dst) / 1e6
+    print("%s: %s (%d×%d, %.1f MB%s)" % (fmt, dst, w, h, mb, "" if mb <= target else ", MÁS que los %d MB previstos" % target))
+    return mb <= target
+
+
+def still(ffmpeg, src, t, dst, width=None):
+    run([ffmpeg, "-loglevel", "error", "-y", "-ss", "%.2f" % t, "-i", src, "-frames:v", "1", "-update", "1", "-q:v", "3",
+         *(["-vf", "scale=%d:-2:flags=lanczos" % width] if width else []), dst], dst)
+
+
+def copies(ffmpeg, fmt, music, voice, promo):
+    """Everything derived from one master: social and web copies, cover frames and, for PAGE_FORMAT, the page's video."""
+    ok = [copy(ffmpeg, fmt, kind, music, voice) for kind in COPIES]
+    master, spans = os.path.join(OUT, "tour-%s.mp4" % fmt), srt_spans(fmt)
+    for n, i in enumerate(COVERS, 1):
+        still(ffmpeg, master, sum(spans[i]) / 2, os.path.join(OUT, "tour-%s-portada-%d.jpg" % (fmt, n)))
+    print("%s: %d portadas tour-%s-portada-N.jpg" % (fmt, len(COVERS), fmt))
+    if promo and fmt == PAGE_FORMAT:
+        shutil.copyfile(os.path.join(OUT, "tour-%s-web.mp4" % fmt), os.path.join(PROMO, "tour.mp4"))
+        still(ffmpeg, master, sum(spans[COVERS[0]]) / 2, os.path.join(PROMO, "tour-poster.jpg"), COPIES["web"][fmt][0][0])
+        print("%s: promo/tour.mp4 y promo/tour-poster.jpg actualizados (servicio.html)" % fmt)
+    return all(ok)
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--format", choices=["horizontal", "vertical", "both"], default="both")
+    ap.add_argument("--format", choices=[*SIZES, "both", "all"], default="both", help="both: horizontal y vertical; all: los tres")
     ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--page", default=os.path.join(ROOT, "demo.html"), help="visor compilado (por defecto demo.html)")
     ap.add_argument("--version", choices=["short", "long"], help="por defecto: larga en horizontal, corta en vertical")
+    ap.add_argument("--solo-redes", action="store_true", help="no graba: rehace redes, web y portadas desde los MP4 existentes")
+    ap.add_argument("--audio", help="pista de música para las copias redes y web (mp3, wav, m4a...)")
+    ap.add_argument("--voz", help="locución para las copias redes y web; con --audio, la música baja debajo de la voz")
+    ap.add_argument("--out", help="carpeta de salida (por defecto tools/out/video; con otra no se toca promo/)")
     a = ap.parse_args()
+    global OUT
+    promo, OUT = not a.out, os.path.abspath(a.out) if a.out else OUT
+    formats = {"both": ["horizontal", "vertical"], "all": list(SIZES)}.get(a.format, [a.format])
+    for f in (a.audio, a.voz):
+        if f and not os.path.isfile(f):
+            check.fail("no existe " + f)
+    ffmpeg = find_ffmpeg()
+    if a.solo_redes:
+        return 0 if all([copies(ffmpeg, f, a.audio, a.voz, promo) for f in formats]) else 1
     page = os.path.abspath(a.page)
     if not os.path.isfile(page):
         check.fail("no existe %s (generalo con python -I tools/demo.py)" % page)
-    ffmpeg, exe = find_ffmpeg(), check.find_browser()
+    exe = check.find_browser()
     os.makedirs(OUT, exist_ok=True)
-    url = serve(page)
-    ok = [record(url, f, a.fps, a.version, ffmpeg, exe) for f in (["horizontal", "vertical"] if a.format == "both" else [a.format])]
+    url = check.serve({"/__tour.html": page}) + "/__tour.html"
+    ok = [r for f in formats for r in (record(url, f, a.fps, a.version, ffmpeg, exe), copies(ffmpeg, f, a.audio, a.voz, promo))]
     return 0 if all(ok) else 1
 
 

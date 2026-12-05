@@ -18,19 +18,30 @@ Visor 3D interactivo de planta baja, aberturas, terreno real con curvas de nivel
 ## Estructura
 
 - `index.html`: visor 3D compilado y autocontenido (listo para GitHub Pages).
-- `render-*.jpg`: renders de la galería; se publican junto a `index.html` y se cargan desde la web al abrir la galería (sin conexión, la galería lo avisa).
+- `renders/`: renders de la galería (`render-*.jpg`, los originales) y sus copias WebP de 900 y 1200 px, que son las que carga la galería con `srcset`; se publican junto a `index.html` y se piden recién al abrir la galería (sin conexión, la galería lo avisa). `python -I tools/renders.py` genera los WebP que falten.
 - `tools/`: scripts de generación (`model.py`, `entorno.py`, `build.py`), fuentes del visor (`tools/src/`: `shell.html`, `styles.css` y `js/NN-*.js`, que `build.py` concatena en orden numérico dentro de un único ámbito) y dependencias locales de Three.js (`tools/lib/`).
-- Compilar: `python -I tools/build.py tools/out/exp_data.json tools/lib/three.bundle.js index.html`.
-- Demo anónima para `servicio.html`: `python -I tools/demo.py` genera `demo.html` (el mismo visor sin nombres, expediente, número de casa, patente, proveedores ni precios; la lista de reemplazos está en el script y falla si queda algún dato personal).
+- Requisitos: Python 3.10+ y `pip install -r requirements.txt` (Pillow); Edge o Chrome para el chequeo y el video; ffmpeg para el video.
+- Todo de una vez: `python -I tools/build_all.py` corre, en orden, modelo y entorno (solo si están las fuentes en `fuentes/`), renders WebP, `index.html`, `demo.html`, el chequeo y los números de `servicio.html`; `--skip check` (o `model,renders,build,demo,check,servicio`) saltea pasos.
+- Compilar solo el visor: `python -I tools/build.py tools/out/exp_data.json tools/lib/three.bundle.js index.html`.
+- Demo anónima para `servicio.html`: `python -I tools/demo.py` genera `demo.html` (el mismo visor sin nombres, expediente, número de casa, patente, proveedores, precios ni ciudad, con las coordenadas del sol redondeadas a 1 decimal y la foto aérea difuminada; la lista de reemplazos está en el script y falla si queda algún dato personal). También pasa los metas de configuración de la página a `casa-id` "demo", `casa-demo` "1" y `casa-start` "real".
+- `servicio.html`: página de venta; usa `promo/` (imágenes, `og.jpg` para la vista previa del link, `favicon.png`, y `tour.mp4` + `tour-poster.jpg`, que escribe `tools/tour.py`). Los números marcados con `<data data-n="clave">` los actualiza `build_all.py` desde el resumen del visor. Falta definir el dominio para agregar `og:url` y dejar `og:image` con la dirección completa.
 
 ## Chequeo automático
 
-`python -I tools/check.py` compila una copia de prueba del visor, la abre en Edge sin ventana y recorre vistas fijas (plano, realista de día y de noche, HD, cocina, aires, eléctrico, red, sanitaria, sin techo, solar y calidad baja). Por cada vista compara la captura con `tools/ref/<vista>.png`, controla que no supere su presupuesto de draw calls y que la consola no tenga errores.
+`python -I tools/check.py` compila una copia de prueba del visor, la abre en Edge sin ventana y recorre vistas fijas (plano, realista de día y de noche, HD, cocina, aires, eléctrico, red, sanitaria, sin techo, solar, calidad baja, la demo anónima y una pantalla de celular de 390×844). Por cada vista compara la captura con `tools/ref/<vista>.png`, controla que no supere su presupuesto de draw calls y que la consola no tenga errores.
 
 - `python -I tools/check.py --update`: regenera todas las referencias después de un cambio visual intencional.
 - `--only plan,hvac` limita las vistas; `--tol 2` cambia la tolerancia (% de píxeles distintos, por defecto 1).
-- Las capturas nuevas y los mapas de diferencias quedan en `tools/out/check/`; con la variable `CHECK_OUT=<carpeta>` van a otra (para correr dos chequeos a la vez).
+- Números: si el visor expone `window.__casaSummary()`, la vista `plan` compara cada número con `tools/ref/summary.json` (tolerancia relativa del 1 %, `SUMMARY_TOL` en el script) y deja los medidos en `tools/out/check/summary.json`; `--update` reescribe la referencia.
+- Las capturas nuevas y los mapas de diferencias quedan en `tools/out/check/`; con la variable `CHECK_OUT=<carpeta>` van a otra (para correr dos chequeos a la vez) y con `CHECK_REF=<carpeta>` se usan otras referencias.
 
 La calidad gráfica se elige sola según el dispositivo (celular, tablet o PC); para probar otra agregá `?q=low`, `?q=medium` o `?q=high` a la dirección.
 
-Video promocional: `python -I tools/tour.py` graba el recorrido automático de `demo.html#tour` (regenerala antes con `python -I tools/demo.py`) en `tools/out/video/tour-horizontal.mp4` (1920×1080, ~75 s) y `tour-vertical.mp4` (1080×1920, ~40 s), con un `.srt` de los textos; `--format horizontal|vertical`, `--fps 30`, `--page demo.html`. Requiere ffmpeg (`winget install Gyan.FFmpeg`, o la variable `FFMPEG` con la ruta). Abierto en el navegador, `demo.html#tour` (o `#tour=vertical`) se reproduce solo para grabarlo con OBS; textos, tiempos, marca y WhatsApp están en `TOUR`, al principio de `tools/src/js/35-tour.js`.
+Video promocional: `python -I tools/tour.py` graba el recorrido automático de `demo.html#tour` (regenerala antes con `python -I tools/demo.py`) en `tools/out/video/`. Requiere ffmpeg (`winget install Gyan.FFmpeg`, o la variable `FFMPEG` con la ruta).
+
+- Formatos (`--format`): `horizontal` (1920×1080, ~75 s), `vertical` (1080×1920, ~40 s, textos al 55–65 % de la altura, fuera de la interfaz de Reels y TikTok), `feed` (4:5, 1080×1350, ~40 s), `both` (los dos primeros, por defecto) o `all`.
+- Por cada formato salen siempre: `tour-<formato>.mp4` (master, sin audio) y su `.srt`, `tour-<formato>-redes.mp4` (redes y WhatsApp), `tour-<formato>-web.mp4` (menos de 5 MB) y 3 portadas `tour-<formato>-portada-N.jpg`. El web vertical se copia a `promo/tour.mp4` con su portada `promo/tour-poster.jpg`, que es el video de `servicio.html`.
+- `--solo-redes` rehace las copias y portadas desde los masters ya grabados, sin volver a grabar.
+- `--audio pista.mp3` agrega música (se repite si es corta, con fundido de entrada y salida) y `--voz locucion.mp3` la locución; con las dos, la música baja sola debajo de la voz. El audio va en las copias redes y web. Guardá la licencia de cada pista junto al archivo.
+- Otras opciones: `--fps 30`, `--page demo.html`, `--version short|long`, `--out <carpeta>` (no toca `promo/`).
+- Abierto en el navegador, `demo.html#tour` (o `#tour=vertical`, `#tour=feed`) se reproduce solo para grabarlo con OBS; textos, tiempos, marca y WhatsApp están en `TOUR`, al principio de `tools/src/js/35-tour.js`, y el guion en `promo/video-guion.md`.

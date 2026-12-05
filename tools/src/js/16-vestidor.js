@@ -1,5 +1,6 @@
+    rng('vestidor');
     // 4E. VESTIDOR (6,0 m² · Diseño integral arquitectónico mixto abierto + vidrio ahumado + 36 W LED CRI 95)
-    // Interior exacto según plano aprobado: x 12.416..15.152 (2,74 m), z 6.109..8.307 (2,20 m), y 0..2.63 m
+    // Interior exacto según plano aprobado: x 12.416..15.152 (2,74 m), z 6.109..8.307 (2,20 m), y 0..2.60 m
     // Puerta P2 Sur (x 12.41..13.11, abre adentro contra pared Oeste hasta z 7.65) · Puerta P2 Este al Baño (z 6.89..7.59, abre hacia el baño) · Ventana V5 Oeste (z 6.84..7.49, y 1.05..2.25)
     // Placard Norte (x 12.42..15.15, z 6.11..6.70 · 2,74 m) + Placard Sur (x 13.11..15.15, z 7.70..8.30 · 2,05 m) · Pasillo central libre 1,00 m
     {
@@ -45,10 +46,9 @@
       const vShoeLightMat = new THREE.MeshStandardMaterial({ color: 0xe2ddd4, roughness: 0.65 });
       const vBoxMat = new THREE.MeshStandardMaterial({ color: 0xd4cdc2, roughness: 0.88 });
 
-      const vAdd = (mesh, parent) => { mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh; };
       const addHangingRack = (parent, x0, x1, zMid, yRod, dropLen, count, seedOff) => {
         const wSpan = x1 - x0;
-        const rod = vAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, wSpan, 14).rotateZ(Math.PI / 2), vBlackMat), parent);
+        const rod = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, wSpan, 14).rotateZ(Math.PI / 2), vBlackMat), parent);
         rod.position.set((x0 + x1) / 2, yRod, zMid);
         for (let i = 0; i < count; i++) {
           const t = (i + 0.5) / count;
@@ -58,10 +58,10 @@
           const thk = 0.022 + ((i + seedOff) % 3) * 0.008;
           const dG = 0.40 + ((i * 5 + seedOff) % 3) * 0.028;
           // Hanger shoulder bar
-          const hng = vAdd(new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.014, dG * 0.88), vBlackMat), parent);
+          const hng = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.014, dG * 0.88), vBlackMat), parent);
           hng.position.set(gx, yRod - 0.035, zMid);
           // Hanging garment volume
-          const gar = vAdd(new THREE.Mesh(new THREE.BoxGeometry(thk, hG, dG), vGarmentMats[idx]), parent);
+          const gar = addCast(new THREE.Mesh(new THREE.BoxGeometry(thk, hG, dG), vGarmentMats[idx]), parent);
           gar.position.set(gx, yRod - 0.045 - hG / 2, zMid);
         }
       };
@@ -69,7 +69,7 @@
         let cy = yBase;
         for (let i = 0; i < layers; i++) {
           const lh = 0.042 + ((i + seedOff) % 2) * 0.012;
-          const m = vAdd(new THREE.Mesh(new THREE.BoxGeometry(w - i * 0.006, lh, d - i * 0.005), vGarmentMats[(i * 2 + seedOff) % vGarmentMats.length]), parent);
+          const m = addCast(new THREE.Mesh(new THREE.BoxGeometry(w - i * 0.006, lh, d - i * 0.005), vGarmentMats[(i * 2 + seedOff) % vGarmentMats.length]), parent);
           m.position.set(cx, cy + lh / 2, zMid);
           cy += lh + 0.003;
         }
@@ -79,11 +79,11 @@
           const sG = new THREE.Group();
           sG.position.set(cx + ox, yBase, zMid);
           sG.rotation.x = rotX;
-          const sole = vAdd(new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.020, 0.24), vShoeLightMat), sG);
+          const sole = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.020, 0.24), vShoeLightMat), sG);
           sole.position.set(0, 0.010, 0);
-          const upper = vAdd(new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.052, 0.16), mat), sG);
+          const upper = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.052, 0.16), mat), sG);
           upper.position.set(0, 0.044, -0.02);
-          const toe = vAdd(new THREE.Mesh(new THREE.BoxGeometry(0.070, 0.030, 0.08), mat), sG);
+          const toe = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.070, 0.030, 0.08), mat), sG);
           toe.position.set(0, 0.032, 0.08);
           parent.add(sG);
         }
@@ -101,7 +101,7 @@
         parent.add(pane);
         // Long sleek matte-black vertical pull handle
         const hx = handleSide === 'left' ? x0 + 0.034 : x1 - 0.034;
-        const hBar = vAdd(new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.44, 0.022), vBlackMat), parent);
+        const hBar = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.44, 0.022), vBlackMat), parent);
         hBar.position.set(hx, 1.12, zFace + outDirZ * 0.018);
       };
       const addVertLed = (parent, xPos, zPos, y0, y1, normalX) => {
@@ -114,37 +114,37 @@
         parent.add(strip);
       };
 
-      // 1) FRENTE NORTE — Placard integral piso-techo mixto (2,74 × 0,60 × 2,63 m · x 12.42..15.15, z 6.11..6.70)
+      // 1) FRENTE NORTE — Placard integral piso-techo mixto (2,74 × 0,60 × 2,60 m · x 12.42..15.15, z 6.11..6.70)
       // 4 módulos: N1 Zapatero/Carteras abierto (0,64 m) · N2 Colgado largo + cajones vidrio ahumado (0,82 m) · N3 Cajonera abierta + joyero vidrio + estantes (0,64 m) · N4 Doble colgado vidrio ahumado (0,63 m)
       const northG = new THREE.Group();
       tagInfo(northG, {
         name: 'Placard Vestidor Frente Norte (2,74 m · Mixto Nogal y Vidrio Ahumado)', cat: 'Mobiliario · Vestidor',
         w: 2.74, h: H, d: 0.60, y0: 0, y1: H,
         notes: [
-          'Estructura piso-techo (2,74 × 0,60 × 2,63 m) en nogal oscuro exterior + interior lino grafito y zócalo negro mate',
+          'Estructura piso-techo (2,74 × 0,60 × 2,60 m) en nogal oscuro exterior + interior lino grafito y zócalo negro mate',
           'Mód. 1 (Oeste, abierto): 4 estantes inclinados zapateros + 3 estantes exhibición carteras con LED',
           'Mód. 2 (vidrio ahumado marco negro): colgado largo vestidos/tapados + 2 cajones profundos',
           'Mód. 3 (abierto boutique): cajonera 4 cajones con bandeja superior joyero/relojero tapa vidrio + estantes',
-          'Mód. 4 (vidrio ahumado): doble barral de colgado corto · Baulera continua superior hasta +2,63 m'
+          'Mód. 4 (vidrio ahumado): doble barral de colgado corto · Baulera continua superior hasta +2,60 m'
         ]
       });
       const nX0 = 12.424, nX1 = 15.148, nZ0 = 6.113, nZ1 = 6.695, nD = nZ1 - nZ0;
       const nCols = [12.424, 13.060, 13.880, 14.520, 15.148];
       // Back panel (linen graphite), recessed plinth (matte black), top ceiling trim, horizontal deck @ 0.08 & baulera deck @ 2.15
-      block(northG, vLinenMat, [nX0, nZ0, nX1 - nX0, 0.016, 0.08, 2.61], 0.7);
+      block(northG, vLinenMat, [nX0, nZ0, nX1 - nX0, 0.016, 0.08, H - 0.02], 0.7);
       block(northG, vBlackMat, [nX0 + 0.01, nZ0 + 0.02, nX1 - nX0 - 0.02, nD - 0.05, 0, 0.08], 0.6);
       block(northG, vWalnutMat, [nX0, nZ0, nX1 - nX0, nD, 0.08, 0.10], 0.8);
       block(northG, vWalnutMat, [nX0, nZ0, nX1 - nX0, nD, 2.14, 2.162], 0.8);
-      block(northG, vWalnutMat, [nX0, nZ0, nX1 - nX0, nD, 2.605, 2.625], 0.8);
+      block(northG, vWalnutMat, [nX0, nZ0, nX1 - nX0, nD, H - 0.025, H - 0.005], 0.8);
       // 5 vertical full-height walnut dividers
       for (let i = 0; i < nCols.length; i++) {
         const px = i === nCols.length - 1 ? nCols[i] - 0.020 : (i === 0 ? nCols[i] : nCols[i] - 0.010);
-        block(northG, vWalnutMat, [px, nZ0, 0.020, nD, 0.08, 2.61], 0.8);
+        block(northG, vWalnutMat, [px, nZ0, 0.020, nD, 0.08, H - 0.02], 0.8);
       }
-      // Continuous upper baulera push-to-open walnut doors (y 2.16..2.605) with slim matte-black shadow joints
+      // Continuous upper baulera push-to-open walnut doors (y 2.16..H - 0.025) with slim matte-black shadow joints
       for (let i = 0; i < 4; i++) {
         const mx0 = nCols[i] + 0.004, mx1 = nCols[i + 1] - 0.004;
-        block(northG, vWalnutMat, [mx0, nZ1 - 0.004, mx1 - mx0, 0.018, 2.165, 2.602], 0.8);
+        block(northG, vWalnutMat, [mx0, nZ1 - 0.004, mx1 - mx0, 0.018, 2.165, H - 0.028], 0.8);
       }
 
       // Module N1 (x 12.44..13.05): Open slanted illuminated shoe shelves + upper handbag/box display
@@ -152,10 +152,10 @@
         const x0 = 12.440, x1 = 13.050, w = x1 - x0;
         for (let si = 0; si < 4; si++) {
           const sy = 0.25 + si * 0.22;
-          const shelf = vAdd(new THREE.Mesh(new THREE.BoxGeometry(w, 0.018, 0.44), vLinenMat), northG);
+          const shelf = addCast(new THREE.Mesh(new THREE.BoxGeometry(w, 0.018, 0.44), vLinenMat), northG);
           shelf.position.set((x0 + x1) / 2, sy, nZ0 + 0.29);
           shelf.rotation.x = 0.20;
-          const lip = vAdd(new THREE.Mesh(new THREE.BoxGeometry(w, 0.024, 0.012), vBlackMat), northG);
+          const lip = addCast(new THREE.Mesh(new THREE.BoxGeometry(w, 0.024, 0.012), vBlackMat), northG);
           lip.position.set((x0 + x1) / 2, sy - 0.036, nZ0 + 0.50);
           addShoePair(northG, x0 + 0.16, nZ0 + 0.30, sy + 0.012, 0.20, si % 2 === 0 ? vShoeDarkMat : vLeatherMat);
           addShoePair(northG, x0 + 0.45, nZ0 + 0.30, sy + 0.012, 0.20, si % 2 === 0 ? vShoeLightMat : vShoeDarkMat);
@@ -210,7 +210,7 @@
         block(northG, vWalnutMat, [x0 + 0.018, nZ0 + 0.29, w - 0.036, 0.010, 0.785, 0.855], 0.3);
         // Subtle metallic watches / accessories inside organizer tray
         for (const wx of [x0 + 0.10, x0 + 0.24, x0 + 0.38]) {
-          const wt = vAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.014, 16), brassMat), northG);
+          const wt = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.014, 16), brassMat), northG);
           wt.position.set(wx, 0.848, nZ0 + 0.20);
         }
         // Clear glass display top + matte-black trim
@@ -243,41 +243,41 @@
       nWash.position.set(13.78, 1.12, nZ1 + 0.03); Z.group.add(noPick(nWash));
       realView.add(northG);
 
-      // 2) FRENTE SUR — Placard integral mixto (2,05 × 0,60 × 2,63 m · x 13.11..15.15, z 7.70..8.30)
+      // 2) FRENTE SUR — Placard integral mixto (2,05 × 0,60 × 2,60 m · x 13.11..15.15, z 7.70..8.30)
       // Mód. S1 (Oeste, abierto): doble colgado + zapatero bajo + lateral Oeste en nogal varillado piso-techo
       // Mód. S2 (Centro): puerta batiente con espejo cuerpo entero marco negro mate + halo LED + guarda interna
-      // Mód. S3 (Este, vidrio ahumado): colgado corto + cajonera 3 cajones · Baulera continua superior hasta +2,63 m
+      // Mód. S3 (Este, vidrio ahumado): colgado corto + cajonera 3 cajones · Baulera continua superior hasta +2,60 m
       const southG = new THREE.Group();
       tagInfo(southG, {
         name: 'Placard Vestidor Frente Sur (2,03 m · Lateral Varillado + Vidrio Ahumado)', cat: 'Mobiliario · Vestidor',
         w: 2.03, h: H, d: 0.60, y0: 0, y1: H,
         notes: [
-          'Estructura piso-techo (2,03 × 0,60 × 2,63 m) a la derecha de puerta P2 (deja 100 % libre su barrido)',
+          'Estructura piso-techo (2,03 × 0,60 × 2,60 m) a la derecha de puerta P2 (deja 100 % libre su barrido)',
           'Vestidor interior exacto 2,74 × 2,20 m: Placard Norte (60 cm) + pasillo libre (1,00 m) + Placard Sur (60 cm)',
           'Lateral Oeste visible al ingresar: panel de nogal oscuro varillado (continuidad con vanitory del Baño Principal)',
           'Mód. 1 (abierto): doble barral diario + 2 bandejas zapateras bajas · Mód. 2: guarda tras espejo cuerpo entero',
-          'Mód. 3 (vidrio ahumado marco negro): barral colgado + 3 cajones inferiores · Baulera superior hasta +2,63 m'
+          'Mód. 3 (vidrio ahumado marco negro): barral colgado + 3 cajones inferiores · Baulera superior hasta +2,60 m'
         ]
       });
       const sX0 = 13.124, sX1 = 15.148, sZ0 = 7.720, sZ1 = 8.302, sD = sZ1 - sZ0;
       const sCols = [13.124, 13.793, 14.479, 15.148];
-      block(southG, vLinenMat, [sX0, sZ1 - 0.016, sX1 - sX0, 0.016, 0.08, 2.61], 0.7);
+      block(southG, vLinenMat, [sX0, sZ1 - 0.016, sX1 - sX0, 0.016, 0.08, H - 0.02], 0.7);
       block(southG, vBlackMat, [sX0 + 0.01, sZ0 + 0.03, sX1 - sX0 - 0.02, sD - 0.05, 0, 0.08], 0.6);
       block(southG, vWalnutMat, [sX0, sZ0, sX1 - sX0, sD, 0.08, 0.10], 0.8);
       block(southG, vWalnutMat, [sX0, sZ0, sX1 - sX0, sD, 2.14, 2.162], 0.8);
-      block(southG, vWalnutMat, [sX0, sZ0, sX1 - sX0, sD, 2.605, 2.625], 0.8);
+      block(southG, vWalnutMat, [sX0, sZ0, sX1 - sX0, sD, H - 0.025, H - 0.005], 0.8);
       for (let i = 0; i < sCols.length; i++) {
         const px = i === sCols.length - 1 ? sCols[i] - 0.020 : (i === 0 ? sCols[i] : sCols[i] - 0.010);
-        block(southG, vWalnutMat, [px, sZ0, 0.020, sD, 0.08, 2.61], 0.8);
+        block(southG, vWalnutMat, [px, sZ0, 0.020, sD, 0.08, H - 0.02], 0.8);
       }
       // Fluted dark walnut vertical slats on West return face (x = 13.112, facing Dormitorio entry!)
       for (let fz = sZ0 + 0.018; fz <= sZ1 - 0.025; fz += 0.038) {
-        block(southG, vWalnutMat, [sX0 - 0.014, fz, 0.014, 0.020, 0.08, 2.61], 0.5);
+        block(southG, vWalnutMat, [sX0 - 0.014, fz, 0.014, 0.020, 0.08, H - 0.02], 0.5);
       }
       // Continuous upper baulera push-to-open walnut doors
       for (let i = 0; i < 3; i++) {
         const mx0 = sCols[i] + 0.004, mx1 = sCols[i + 1] - 0.004;
-        block(southG, vWalnutMat, [mx0, sZ0 - 0.014, mx1 - mx0, 0.018, 2.165, 2.602], 0.8);
+        block(southG, vWalnutMat, [mx0, sZ0 - 0.014, mx1 - mx0, 0.018, 2.165, H - 0.028], 0.8);
       }
 
       // Module S1 (x 13.144..13.783): Open daily double hanging + 2 bottom shoe trays

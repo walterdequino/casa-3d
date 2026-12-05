@@ -1,4 +1,4 @@
-  // ---- Tour mode: scripted camera tour for the promo video (#tour, #tour=vertical, #tour=horizontal:short) ----------
+  // ---- Tour mode: scripted camera tour for the promo video (#tour, #tour=vertical, #tour=feed, #tour=horizontal:short) ----------
   // Plays once in real time in a normal browser (record it with OBS) and exposes window.__tour = { duration, captions,
   // ready, seek(t) } so tools/tour.py can render any time t exactly. Menu, dock and panels are hidden; captions, the
   // solar chart card and the closing card are drawn here. Copy, timings and the brand placeholders live in TOUR.
@@ -8,26 +8,26 @@
       whatsapp: '[WhatsApp]',
       // shots: [from s, to s, shot from SHOTS below]; each shot's camera path stretches to its span.
       // captions: [from s, to s, text], faded in and out inside the span; over the 'end' shot it is the card's title.
-      short: {                                     // ~40 s reel: #tour=vertical (or #tour=horizontal:short)
-        shots: [[0, 3, 'plan'], [3, 8, 'orbit'], [8, 14, 'walk'], [14, 18, 'sun'], [18, 21, 'elec'], [21, 24, 'agua'],
+      short: {                                     // ~40 s reel: #tour=vertical or #tour=feed (or #tour=horizontal:short)
+        shots: [[0, 5, 'orbit'], [5, 8, 'plan'], [8, 14, 'walk'], [14, 18, 'sun'], [18, 21, 'elec'], [21, 24, 'agua'],
                 [24, 26.5, 'thermal'], [26.5, 29, 'fan'], [29, 34, 'solar'], [34, 40, 'end']],
         captions: [
-          [0, 3, 'Recorré tu casa antes de construir'],
-          [3, 8, 'Tu proyecto en tu terreno real'],
+          [0, 5, 'Recorré tu casa antes de construir'],
+          [5, 8, 'Con tus planos y tu terreno real'],
           [8, 14, 'Entrá y caminá cada ambiente'],
           [14, 18, 'Sol real según fecha y hora'],
           [18, 24, 'Eléctrica, sanitaria y losa radiante'],
           [24, 29, 'Confort térmico y flujo de aire'],
-          [29, 34, 'Paneles solares: consumo, ahorro y repago'],
+          [29, 34, 'Paneles solares: consumo y ahorro'],
           [34, 40, 'Pasame tus planos por WhatsApp'],
         ],
       },
       long: {                                      // ~75 s: #tour or #tour=horizontal (or #tour=vertical:long)
-        shots: [[0, 5, 'plan'], [5, 12, 'orbit'], [12, 17, 'approach'], [17, 26, 'walk'], [26, 30, 'sunWinter'], [30, 34, 'sun'],
+        shots: [[0, 7, 'orbit'], [7, 12, 'plan'], [12, 17, 'approach'], [17, 26, 'walk'], [26, 30, 'sunWinter'], [30, 34, 'sun'],
                 [34, 40.5, 'elec'], [40.5, 47, 'agua'], [47, 50, 'thermalWinter'], [50, 52.5, 'thermal'], [52.5, 57, 'fan'], [57, 65, 'solar'], [65, 75, 'end']],
         captions: [
-          [0, 5, 'Un plano 2D no alcanza'],
-          [5, 12, 'Tus planos y tu terreno, en 3D'],
+          [0, 7, 'Tus planos y tu terreno, en 3D'],
+          [7, 12, 'Un plano 2D no alcanza'],
           [12, 17, 'Desde el celu, sin instalar nada'],
           [17, 21.5, 'Recorrela en primera persona'],
           [21.5, 26, 'Medidas reales, fácil de compartir'],
@@ -38,15 +38,15 @@
           [44, 47, 'Definido antes, sin cambios en obra'],
           [47, 52.5, 'Confort térmico en invierno y verano'],
           [52.5, 57, 'Flujo de aire del ventilador de techo'],
-          [57, 65, 'Paneles solares: consumo, ahorro y repago'],
+          [57, 65, 'Paneles solares: consumo y ahorro'],
           [65, 70, 'Pasame tus planos y el terreno'],
           [70, 75, 'Te entrego el visor listo para usar'],
         ],
       },
     };
-    const m = /^#tour(?:=(horizontal|vertical))?(?::(short|long))?$/.exec(location.hash);
+    const m = /^#tour(?:=(horizontal|vertical|feed))?(?::(short|long))?$/.exec(location.hash);
     if (!m) return;
-    const V = TOUR[m[2] || (m[1] === 'vertical' ? 'short' : 'long')];
+    const V = TOUR[m[2] || (m[1] === 'vertical' || m[1] === 'feed' ? 'short' : 'long')];
     const duration = V.shots[V.shots.length - 1][1];
 
     // ---- Shots: plan coordinates (x east, z south, y up from the floor) as in ROOM_PRESETS -------------------------
@@ -115,7 +115,7 @@
       #tourEnd .brand { margin: 1vh 0 0; font-size: 4.6vh; font-weight: 720; letter-spacing: .03em; }
       #tourEnd .wa { margin: 0; padding: .35em 1em; border-radius: 999px; background: #1f9d55; font-size: 3.8vh; font-weight: 700; }
       @media (orientation: portrait) {
-        #tourCap { bottom: 24vh; }
+        #tourCap { bottom: 35vh; }           /* 9:16: the text sits at 55-65 % of the height, clear of the apps' own UI */
         #tourCap span { font-size: 6.4vw; }
         #tourChart { left: 6vw; right: 6vw; top: 9vh; width: auto; transform: none; padding: 2.2vw 3vw 2vw; border-radius: 2.4vw; }
         #tourChart h3 { font-size: 4.2vw; }
@@ -129,7 +129,8 @@
         #tourEnd h2 { font-size: 10.5vw; max-width: 86vw; }
         #tourEnd .brand { font-size: 6.4vw; }
         #tourEnd .wa { font-size: 5.6vw; }
-      }`;
+      }
+      @media (orientation: portrait) and (min-aspect-ratio: 3/4) { #tourCap { bottom: 12vh; } }   /* 4:5 feed: nothing covers it */`;
     document.head.append(css);
     const ui = document.createElement('div');
     ui.id = 'tourUi';
@@ -233,7 +234,8 @@
       camera.fov = fov;
       camera.near = s.fp ? 0.08 : 0.12;
       const w = canvas.clientWidth, h = canvas.clientHeight;          // lens shift: aerials sit above the captions
-      if (s.fp) camera.clearViewOffset(); else camera.setViewOffset(w, h, 0, h * (portrait ? 0.08 : 0.05), w, h);
+      const lift = !portrait ? 0.05 : camera.aspect < 0.7 && !s.card ? 0.16 : 0.08;   // 9:16: captions sit higher, so does the house
+      if (s.fp) camera.clearViewOffset(); else camera.setViewOffset(w, h, 0, h * lift, w, h);
       camera.updateProjectionMatrix();
     }
     const FADE = 0.35, DIP = 0.25;

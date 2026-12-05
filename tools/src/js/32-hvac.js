@@ -30,10 +30,10 @@
 
     // All 4 units mounted on West interior walls, discharging East (+X)
     const FAN_SPECS = {
-      low:   { label: 'Bajo',  flow: 0.72, speed: 0.72, kw: 0.74 },
-      med:   { label: 'Med',   flow: 1.00, speed: 1.00, kw: 0.94 },
-      high:  { label: 'Alto',  flow: 1.24, speed: 1.28, kw: 1.12 },
-      turbo: { label: 'Turbo', flow: 1.48, speed: 1.58, kw: 1.28 },
+      low:   { label: 'Bajo',  flow: 0.72, speed: 0.72 },
+      med:   { label: 'Med',   flow: 1.00, speed: 1.00 },
+      high:  { label: 'Alto',  flow: 1.24, speed: 1.28 },
+      turbo: { label: 'Turbo', flow: 1.48, speed: 1.58 },
     };
     const VANE_ORDER = ['auto', 'high', 'direct'];
     const VANE_LABELS = { auto: '↕ Auto', high: '→ Alto', direct: '↘ Directo' };
@@ -86,6 +86,7 @@
       roomTemps: Object.fromEntries(INT_ROOMS.map(r => [r.key, 23.0])),
       extTemp: 36.0,
       estKw: 0,
+      dayKwh: [0, 0, 0],     // design-day energy, kWh: low / central / high (see SENS)
       activeFg: 16500,
       // Winter heat source: radiant floor fed by the electric dual boiler (the splits only as an optional backup)
       rad: { on: true, ins: true, quincho: true, closed: false, backup: false },
@@ -372,6 +373,10 @@
     // Infiltration, air changes/h. ESTIMATE, kept: IRAM 11507-1 classes give ≤ 2-6 m³/h per m of joint at 100 Pa,
     // well under 0.2 ACH from the windows at normal pressures; the rest leaks through the envelope's joints.
     const ACH_INF = 0.5;
+    // Sensitivity band shown next to the main figures: U ±10 % (ASSUMED spread), infiltration 0.3-0.8 ACH, and linear
+    // thermal bridges (jambs, lintels, slab edge, corners), which the central value leaves out, as EN 12831-1 Annex B's
+    // blanket surcharge ΔU_TB up to 0.10 W/m²K on the envelope area.
+    const SENS = { lo: { u: 0.9, ach: 0.3, tb: 0 }, mid: { u: 1, ach: ACH_INF, tb: 0 }, hi: { u: 1.1, ach: 0.8, tb: 0.10 } };
     const SHR = 0.75;                              // sensible share of a split's cooling capacity (the rest dries the air)
     const FAN_CAP = { low: 0.72, med: 0.88, high: 1.0, turbo: 1.1 };   // capacity and airflow relative to high fan
     // Sensible internal gains, W (Manual J: 67 W per person, 350 W of kitchen appliances; office PCs as specified)
@@ -435,14 +440,14 @@
 
     let net = null;                                // room network, built on first solve (doors are labelled by then) and per mode
     const netKey = (mode = state.mode) => `${mode}|${mode === 'heat' && state.rad.on}|${state.rad.ins}`;
-    function buildNetwork(mode = state.mode, radOn = state.rad.on) {
+    function buildNetwork(mode = state.mode, radOn = state.rad.on, sens = SENS.mid) {
       const R = INT_ROOMS.length;
       // The floor build-up is the same all year: with EPS the ground cools the rooms less in summer too. With the radiant
       // floor running, the piped area is an emitter (below), not passive slab mass or a loss to the ground.
       const rb = RAD_BUILD[state.rad.ins ? 'ins' : 'bare'], rad = mode === 'heat' && radOn;
       const rooms = INT_ROOMS.map(rm => {
         const f = rad ? RAD_ROOMS[rm.key][0] : 0;
-        return { gEnv: 0, gRoof: U_ROOF[mode] * rm.area, gFloor: rb.uRoom * rm.area * (1 - f), aRad: rm.area * f,
+        return { gEnv: 0, gRoof: (U_ROOF[mode] * sens.u + sens.tb) * rm.area, gFloor: rb.uRoom * rm.area * (1 - f), aRad: rm.area * f,
           gMass: (Y_SLAB * (1 - f) + Y_LIGHT * 2) * rm.area, links: [], extDoors: [] };
       });
       const links = new Map();
@@ -497,7 +502,7 @@
       }
       INT_ROOMS.forEach((rm, r) => {
         const wallA = Math.max(0, perim[r] * rm.h - glassA[r]);
-        rooms[r].gEnv = U_WALL * wallA + glassUA[r] + RHO_CP * ACH_INF * rm.area * rm.h;
+        rooms[r].gEnv = (U_WALL * sens.u + sens.tb) * wallA + glassUA[r] * sens.u + sens.tb * glassA[r] + RHO_CP * sens.ach * rm.area * rm.h;
       });
       return { rooms, key: netKey(mode) };
     }
@@ -538,6 +543,7 @@
       const sinEl = sunGains(sunHour, gain, sunPatches);
       let meanSin = 0;
       for (let h = 0.5; h < 24; h++) meanSin += sunGains(h, meanGain) / 24;
+      const noSun = INT_ROOMS.map(rm => DIVERSITY * (INTERNAL_W[rm.key] || 0));   // internal gains only (overcast day)
       INT_ROOMS.forEach((rm, r) => {
         meanGain[r] /= 24;
         gain[r] = meanGain[r] + SOLAR_ALT * (gain[r] - meanGain[r]) + (INTERNAL_W[rm.key] || 0);
@@ -586,6 +592,13 @@
         const capW = u.fg * FG_W * fc * (cool ? SHR : 1.1);
         units.push({ u, room, share, cells, capW, flow: u.cmh * fc, Q: 0 });
       }
+
+      // Electric power of a split at its current output (inverters are most efficient at part load). COP at full load
+      // 3.3 cooling / 3.7 heating: ESTIMATE, not the real units' IRAM 62406 label; no derating with outdoor temperature.
+      const unitKw = un => {
+        const cop = (cool ? 3.3 : 3.7) + 1.1 * (1 - Math.abs(un.Q) / un.capW);
+        return Math.abs(un.Q) / (cool ? SHR : 1) / cop / 1000 + 0.04 * (FAN_CAP[un.u.fan] || FAN_CAP.med);
+      };
 
       // 5c) Heat balance per room (Gauss-Seidel) with every inverter closing its loop on the return air, and in heat mode
       //     each room's floor loop on its own thermostat (fl)
@@ -642,6 +655,30 @@
       const flMean = rad ? flo(1) : null;
       const Tmass = balance(TeMean, TsaMean, meanGain, null, rad ? [] : units, flMean);
       const onUnits = units.filter(un => unitOn(un.u));
+      // Energy of this design day, kWh: balance at the day's mean conditions with the units as they are now (house only:
+      // the quincho zone runs just when used). [low, central, high] over SENS; heating's high end is an overcast day.
+      const rbd = RAD_BUILD[state.rad.ins ? 'ins' : 'bare'];
+      state.dayKwh = ['lo', 'mid', 'hi'].map(sk => {
+        const keep = net, dull = sk === 'hi' && !cool;
+        if (sk !== 'mid') net = buildNetwork(state.mode, state.rad.on, SENS[sk]);
+        const g = dull ? noSun : meanGain, tRoof = dull ? TeMean : TsaMean;
+        let w = 0;
+        if (rad) {
+          if (state.floorOn) {
+            const fl = flo(1), Tm = balance(TeMean, tRoof, g, null, [], fl);
+            INT_ROOMS.forEach((rm, r) => {
+              const A = net.rooms[r].aRad, q = Math.max(0, RAD_Q(fl.tf[r] - Tm[r]));
+              w += A * (q + rbd.uDown * (fl.tf[r] + q * R_UP - Tg));
+            });
+            w = Math.min(w, 1000 * BOILER_KW) / BOILER_EFF + PUMP_W;
+          }
+        } else {
+          balance(TeMean, tRoof, g, null, onUnits, null);
+          for (const un of onUnits) w += 1000 * unitKw(un);
+        }
+        net = keep;
+        return w * 24 / 1000;
+      });
       const flHour = rad ? Object.assign(flo(RAD_BUILD[state.rad.ins ? 'ins' : 'bare'].k), { mean: flMean.tf, off: !state.floorOn }) : null;
       const Tr = balance(Text, Tsa, gain, Tmass, onUnits, flHour);
 
@@ -740,7 +777,7 @@
       const qn = state.floor && state.floor.quincho;
       if (qn) for (let k = 0; k < N; k++) if (isQ[k]) T[k] = qn.T;
 
-      // 5e) Room temperatures, average and electric power (inverters are most efficient at part load)
+      // 5e) Room temperatures, average and electric power
       let areaSum = 0, tempAreaSum = 0;
       INT_ROOMS.forEach((rm, r) => {
         state.roomTemps[rm.key] = Tr[r];
@@ -750,9 +787,7 @@
       let kw = 0, activeFg = 0;
       for (const un of onUnits) {
         activeFg += un.u.fg;
-        const plr = Math.abs(un.Q) / un.capW;
-        const cop = (cool ? 3.3 : 3.7) + 1.1 * (1 - plr);
-        kw += Math.abs(un.Q) / (cool ? SHR : 1) / cop / 1000 + 0.04 * (FAN_CAP[un.u.fan] || FAN_CAP.med);
+        kw += unitKw(un);
       }
       state.estKw = kw + (state.floor ? state.floor.el : 0);
       state.activeFg = activeFg;
@@ -784,11 +819,11 @@
     // Design heat load (EN 12831 style): steady state at T_DESIGN, no sun, no internal gains, every room at `set`. Gives
     // each room's floor flux, surface and water temperatures, pipe spacing, the loss below the pipes and the boiler size.
     // Also read by the hydraulic plan (33b-agua.js) for the loops.
-    let designCache = null;
-    function radDesign(set = 22) {
-      const key = `${state.rad.ins}|${state.rad.quincho}|${state.rad.closed}|${set}`;
-      if (designCache && designCache.key === key) return designCache;
-      const nd = buildNetwork('heat', true), rb = RAD_BUILD[state.rad.ins ? 'ins' : 'bare'], Tg = T_GROUND.heat;
+    const designCache = new Map();
+    function radDesign(set = 22, sk = 'mid') {
+      const key = `${state.rad.ins}|${state.rad.quincho}|${state.rad.closed}|${set}|${sk}`;
+      if (designCache.has(key)) return designCache.get(key);
+      const nd = buildNetwork('heat', true, SENS[sk]), rb = RAD_BUILD[state.rad.ins ? 'ins' : 'bare'], Tg = T_GROUND.heat;
       const rooms = {};
       let up = 0, down = 0, short = 0, tw = 0;
       INT_ROOMS.forEach((rm, r) => {
@@ -808,9 +843,11 @@
       }
       const house = (up + down) / 1000;
       const need = BOILER_STEPS.find(s => s >= house * 1.1) || BOILER_STEPS[BOILER_STEPS.length - 1];   // +10 % margin
-      designCache = { key, set, ins: state.rad.ins, rooms, up, down, short, quincho, house, boiler: BOILER_KW, need,
-        supply: Math.ceil(tw + 2.5) };
-      return designCache;
+      // ua: envelope above ground (walls, glass, roof, infiltration), W/K
+      const d = { key, set, ins: state.rad.ins, rooms, up, down, short, quincho, house, boiler: BOILER_KW, need,
+        supply: Math.ceil(tw + 2.5), ua: nd.rooms.reduce((s, n) => s + n.gEnv + n.gRoof, 0) };
+      designCache.set(key, d);
+      return d;
     }
 
     // ---- 6. 3D Visuals inside hvacGroup (attached to world -> visible in Plan & Real modes!) ----
@@ -1307,13 +1344,27 @@
       $('hvacRadDesign').textContent = fmtKw(1000 * d.house);
       const n = v => v.toFixed(0);
       const qn = d.quincho;
-      $('hvacRadNote').textContent = `A −5,5 °C y ${n(d.set)} °C la casa pide ${fmtKw(1000 * d.house)} (${fmtKw(d.down)} se pierden bajo los caños${d.ins ? ', sobre EPS 50 mm' : ', sin aislación'})`
+      const band = `entre ${fmtKw(1000 * radDesign(d.set, 'lo').house)} y ${fmtKw(1000 * radDesign(d.set, 'hi').house)} según U, infiltración y puentes térmicos; `;
+      $('hvacRadNote').textContent = `A −5,5 °C y ${n(d.set)} °C la casa pide ${fmtKw(1000 * d.house)} (${band}${fmtKw(d.down)} se pierden bajo los caños${d.ins ? ', sobre EPS 50 mm' : ', sin aislación'})`
         + (qn ? `; el quincho ${state.rad.closed ? 'cerrado' : 'abierto'} pide ${fmtKw(qn.up + qn.down)} y se calienta solo cuando la casa está satisfecha (válvula de zona con prioridad casa)` : '')
-        + `. Caldera eléctrica ${d.boiler} kW trifásica 3 × 380 V (EPEC da monofásico solo hasta 5 kW)`
+        + `. Caldera eléctrica ${d.boiler} kW trifásica 3 × 380 V (EPEC da monofásico solo hasta 5 kW según su Reglamento de Comercialización §1.3: confirmarlo al pedir el suministro)`
         + (d.need > d.boiler ? `: no alcanza, esta carga pide una de ${d.need} kW` : '') + '. '
         + `Ida ≈ ${d.supply} °C, salto 5 K. ACS: tanque de 150 L con prioridad (se recarga en ~${Math.round(150 * 35 * 1.163 / (d.boiler * 1000) * 60)} min).`
         + (d.short > 50 ? ` A −5,5 °C faltan ${fmtKw(d.short)} en ambientes con mucho vidrio (piso al límite): Split de apoyo.` : '');
     }
+
+    // What is data, what is assumed and what is illustrative (listed in the HUD's "Supuestos y normas")
+    $('hvacNotes').innerHTML = [
+      'Estimación: un nodo de aire por ambiente y balance casi estacionario (media del día + la hora elegida amortiguada por la masa, método de admitancia CIBSE). No es una simulación hora a hora: con los equipos apagados muestra hacia dónde deriva cada ambiente, no cuánto tarda.',
+      'Día de diseño: ESTIMACIÓN sin fuente normativa todavía (falta tomarlo de IRAM 11603 o de percentiles SMN): verano 24–36 °C, invierno 1,5–9 °C, con cielo despejado todo el día, también en invierno (las ganancias de sol de invierno son optimistas).',
+      'Suelo: normales SMN 1991–2020 de Córdoba Aero llevadas a la altura de la casa (IRAM 11603 A.1.2), acoplamiento ISO 13370.',
+      'Envolvente según contrato (método IRAM 11601 + ensayo INTI para los montantes): muro U 0,51 · techo U 0,74 en verano y 0,83 en invierno · DVH claro Uw 2,5–2,9 · chapa negra α 0,95 (IRAM 11605, Anexo B). Tabiques interiores U 0,7: supuesto, no están en el contrato.',
+      'Supuestos sin ensayo ni cálculo: infiltración 0,5 renovaciones/h · sombras fijas sobre PV2, PV1, V3 y V2 (factor 0,45 / 0,32 / 0,25 / 0,55, iguales a toda hora; árboles y sierras no cuentan) · sin puentes térmicos lineales (jambas, dinteles, encuentro platea-muro) en el valor central · vidrios sin corrección por ángulo de incidencia · cortinas y parasoles no modelados.',
+      'Rangos (número chico bajo cada valor): U ±10 %, infiltración 0,3–0,8 renovaciones/h, puentes térmicos lineales ΔU 0–0,10 W/m²K (EN 12831-1, Anexo B) y, en invierno, día nublado sin sol en el extremo alto.',
+      'Splits: COP 3,3 en frío y 3,7 en calor a plena carga, mejor a carga parcial: estimación, no la etiqueta IRAM 62406 del equipo real. La capacidad en calor no descuenta el frío exterior ni el descongelamiento.',
+      'Energía/día: la del día de diseño con los equipos como están ahora (casa, sin la zona quincho). Costo/mes: ese día repetido 30 días, al costo marginal de la tarifa del panel Solar sobre el consumo base de la casa. Es un techo de referencia, no la factura de un mes real.',
+      'Mapa de piso: la temperatura de cada ambiente sale del balance; las manchas (sol en el piso, anafe, PCs, vidrios, chorro del split) son detalle ilustrativo, no un cálculo celda por celda.',
+    ].map(t => `<li>${t}</li>`).join('');
 
     function applyPreset(name) {
       state.preset = name;
@@ -1370,7 +1421,7 @@
           items.push({
             cls: rt.comedor > 28.0 ? 'crit' : 'warn',
             txt: isWestSun
-              ? `Comedor (${fmtT(rt.comedor)}): fuerte radiación Oeste por PV1 (9 m²) → bajar cortina solar o poner Split Living en Alto.`
+              ? `Comedor (${fmtT(rt.comedor)}): fuerte radiación Oeste por PV1 (9 m²) → cortina o parasol exterior (no modelados) o Split Living en Alto.`
               : `Comedor (${fmtT(rt.comedor)}): gran volumen abierto → mantener Split Living (6000 fg) encendido.`,
           });
         }
@@ -1379,8 +1430,8 @@
           items.push({
             cls: rt.oficina2 > 28.5 ? 'crit' : 'warn',
             txt: u.on
-              ? `Of. Walter (${fmtT(rt.oficina2)}): alta carga PC/PS5 (~900 W) → bajar setpoint individual a 21 °C o modo Alto.`
-              : `Of. Walter (${fmtT(rt.oficina2)}): PC/PS5 (~900 W) sin Split activo → encender equipo 3500 fg.`,
+              ? `Of. Walter (${fmtT(rt.oficina2)}): alta carga PC/PS5 (~${INTERNAL_W.oficina2} W) → bajar setpoint individual a 21 °C o modo Alto.`
+              : `Of. Walter (${fmtT(rt.oficina2)}): PC/PS5 (~${INTERNAL_W.oficina2} W) sin Split activo → encender equipo 3500 fg.`,
           });
         }
         if (rt.lavadero > 26.8) {
@@ -1502,6 +1553,15 @@
       $('hvacPower').textContent = `~${state.estKw.toFixed(1).replace('.', ',')} kW`;
       if ($('hvacFgActive')) $('hvacFgActive').textContent = state.floor ? `caldera ${state.floor.design.boiler} kW`
         : state.activeFg ? `${(state.activeFg / 1000).toFixed(1).replace('.0', '').replace('.', ',')}k fg` : '0 fg';
+
+      // Design-day energy with its band, cost at the solar panel's tariff, envelope loss and IRAM 11605 levels
+      const [dLo, dMid, dHi] = state.dayKwh, f0 = v => v.toFixed(0), pesos = v => '$ ' + (Math.round(v / 1000) * 1000).toLocaleString('es-AR');
+      $('hvacDay').innerHTML = `~${f0(dMid)} kWh<em>${f0(dLo)}–${f0(dHi)}</em>`;
+      $('hvacCost').innerHTML = solarPlan.cost ? `~${pesos(solarPlan.cost(30 * dMid))}<em>${pesos(solarPlan.cost(30 * dLo))}–${pesos(solarPlan.cost(30 * dHi)).slice(2)}</em>` : '—';
+      $('hvacUa').innerHTML = `${f0(radDesign(22).ua)} W/K<em>${f0(radDesign(22, 'lo').ua)}–${f0(radDesign(22, 'hi').ua)}</em>`;
+      $('hvacNorm').textContent = cool
+        ? `Verano · muro U ${U_WALL.toFixed(2).replace('.', ',')}: nivel B (A pide ≤ 0,50) · techo U ${U_ROOF.cool.toFixed(2).replace('.', ',')} bajo chapa negra (α ${ALPHA_ROOF.toFixed(2).replace('.', ',')}): no alcanza ningún nivel (C corregido por color pide ≤ 0,58–0,61; sin corregir, ≤ 0,76).`
+        : `Invierno (t. de diseño −5,5 °C) · muro U ${U_WALL.toFixed(2).replace('.', ',')}: nivel B (≤ 0,81) · techo U ${U_ROOF.heat.toFixed(2).replace('.', ',')}: nivel C (≤ 1,00).`;
 
       // Sync 3D layer visibility
       hmMesh.visible = state.showMap;
@@ -1723,6 +1783,15 @@
     });
     if ($('reset')) $('reset').addEventListener('click', () => { if (state.active) setActive(false); });
 
-    return { setActive, isActive: () => state.active, recompute, setMode, radDesign };
+    // Deterministic design numbers for window.__casaSummary (33e-fan.js): −5,5 °C outside, 22 °C inside, EPS as proposed
+    const summary = () => {
+      const ins = state.rad.ins;
+      state.rad.ins = true;
+      const [lo, d, hi] = ['lo', 'mid', 'hi'].map(sk => radDesign(22, sk));
+      state.rad.ins = ins;
+      return { hvacDesignKw: d.house, hvacDesignKwLow: lo.house, hvacDesignKwHigh: hi.house, hvacUaWK: d.ua, hvacBoilerKw: d.boiler,
+        hvacDesignKwhDay: (d.house / BOILER_EFF + PUMP_W / 1000) * 24, hvacSupplyC: d.supply };
+    };
+    return { setActive, isActive: () => state.active, recompute, setMode, radDesign, summary, extTemp: () => state.extTemp };
   })();
 
