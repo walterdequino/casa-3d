@@ -6,8 +6,9 @@
 <!-- Self-contained promo page: inline CSS, no scripts, fonts, CDNs or trackers; images and the tour video from promo/ and renders/ beside it. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#162632">
 <title>Tu casa en 3D antes de construirla · Mucho más que un plano</title>
-<meta name="description" content="Mucho más que un plano: con los planos de tu casa armo un visor 3D que se abre con un link. La casa sobre su terreno con el sol real, imágenes realistas de cada ambiente, recorrido, medidas y capas técnicas orientativas: eléctrica, sanitaria y losa radiante, red y Wi-Fi, clima, solar y ventilación. Tres planes.">
+<meta name="description" content="Mucho más que un plano: con los planos de tu casa armamos un visor 3D que se abre con un link. La casa sobre su terreno con el sol real, imágenes realistas de cada ambiente, recorrido, medidas y capas técnicas orientativas: eléctrica, sanitaria y losa radiante, red y Wi-Fi, clima con aires acondicionados y ventiladores, y energía solar. Tres planes.">
 <link rel="icon" type="image/png" href="promo/favicon.png">
 <link rel="apple-touch-icon" href="promo/favicon.png">
 <!-- Link preview (WhatsApp, Facebook, X). Once the site has its domain: add og:url and make og:image / twitter:image absolute
@@ -19,7 +20,7 @@
 <meta property="og:image" content="promo/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Una casa de ejemplo en el visor 3D: el frente con la cochera y las sierras de fondo.">
+<meta property="og:image:alt" content="Imagen realista del estar de una casa de ejemplo y, en un recuadro, la misma casa en el visor 3D vista desde arriba.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="promo/og.jpg">
 <style>
@@ -35,19 +36,22 @@
   body { margin: 0; background: var(--bg); color: var(--ink); }
   img { display: block; max-width: 100%; height: auto; }
   a { color: var(--blue-d); }
-  a:focus-visible, summary:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; border-radius: 4px; }
+  a:focus-visible, summary:focus-visible, .tabla:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; border-radius: 4px; }
   h1, h2, h3 { line-height: 1.2; margin: 0; text-wrap: balance; }
   p { text-wrap: pretty; }
   .wrap { width: min(1120px, 100% - 32px); margin-inline: auto; }
   .skip { position: absolute; left: 8px; top: -60px; padding: 8px 14px; background: var(--card); color: var(--ink); border-radius: 8px; z-index: 10; }
   .skip:focus { top: 8px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   /* header */
   .top { background: var(--navy); color: #f3f8fc; }
-  .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 12px; flex-wrap: wrap; }
+  .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 0 12px; padding-block: 4px; flex-wrap: wrap; }
   .brand { font-weight: 800; letter-spacing: .01em; }
-  .top nav ul { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; font-size: 14.5px; }
-  .top nav a { color: #d6e6f1; text-decoration: none; }
+  .top nav { min-width: 0; max-width: 100%; }
+  .top nav ul { display: flex; gap: 0 18px; margin: 0; padding: 0; list-style: none; font-size: 14.5px; overflow-x: auto; scrollbar-width: none; }
+  .top nav a { display: inline-flex; align-items: center; min-height: 44px; color: #d6e6f1; text-decoration: none; white-space: nowrap; }
+  .top nav a:focus-visible { outline-offset: -3px; }
   .top nav a:hover { color: #fff; text-decoration: underline; }
 
   /* buttons */
@@ -66,7 +70,9 @@
   .hero p.lead { font-size: 18px; color: #d7e4ee; margin: 14px 0 22px; }
   .cta-row { display: flex; flex-wrap: wrap; gap: 10px; }
   .hero figure { margin: 0; }
-  .hero figure img { border-radius: 14px; box-shadow: 0 18px 50px rgb(0 0 0 / .4); }
+  .hero .duo { position: relative; }
+  .hero .duo img { width: 100%; border-radius: 14px; box-shadow: 0 18px 50px rgb(0 0 0 / .4); }
+  .hero .duo img + img { position: absolute; left: 12px; bottom: 12px; width: 34%; border: 3px solid #fff; border-radius: 10px; }
   .hero figcaption { margin-top: 8px; font-size: 13px; color: #a9c0d0; }
 
   /* sections */
@@ -88,10 +94,19 @@
   .feat h3 { font-size: 19px; margin-bottom: 6px; }
   .feat p { margin: 0 0 8px; color: var(--muted); }
   .feat ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 15px; }
-  .feat.wide { grid-column: 1 / -1; }
+  .feat details { font-size: 15px; }
+  .feat summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; color: var(--blue-d); font-weight: 700; }
+  .feat summary::before { content: "+"; font-size: 18px; }
+  .feat details[open] > summary::before { content: "\2212"; }
+  /* lists fold only on phones: wider screens show them open and drop the toggle (browsers without ::details-content keep the toggle) */
+  @media (min-width: 720px) { @supports selector(::details-content) {
+    .feat summary { display: none; }
+    .feat details::details-content { display: block; content-visibility: visible; }
+  } }
+  .pair { grid-column: 1 / -1; display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); }
   .feat.wide .phone { width: auto; height: 400px; aspect-ratio: auto; margin: 16px auto 0; border-radius: 22px; border: 6px solid var(--navy); }
   .feat.wide video.phone { height: 480px; max-width: 100%; aspect-ratio: 9 / 16; background: var(--navy); }
-  @media (min-width: 720px) { .feat.wide { flex-direction: row; align-items: center; gap: 8px; } .feat.wide .phone { margin: 18px 0 18px 24px; } .feat.wide .body { max-width: 560px; } }
+  @media (min-width: 720px) { .feat.wide { flex-direction: row; align-items: center; gap: 8px; } .feat.wide .phone { flex: none; margin: 18px 0 18px 24px; } .feat.wide video.phone { height: 400px; } }
   .renders { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
   .renders img { aspect-ratio: 4 / 3; }
   .note { margin-top: 18px; padding: 12px 16px; border-radius: 12px; background: #eaf2f7; color: #24404f; font-size: 15px; }
@@ -104,6 +119,13 @@
   .steps span { color: var(--muted); font-size: 15px; }
   .two { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
   .two ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+
+  /* what each plan needs */
+  .req { margin-top: 30px; }
+  .req > h3 { font-size: 22px; }
+  .req > p:not(.note) { margin: 6px 0 14px; color: var(--muted); max-width: 760px; }
+  .req h4 { margin: 0; font-size: 17px; line-height: 1.2; }
+  .req .must { border-left: 5px solid var(--blue); }
 
   /* faq */
   .faq { display: grid; gap: 10px; max-width: 860px; }
@@ -123,8 +145,9 @@
   @media (min-width: 760px) { .gallery { grid-template-columns: repeat(4, 1fr); } }
   .gallery figure { position: relative; margin: 0; border-radius: 12px; overflow: hidden; background: #dfe6ea; }
   .gallery figure:first-child { grid-column: span 2; grid-row: span 2; }
+  .gallery a { display: block; height: 100%; }
   .gallery img { width: 100%; height: 100%; aspect-ratio: 900 / 672; object-fit: cover; }
-  .gallery figcaption { position: absolute; left: 8px; bottom: 8px; padding: 2px 10px; border-radius: 999px; background: rgb(22 38 50 / .82); color: #fff; font-size: 13px; }
+  .gallery figcaption { position: absolute; left: 8px; bottom: 8px; padding: 2px 10px; border-radius: 999px; background: rgb(22 38 50 / .82); color: #fff; font-size: 13px; pointer-events: none; }
 
   /* plans */
   .plans { display: grid; gap: 16px; grid-template-columns: 1fr; align-items: start; }
@@ -136,6 +159,15 @@
   .plan .inc { margin-top: 14px; color: var(--ink); font-weight: 700; }
   .plan .tag { background: #eaf2f7; color: #24404f; }
   .plan.top-plan .tag { background: var(--orange); color: var(--orange-ink); }
+  .tabla { position: relative; margin-top: 20px; overflow-x: auto; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+  .tabla table { width: 100%; min-width: 270px; border-collapse: collapse; font-size: 15px; }
+  .tabla caption { padding: 14px 16px; text-align: left; font-size: 18px; font-weight: 750; }
+  .tabla th, .tabla td { padding: 9px 6px; border-top: 1px solid var(--line); text-align: center; }
+  .tabla th:first-child { padding-left: 16px; text-align: left; }
+  .tabla tbody th { font-weight: 400; }
+  .tabla tbody th[scope="rowgroup"] { background: #eaf2f7; color: #24404f; font-size: 13px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+  .tabla td { width: 3.6em; color: var(--blue-d); font-weight: 800; }
+  .tabla td.no { color: var(--muted); font-weight: 400; }
 
   /* disclaimers */
   .aviso { margin: 18px 0 0; padding: 12px 16px; border-radius: 12px; border: 1px solid #e3c08f; border-left: 5px solid var(--orange); background: #fff7ea; color: #4a3413; font-size: 15px; }
@@ -165,6 +197,7 @@
         <li><a href="#imagenes">Imágenes</a></li>
         <li><a href="#incluye">Qué incluye</a></li>
         <li><a href="#planes">Planes</a></li>
+        <li><a href="#necesito">Qué necesitamos</a></li>
         <li><a href="#preguntas">Preguntas</a></li>
         <li><a href="demo.html">Demo 3D</a></li>
       </ul>
@@ -178,15 +211,18 @@
       <div>
         <p class="kicker">Mucho más que un plano</p>
         <h1>Tu casa en 3D, antes de construirla</h1>
-        <p class="lead">Me pasás los planos y recibís un link con tu casa completa: en 3D sobre su terreno, con el sol real, imágenes realistas de cada ambiente, recorrido, medidas y las capas técnicas de electricidad, agua, calefacción, red, clima y energía solar. Se abre en el celular o en la compu.</p>
+        <p class="lead">Nos pasás los planos y recibís un link con tu casa completa: en 3D sobre su terreno, con el sol real, imágenes realistas de cada ambiente, recorrido, medidas y las capas técnicas de electricidad, agua, calefacción, red, clima y energía solar. Se abre en el celular o en la compu.</p>
         <div class="cta-row">
           <a class="btn btn-primary" href="demo.html">Ver la demo <span aria-hidden="true">›</span></a>
           <a class="btn btn-ghost" href="#planes">Ver los planes</a>
         </div>
       </div>
       <figure>
-        <img src="promo/hero-casa-hd.webp" width="1600" height="900" fetchpriority="high" alt="La casa de ejemplo en el visor, modo HD: el frente con la cochera, el acceso y las sierras de fondo, con la luz de la tarde.">
-        <figcaption>Captura del visor de ejemplo: una vivienda real.</figcaption>
+        <div class="duo">
+          <img src="renders/render-estar-1200.webp" srcset="renders/render-estar-900.webp 900w, renders/render-estar-1200.webp 1200w" sizes="(min-width: 900px) 640px, 100vw" width="1200" height="896" fetchpriority="high" alt="Imagen realista del estar de la casa de ejemplo: muro de TV revestido, sofá claro, lámpara circular y split en la pared.">
+          <img src="promo/terreno.webp" width="1200" height="675" alt="La misma casa en el visor 3D, vista desde arriba sobre su terreno.">
+        </div>
+        <figcaption>Una imagen realista del estar y, en el recuadro, el visor 3D de la misma casa de ejemplo: una vivienda real.</figcaption>
       </figure>
     </div>
   </div>
@@ -216,8 +252,11 @@
             <li><strong>Imágenes realistas de cada ambiente</strong>, de día y de noche.</li>
             <li><strong>Recorrido en primera persona</strong> y video del recorrido.</li>
             <li><strong>Medidas</strong> punto a punto, con dos clics.</li>
-            <li><strong>Capas técnicas orientativas:</strong> eléctrica, agua y sanitaria, losa radiante, red y Wi-Fi, clima y simulación térmica, energía solar y ventilación.</li>
+            <li><strong>Capas técnicas orientativas:</strong> eléctrica, agua y sanitaria, losa radiante, red y Wi-Fi, clima y simulación térmica con aires acondicionados y ventiladores, y energía solar.</li>
             <li>Se abre en el celular o en la compu, sin instalar nada, y se comparte con quien quieras.</li>
+            <li><strong>Compartís la vista exacta:</strong> el link abre la casa en el mismo punto y en el mismo modo que estás mirando, y cualquier vista se descarga como imagen.</li>
+            <li><strong>Comparás opciones:</strong> más de una propuesta de diseño por ambiente, la casa de día y de noche, luz cálida o fría.</li>
+            <li><strong>Una ficha por elemento:</strong> tocás un mueble, una abertura o una boca y ves sus medidas y sus datos.</li>
           </ul>
         </div>
       </div>
@@ -225,8 +264,14 @@
         <div class="card"><h3>Cómo se siente cada ambiente</h3><p>En un plano cuesta imaginar la escala, la luz y cómo entran los muebles. En 3D lo recorrés a la altura de tus ojos.</p></div>
         <div class="card"><h3>Dónde da el sol</h3><p>Qué ambientes reciben sol de tarde en verano, cuáles quedan fríos en invierno y dónde cae la sombra a cada hora.</p></div>
         <div class="card"><h3>Qué conversar con tus profesionales</h3><p>Dónde van las bocas, si el Wi-Fi llegaría a todos los ambientes, cómo se climatiza cada uno: llegás a la obra con las preguntas hechas.</p></div>
+        <div class="card"><h3>Detectás problemas antes de la obra</h3><p>Un mueble que no entra, una ventana que queda mal ubicada, un toma tapado por un placard: se ve en el 3D, mientras cambiarlo todavía es mover una línea en el plano.</p></div>
+        <div class="card"><h3>Lo entiende toda la familia</h3><p>No hace falta saber leer planos: cualquiera abre el link en su celular, recorre la casa y opina sobre lo que ve.</p></div>
+        <div class="card"><h3>Todas las instalaciones sobre la misma casa</h3><p>Electricidad, agua, calefacción, red, clima y solar sobre el mismo modelo: pasás de una a otra sin cambiar de lámina ni de archivo.</p></div>
+        <div class="card"><h3>La misma referencia para cada gremio</h3><p>Al electricista, al plomero, al carpintero o a quien te coloca los aires les mandás la misma casa, incluso la vista exacta de lo que querés consultar.</p></div>
+        <div class="card"><h3>Queda como registro</h3><p>Con la casa terminada, el visor sigue ahí: una referencia de dónde se previó cada cosa. Lo que finalmente se ejecutó lo confirma la documentación de obra.</p></div>
       </div>
       <p class="note">Las capas técnicas son estimaciones para orientarte, no un proyecto: mirá el <a href="#aviso">aviso legal</a>.</p>
+      <p class="cta-row"><a class="btn btn-primary" href="#planes">Ver los planes <span aria-hidden="true">›</span></a></p>
     </div>
   </section>
 
@@ -237,15 +282,15 @@
         <p>Lo que más se disfruta: ver cómo puede quedar cada ambiente de tu casa, amueblado y con su luz, antes de elegir una sola terminación. Estas son de la casa de ejemplo.</p>
       </div>
       <div class="gallery">
-        <figure><img src="renders/render-estar-1200.webp" srcset="renders/render-estar-900.webp 900w, renders/render-estar-1200.webp 1200w" sizes="(min-width: 760px) 560px, 100vw" width="1200" height="896" loading="lazy" decoding="async" alt="Imagen realista del estar: muro de TV revestido, sofá claro, lámpara circular y split en la pared."><figcaption>Estar</figcaption></figure>
-        <figure><img src="renders/render-cocina-900.webp" width="900" height="672" loading="lazy" decoding="async" alt="Imagen realista de la cocina: muebles de madera oscura, heladera, hornos empotrados y luz bajo las alacenas."><figcaption>Cocina</figcaption></figure>
-        <figure><img src="renders/render-comedor-900.webp" width="900" height="672" loading="lazy" decoding="async" alt="Imagen realista del comedor de día: mesa grande con sillas y ventanales al jardín."><figcaption>Comedor</figcaption></figure>
-        <figure><img src="renders/render-dormitorio-principal-900.webp" width="900" height="672" loading="lazy" decoding="async" alt="Imagen realista del dormitorio principal: cama, respaldo de madera con apliques y lámpara circular."><figcaption>Dormitorio</figcaption></figure>
-        <figure><img src="renders/render-bano-principal-3-900.webp" width="900" height="672" loading="lazy" decoding="async" alt="Imagen realista del baño principal: ducha con mampara de vidrio, nicho iluminado y espejo con luz."><figcaption>Baño</figcaption></figure>
-        <figure><img src="renders/render-vestidor-900.webp" width="900" height="672" loading="lazy" decoding="async" alt="Imagen realista del vestidor: placares con puertas de vidrio e iluminación interior a ambos lados."><figcaption>Vestidor</figcaption></figure>
-        <figure><img src="renders/render-lavadero-2-900.webp" width="900" height="672" loading="lazy" decoding="async" alt="Imagen realista del lavadero: mesada con bacha, lavarropas y tender."><figcaption>Lavadero</figcaption></figure>
-        <figure><img src="renders/render-quincho-2-900.webp" width="900" height="672" loading="lazy" decoding="async" alt="Imagen realista del quincho de día: mesa, asador y ventanal con vista a las sierras."><figcaption>Quincho</figcaption></figure>
-        <figure><img src="renders/render-quincho-3-900.webp" width="900" height="672" loading="lazy" decoding="async" alt="Imagen realista del quincho de noche: barra, asador encendido y vista abierta al paisaje."><figcaption>Quincho de noche</figcaption></figure>
+        <figure><a href="renders/render-estar-1200.webp"><img src="renders/render-estar-1200.webp" srcset="renders/render-estar-900.webp 900w, renders/render-estar-1200.webp 1200w" sizes="(min-width: 760px) 560px, 100vw" width="1200" height="896" loading="lazy" decoding="async" alt="Imagen realista del estar: muro de TV revestido, sofá claro, lámpara circular y split en la pared."></a><figcaption>Estar</figcaption></figure>
+        <figure><a href="renders/render-cocina-1200.webp"><img src="renders/render-cocina-900.webp" width="900" height="672" loading="lazy" decoding="async" alt="Imagen realista de la cocina: muebles de madera oscura, heladera, hornos empotrados y luz bajo las alacenas."></a><figcaption>Cocina</figcaption></figure>
+        <figure><a href="renders/render-comedor-1200.webp"><img src="renders/render-comedor-900.webp" width="900" height="672" loading="lazy" decoding="async" alt="Imagen realista del comedor de día: mesa grande con sillas y ventanales al jardín."></a><figcaption>Comedor</figcaption></figure>
+        <figure><a href="renders/render-dormitorio-principal-1200.webp"><img src="renders/render-dormitorio-principal-900.webp" width="900" height="672" loading="lazy" decoding="async" alt="Imagen realista del dormitorio principal: cama, respaldo de madera con apliques y lámpara circular."></a><figcaption>Dormitorio</figcaption></figure>
+        <figure><a href="renders/render-bano-principal-3-1200.webp"><img src="renders/render-bano-principal-3-900.webp" width="900" height="672" loading="lazy" decoding="async" alt="Imagen realista del baño principal: ducha con mampara de vidrio, nicho iluminado y espejo con luz."></a><figcaption>Baño</figcaption></figure>
+        <figure><a href="renders/render-vestidor-1200.webp"><img src="renders/render-vestidor-900.webp" width="900" height="672" loading="lazy" decoding="async" alt="Imagen realista del vestidor: placares con puertas de vidrio e iluminación interior a ambos lados."></a><figcaption>Vestidor</figcaption></figure>
+        <figure><a href="renders/render-lavadero-2-1200.webp"><img src="renders/render-lavadero-2-900.webp" width="900" height="672" loading="lazy" decoding="async" alt="Imagen realista del lavadero: mesada con bacha, lavarropas y tender."></a><figcaption>Lavadero</figcaption></figure>
+        <figure><a href="renders/render-quincho-2-1200.webp"><img src="renders/render-quincho-2-900.webp" width="900" height="672" loading="lazy" decoding="async" alt="Imagen realista del quincho de día: mesa, asador y ventanal con vista a las sierras."></a><figcaption>Quincho</figcaption></figure>
+        <figure><a href="renders/render-quincho-3-1200.webp"><img src="renders/render-quincho-3-900.webp" width="900" height="672" loading="lazy" decoding="async" alt="Imagen realista del quincho de noche: barra, asador encendido y vista abierta al paisaje."></a><figcaption>Quincho de noche</figcaption></figure>
       </div>
       <p class="note">Las imágenes son ilustrativas: muebles, colores y terminaciones son una propuesta de diseño y pueden diferir de la obra. En la <a href="demo.html">demo</a> está la galería completa, y desde cada imagen se salta a ese ambiente en 3D.</p>
     </div>
@@ -259,28 +304,34 @@
       </div>
       <div class="feats">
         <article class="feat">
-          <img src="promo/terreno.webp" width="1200" height="675" loading="lazy" decoding="async" alt="Vista aérea: la casa sobre el relieve real del lote, con la foto aérea calzada, árboles y casas vecinas.">
+          <img src="promo/terreno.webp" width="1200" height="675" loading="lazy" decoding="async" alt="Vista aérea en el visor: la casa sobre el relieve del lote, con pasto, arbustos y árboles alrededor, los canteros del frente y los paneles solares en el techo.">
           <div class="body">
             <h3>Terreno y entorno real</h3>
             <p>La casa se apoya sobre el relieve del relevamiento de tu terreno, no sobre un piso plano.</p>
-            <ul>
-              <li>Relieve armado con los puntos y curvas de nivel del relevamiento.</li>
-              <li>Foto aérea calzada, casas vecinas, árboles y postes en su lugar. En la demo pública el entorno se reemplazó por un suelo genérico, para no mostrar dónde queda la casa.</li>
-              <li>Rampa y desniveles con su pendiente real.</li>
-            </ul>
+            <details>
+              <summary>Ver el detalle</summary>
+              <ul>
+                <li>Relieve armado con los puntos y curvas de nivel del relevamiento.</li>
+                <li>Foto aérea calzada, casas vecinas, árboles y postes en su lugar. En la demo pública el entorno se reemplazó por un suelo genérico, para no mostrar dónde queda la casa.</li>
+                <li>Rampa y desniveles con su pendiente real.</li>
+              </ul>
+            </details>
           </div>
         </article>
         <article class="feat">
-          <img src="promo/noche.webp" width="1200" height="675" loading="lazy" decoding="async" alt="La casa de ejemplo de noche, con la iluminación exterior encendida y las ventanas de las casas vecinas iluminadas.">
+          <img src="promo/noche.webp" width="1200" height="675" loading="lazy" decoding="async" alt="La casa de ejemplo de noche, vista desde arriba: apliques en las paredes, balizas a los lados del sendero y un ventanal con la luz interior encendida.">
           <div class="body">
             <h3>Sol y sombras, luz y noche</h3>
             <p>El sol sale y se pone donde corresponde para tu terreno.</p>
-            <ul>
-              <li>Elegís la fecha y la hora y ves dónde da el sol y dónde cae la sombra, con norte verdadero.</li>
-              <li>Luz natural interior según la orientación de cada ventana.</li>
-              <li>Modo noche con la iluminación exterior propuesta.</li>
-              <li>Luces por ambiente, cálidas o frías, con potencia y consumo estimados.</li>
-            </ul>
+            <details>
+              <summary>Ver el detalle</summary>
+              <ul>
+                <li>Elegís la fecha y la hora y ves dónde da el sol y dónde cae la sombra, con norte verdadero.</li>
+                <li>Luz natural interior según la orientación de cada ventana.</li>
+                <li>Modo noche con la iluminación exterior propuesta.</li>
+                <li>Luces por ambiente, cálidas o frías, con potencia y consumo estimados.</li>
+              </ul>
+            </details>
           </div>
         </article>
         <article class="feat">
@@ -288,11 +339,14 @@
           <div class="body">
             <h3>Del plano al 3D, con medidas</h3>
             <p>El plano aprobado queda como piso y los muros se levantan encima, con las aberturas en su lugar.</p>
-            <ul>
-              <li>Medidas libres y superficie de cada ambiente.</li>
-              <li>Etiquetas de aberturas con tipo y tamaño.</li>
-              <li>Las medidas salen de tus planos: sirven para orientarte, no para fabricar ni construir a medida sin verificar.</li>
-            </ul>
+            <details>
+              <summary>Ver el detalle</summary>
+              <ul>
+                <li>Medidas libres y superficie de cada ambiente.</li>
+                <li>Etiquetas de aberturas con tipo y tamaño.</li>
+                <li>Las medidas salen de tus planos: sirven para orientarte, no para fabricar ni construir a medida sin verificar.</li>
+              </ul>
+            </details>
           </div>
         </article>
         <article class="feat">
@@ -300,11 +354,14 @@
           <div class="body">
             <h3>Medí lo que quieras</h3>
             <p>Medí cualquier cosa punto a punto, con las medidas del modelo según planos.</p>
-            <ul>
-              <li>Ancho de un ambiente, una ventana o la altura del techo, con dos clics o dos toques.</li>
-              <li>Se engancha a esquinas y bordes; muestra el tramo horizontal y la diferencia de altura.</li>
-              <li>Son medidas del modelo, orientativas: antes de comprar o fabricar algo a medida, verificá en los planos y en obra.</li>
-            </ul>
+            <details>
+              <summary>Ver el detalle</summary>
+              <ul>
+                <li>Ancho de un ambiente, una ventana o la altura del techo, con dos clics o dos toques.</li>
+                <li>Se engancha a esquinas y bordes; muestra el tramo horizontal y la diferencia de altura.</li>
+                <li>Son medidas del modelo, orientativas: antes de comprar o fabricar algo a medida, verificá en los planos y en obra.</li>
+              </ul>
+            </details>
           </div>
         </article>
         <article class="feat">
@@ -312,12 +369,15 @@
           <div class="body">
             <h3>Recorrido 3D y vistas</h3>
             <p>Entrás a cada ambiente y mirás alrededor como si estuvieras parado ahí.</p>
-            <ul>
-              <li>Modos Plano, Realista y HD (texturas fotográficas y cielo real).</li>
-              <li>Cámara orbital, 1ª persona 360° y caminata con teclado o con el dedo.</li>
-              <li>Clic en cualquier elemento: ficha con ancho, alto, profundidad y nivel.</li>
-              <li>Paredes sólidas, transparentes u ocultas; techo y etiquetas a elección.</li>
-            </ul>
+            <details>
+              <summary>Ver el detalle</summary>
+              <ul>
+                <li>Modos Plano, Realista y HD (texturas fotográficas y cielo real).</li>
+                <li>Cámara orbital, 1ª persona 360° y caminata con teclado o con el dedo.</li>
+                <li>Clic en cualquier elemento: ficha con ancho, alto, profundidad y nivel.</li>
+                <li>Paredes sólidas, transparentes u ocultas; techo y etiquetas a elección.</li>
+              </ul>
+            </details>
           </div>
         </article>
         <article class="feat">
@@ -329,14 +389,18 @@
           <div class="body">
             <h3>Interiores e imágenes realistas</h3>
             <p>Interiores amueblados en el 3D y una galería de imágenes realistas para decidir terminaciones.</p>
-            <ul>
-              <li>Imágenes de cada ambiente de tu casa, con más de una propuesta de diseño para comparar.</li>
-              <li>Vistas de día, de noche o de detalle.</li>
-              <li>Desde cada imagen, un botón te lleva a ese ambiente en 3D.</li>
-              <li>Son ilustrativas: muebles, colores y terminaciones son una propuesta.</li>
-            </ul>
+            <details>
+              <summary>Ver el detalle</summary>
+              <ul>
+                <li>Imágenes de cada ambiente de tu casa, con más de una propuesta de diseño para comparar.</li>
+                <li>Vistas de día, de noche o de detalle.</li>
+                <li>Desde cada imagen, un botón te lleva a ese ambiente en 3D.</li>
+                <li>Son ilustrativas: muebles, colores y terminaciones son una propuesta.</li>
+              </ul>
+            </details>
           </div>
         </article>
+        <div class="pair">
         <article class="feat wide">
           <video class="phone" controls muted playsinline preload="none" poster="promo/tour-poster.jpg" width="720" height="1280" aria-label="Video del recorrido automático de la casa de ejemplo, con los textos en pantalla.">
             <source src="promo/tour.mp4" type="video/mp4">
@@ -345,11 +409,14 @@
           <div class="body">
             <h3>Recorrido automático y video</h3>
             <p>El visor se recorre solo: una visita guiada con textos, para mostrar en una pantalla o compartir como video.</p>
-            <ul>
-              <li>Exterior, caminata por adentro, sol, instalaciones, clima y energía solar en una sola pasada.</li>
-              <li>Versión horizontal y versiones verticales para redes.</li>
-              <li>Video MP4 listo para mandar, con los textos también como subtítulos.</li>
-            </ul>
+            <details>
+              <summary>Ver el detalle</summary>
+              <ul>
+                <li>Exterior, caminata por adentro, sol, instalaciones, clima y energía solar en una sola pasada.</li>
+                <li>Versión horizontal y versiones verticales para redes.</li>
+                <li>Video MP4 listo para mandar, con los textos ya incluidos en la imagen.</li>
+              </ul>
+            </details>
           </div>
         </article>
         <article class="feat wide">
@@ -357,13 +424,17 @@
           <div class="body">
             <h3>En cualquier dispositivo</h3>
             <p>Es una página web: se abre con un link, sin instalar nada.</p>
-            <ul>
-              <li>Calidad gráfica automática según el celular, la tablet o la compu.</li>
-              <li>En el celular: un dedo gira, dos dedos caminan o hacen zoom.</li>
-              <li>Recuerda tu última vista.</li>
-            </ul>
+            <details>
+              <summary>Ver el detalle</summary>
+              <ul>
+                <li>Calidad gráfica automática según el celular, la tablet o la compu.</li>
+                <li>En el celular: un dedo gira, dos dedos caminan o hacen zoom.</li>
+                <li>Recuerda tu última vista.</li>
+              </ul>
+            </details>
           </div>
         </article>
+        </div>
       </div>
     </div>
   </section>
@@ -374,18 +445,21 @@
         <h2 id="capas-t">Las capas técnicas</h2>
         <p>Lo que casi nunca se ve antes de la obra: las instalaciones de tu casa dibujadas sobre el 3D, una capa por vez, con una ficha por elemento y los supuestos a la vista.</p>
       </div>
-      <p class="aviso"><strong>Estimaciones orientativas, no un proyecto.</strong> Todo lo técnico del visor (eléctrica, agua y sanitaria, calefacción, clima, solar, red, medidas, costos y consumos) es siempre una estimación: puede tener errores u omisiones, no es un proyecto ni un cálculo certificado y no reemplaza a profesionales matriculados ni las aprobaciones municipales o de las empresas de servicios. No construyas, compres ni contrates nada en base a esto sin que un profesional lo verifique. <a href="#aviso">Leé el aviso legal completo</a>.</p>
+      <p class="aviso"><strong>Estimaciones orientativas, no un proyecto.</strong> Todo lo técnico del visor (eléctrica, agua y sanitaria, calefacción, clima, solar, red, medidas y consumos) es siempre una estimación: puede tener errores u omisiones, no es un proyecto ni un cálculo certificado y no reemplaza a profesionales matriculados ni las aprobaciones municipales o de las empresas de servicios. No construyas, compres ni contrates nada en base a esto sin que un profesional lo verifique. <a href="#aviso">Leé el aviso legal completo</a>.</p>
       <div class="feats">
         <article class="feat">
           <img src="promo/electrica.webp" width="1200" height="750" loading="lazy" decoding="async" alt="Plano eléctrico sobre la planta: tableros, tomas, llaves y circuitos de aire marcados en cada ambiente, con el panel de capas y el cuadro de circuitos.">
           <div class="body">
             <h3>Plano eléctrico</h3>
             <p>Todas las bocas y circuitos de tu casa: cada boca en su lugar, con su altura, su circuito y su uso.</p>
-            <ul>
-              <li>Tableros, tomas, llaves, aires y cajas de techo, en capas que se prenden y apagan.</li>
-              <li>Tableros con su cuadro de circuitos: sección de cable y protección estimadas.</li>
-              <li>Vista de alturas en 3D: cada boca a su altura real sobre el piso.</li>
-            </ul>
+            <details>
+              <summary>Ver el detalle</summary>
+              <ul>
+                <li>Tableros, tomas, llaves, aires y cajas de techo, en capas que se prenden y apagan.</li>
+                <li>Tableros con su cuadro de circuitos: sección de cable y protección estimadas.</li>
+                <li>Vista de alturas en 3D: cada boca a su altura real sobre el piso.</li>
+              </ul>
+            </details>
           </div>
         </article>
         <article class="feat">
@@ -393,12 +467,15 @@
           <div class="body">
             <h3>Agua, sanitaria y losa radiante</h3>
             <p>Agua, cloaca, pluvial y calefacción por losa radiante dibujados en 3D, con chequeos orientativos.</p>
-            <ul>
-              <li>Agua fría y caliente, reserva y bomba, con ubicaciones alternativas para comparar.</li>
-              <li>Estimación de la bomba hasta la ducha más lejana.</li>
-              <li>Cloaca con chequeo de pendiente, ventilaciones y pluvial.</li>
-              <li>Losa radiante: los circuitos de cada ambiente, los colectores y la caldera.</li>
-            </ul>
+            <details>
+              <summary>Ver el detalle</summary>
+              <ul>
+                <li>Agua fría y caliente, reserva y bomba, con ubicaciones alternativas para comparar.</li>
+                <li>Estimación de la bomba hasta la ducha más lejana.</li>
+                <li>Cloaca con chequeo de pendiente, ventilaciones y pluvial.</li>
+                <li>Losa radiante: los circuitos de cada ambiente, los colectores y la caldera.</li>
+              </ul>
+            </details>
           </div>
         </article>
         <article class="feat">
@@ -406,24 +483,30 @@
           <div class="body">
             <h3>Red y Wi-Fi</h3>
             <p>Un plano aparte para la red: los puntos de red de tu casa y dónde conviene ubicar el router.</p>
-            <ul>
-              <li>Recorrido de las cañerías y bajada de la conexión desde la calle hasta el router.</li>
-              <li>Cobertura Wi-Fi estimada ambiente por ambiente, que tiene en cuenta los muros.</li>
-              <li>Con o sin un segundo punto de acceso, para comparar la señal.</li>
-            </ul>
+            <details>
+              <summary>Ver el detalle</summary>
+              <ul>
+                <li>Recorrido de las cañerías y bajada de la conexión desde la calle hasta el router.</li>
+                <li>Cobertura Wi-Fi estimada ambiente por ambiente, que tiene en cuenta los muros.</li>
+                <li>Con o sin un segundo punto de acceso, para comparar la señal.</li>
+              </ul>
+            </details>
           </div>
         </article>
         <article class="feat">
           <img src="promo/clima.webp" width="1200" height="750" loading="lazy" decoding="async" alt="Simulación térmica: mapa de temperaturas sobre el piso de cada ambiente, flujo de los aires y panel de control de los splits.">
           <div class="body">
-            <h3>Clima, simulación térmica y ventilación</h3>
+            <h3>Clima: aires acondicionados y ventiladores</h3>
             <p>La temperatura de cada ambiente, a la hora que elijas, en verano o en invierno, con mapa de colores, flujo de aire y el efecto de abrir o cerrar puertas.</p>
-            <ul>
-              <li>Envolvente estimada con los materiales de tu casa, siguiendo el método de las normas IRAM de aislación térmica.</li>
-              <li>Ventanas y piso según métodos ISO, con datos climáticos oficiales de tu zona.</li>
-              <li>Cada equipo de aire con su control, escenas, puertas abiertas o cerradas, ventilación y diagnóstico.</li>
-              <li>Invierno: la calefacción de tu casa (por ejemplo, losa radiante), con una estimación de la potencia necesaria.</li>
-            </ul>
+            <details>
+              <summary>Ver el detalle</summary>
+              <ul>
+                <li>Envolvente estimada con los materiales de tu casa, siguiendo el método de las normas IRAM de aislación térmica.</li>
+                <li>Ventanas y piso según métodos ISO, con datos climáticos oficiales de tu zona.</li>
+                <li>Cada aire acondicionado con su control, escenas y diagnóstico; ventiladores de techo con su flujo de aire; puertas abiertas o cerradas.</li>
+                <li>Invierno: la calefacción de tu casa (por ejemplo, losa radiante), con una estimación de la potencia necesaria.</li>
+              </ul>
+            </details>
           </div>
         </article>
         <article class="feat">
@@ -431,12 +514,15 @@
           <div class="body">
             <h3>Energía solar</h3>
             <p>Paneles sobre tu techo real, con sus sombras y números estimados.</p>
-            <ul>
-              <li>Distintas cantidades de paneles para comparar, según tu techo.</li>
-              <li>Generación estimada mes a mes, con datos horarios de radiación de tu zona.</li>
-              <li>Consumo de la casa y batería, con o sin inyección a la red; el sobrante puede calentar el agua.</li>
-              <li>Ahorro estimado por mes con los supuestos a la vista; con los precios de tus equipos, también una estimación del repago.</li>
-            </ul>
+            <details>
+              <summary>Ver el detalle</summary>
+              <ul>
+                <li>Distintas cantidades de paneles para comparar, según tu techo.</li>
+                <li>Generación estimada mes a mes, con datos horarios de radiación de tu zona.</li>
+                <li>Consumo de la casa y batería, con o sin inyección a la red; el sobrante puede calentar el agua.</li>
+                <li>Qué parte del consumo cubrirían los paneles y cuánta energía se aprovecha, con los supuestos a la vista.</li>
+              </ul>
+            </details>
           </div>
         </article>
       </div>
@@ -447,7 +533,7 @@
     <div class="wrap">
       <div class="sec-head">
         <h2 id="planes-t">Tres planes</h2>
-        <p>Cada plan incluye todo lo del anterior. El precio depende del plan y de tu casa.</p>
+        <p>Premium incluye todo lo de Plus, y Plus incluye todo lo de Base. El precio depende del plan y de tu casa.</p>
       </div>
       <div class="plans">
         <div class="plan top-plan">
@@ -461,24 +547,24 @@
             <li>Red y cobertura Wi-Fi.</li>
             <li>Clima y simulación térmica.</li>
             <li>Energía solar.</li>
-            <li>Ventilación.</li>
+            <li>Aires acondicionados y ventiladores.</li>
           </ul>
         </div>
         <div class="plan">
           <span class="tag">El que más se disfruta</span>
           <h3>Plus</h3>
           <p>La casa por dentro, como si ya estuviera hecha.</p>
-          <p class="inc">Todo lo de Básico, más:</p>
+          <p class="inc">Todo lo de Base, más:</p>
           <ul>
             <li>Interiores amueblados.</li>
             <li>Imágenes realistas de cada ambiente.</li>
             <li>Recorrido en primera persona.</li>
-            <li>Video del recorrido.</li>
+            <li>Video del recorrido (sin las capas técnicas, que son de Premium).</li>
           </ul>
         </div>
         <div class="plan">
           <span class="tag">Para empezar</span>
-          <h3>Básico</h3>
+          <h3>Base</h3>
           <p>La casa en su lugar, con su sol.</p>
           <p class="inc">Incluye:</p>
           <ul>
@@ -489,7 +575,40 @@
           </ul>
         </div>
       </div>
-      <p class="aviso"><strong>Estimaciones orientativas, no un proyecto.</strong> Todo lo técnico del visor (eléctrica, agua y sanitaria, calefacción, clima, solar, red, medidas, costos y consumos) es siempre una estimación: puede tener errores u omisiones, no es un proyecto ni un cálculo certificado y no reemplaza a profesionales matriculados ni las aprobaciones municipales o de las empresas de servicios. No construyas, compres ni contrates nada en base a esto sin que un profesional lo verifique. <a href="#aviso">Leé el aviso legal completo</a>.</p>
+      <div class="tabla" role="region" aria-labelledby="cmp-t" tabindex="0">
+        <table>
+          <caption id="cmp-t">Qué trae cada plan</caption>
+          <thead><tr><th scope="col">Incluye</th><th scope="col">Base</th><th scope="col">Plus</th><th scope="col">Premium</th></tr></thead>
+          <tbody>
+            <tr><th colspan="4" scope="rowgroup">La casa y su terreno</th></tr>
+            <tr><th scope="row">La casa en 3D sobre su terreno</th><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td></tr>
+            <tr><th scope="row">Relieve real del terreno, si hay relevamiento</th><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td></tr>
+            <tr><th scope="row">Sol y sombras por fecha y hora</th><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td></tr>
+            <tr><th scope="row">Modo noche con la iluminación exterior</th><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td></tr>
+            <tr><th scope="row">Modo HD: texturas fotográficas y cielo real</th><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td></tr>
+            <tr><th scope="row">Medidas punto a punto</th><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td></tr>
+            <tr><th scope="row">Link para compartir, con la vista exacta, y descarga de la vista como imagen</th><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td></tr>
+          </tbody>
+          <tbody>
+            <tr><th colspan="4" scope="rowgroup">Interiores</th></tr>
+            <tr><th scope="row">Interiores amueblados</th><td class="no"><span aria-hidden="true">–</span><span class="vh">No incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td></tr>
+            <tr><th scope="row">Luces por ambiente, cálidas o frías</th><td class="no"><span aria-hidden="true">–</span><span class="vh">No incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td></tr>
+            <tr><th scope="row">Galería de imágenes realistas</th><td class="no"><span aria-hidden="true">–</span><span class="vh">No incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td></tr>
+            <tr><th scope="row">Recorrido en primera persona</th><td class="no"><span aria-hidden="true">–</span><span class="vh">No incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td></tr>
+            <tr><th scope="row">Video del recorrido (en Plus, sin las capas técnicas)</th><td class="no"><span aria-hidden="true">–</span><span class="vh">No incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td></tr>
+          </tbody>
+          <tbody>
+            <tr><th colspan="4" scope="rowgroup">Capas técnicas orientativas</th></tr>
+            <tr><th scope="row">Plano eléctrico</th><td class="no"><span aria-hidden="true">–</span><span class="vh">No incluido</span></td><td class="no"><span aria-hidden="true">–</span><span class="vh">No incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td></tr>
+            <tr><th scope="row">Agua, sanitaria y losa radiante</th><td class="no"><span aria-hidden="true">–</span><span class="vh">No incluido</span></td><td class="no"><span aria-hidden="true">–</span><span class="vh">No incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td></tr>
+            <tr><th scope="row">Red y cobertura Wi-Fi</th><td class="no"><span aria-hidden="true">–</span><span class="vh">No incluido</span></td><td class="no"><span aria-hidden="true">–</span><span class="vh">No incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td></tr>
+            <tr><th scope="row">Clima: simulación térmica, aires acondicionados y ventiladores</th><td class="no"><span aria-hidden="true">–</span><span class="vh">No incluido</span></td><td class="no"><span aria-hidden="true">–</span><span class="vh">No incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td></tr>
+            <tr><th scope="row">Energía solar</th><td class="no"><span aria-hidden="true">–</span><span class="vh">No incluido</span></td><td class="no"><span aria-hidden="true">–</span><span class="vh">No incluido</span></td><td><span aria-hidden="true">✓</span><span class="vh">Incluido</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Cada plan pide documentación distinta: mirá <a href="#necesito">qué necesitamos de vos</a>, plan por plan.</p>
+      <p class="aviso"><strong>Las capas técnicas son estimaciones orientativas, no un proyecto.</strong> <a href="#aviso">Leé el aviso legal</a>.</p>
     </div>
   </section>
 
@@ -499,23 +618,17 @@
         <h2 id="como-t">Cómo funciona</h2>
       </div>
       <ol class="steps">
-        <li><strong>Me pasás la documentación</strong><span>Planos, relevamiento y lo que tengas de tu casa.</span></li>
-        <li><strong>Armo el modelo</strong><span>Con las medidas del plano y el terreno real.</span></li>
-        <li><strong>Primera revisión</strong><span>Te mando un link para recorrerlo y marcar cambios.</span></li>
-        <li><strong>Sumo el resto</strong><span>Según tu plan: interiores, imágenes realistas, recorrido y capas técnicas.</span></li>
+        <li><strong>Nos pasás la documentación</strong><span>Planos, relevamiento y lo que tengas de tu casa.</span></li>
+        <li><strong>Armamos el modelo</strong><span>Con las medidas del plano y el terreno real.</span></li>
+        <li><strong>Primera revisión</strong><span>Te mandamos un link para recorrerlo y marcar cambios.</span></li>
+        <li><strong>Sumamos el resto</strong><span>Según tu plan: interiores, imágenes realistas, recorrido y capas técnicas.</span></li>
         <li><strong>Entrega</strong><span>El link final a tu visor, con todo lo que incluye tu plan.</span></li>
       </ol>
       <div class="two" style="margin-top: 22px">
         <div class="card">
-          <h3>Qué necesito de tu casa</h3>
-          <ul>
-            <li>Planos en PDF o DWG: planta, cortes, vistas y planta de techos.</li>
-            <li>Planilla de aberturas (medidas, vidrio y perfil).</li>
-            <li>Relevamiento topográfico del terreno.</li>
-            <li>Modelo de SketchUp, si existe.</li>
-            <li>Presupuestos o contratos con los materiales de muros, techo y aislaciones.</li>
-            <li>Fotos del terreno y del entorno, y la ubicación del lote.</li>
-          </ul>
+          <h3>Qué documentación hace falta</h3>
+          <p>Depende del plan: para Base alcanza con los planos de arquitectura y la localidad; Plus suma muebles y terminaciones; Premium, los datos de las instalaciones.</p>
+          <p style="margin-top: 10px"><a href="#necesito">Mirá la lista completa, plan por plan</a>.</p>
         </div>
         <div class="card">
           <h3>Para qué sirve cada cosa</h3>
@@ -531,6 +644,103 @@
     </div>
   </section>
 
+  <section id="necesito" aria-labelledby="necesito-t">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="necesito-t">Qué necesitamos de vos</h2>
+        <p>Cuanto mejor es la documentación, más fiel queda el visor. La lista va plan por plan: cada plan necesita todo lo del anterior, más lo suyo. Con lo imprescindible se arranca; lo recomendable mejora el resultado.</p>
+      </div>
+
+      <div class="req">
+        <h3>Plan Base</h3>
+        <p>Para armar la casa en 3D sobre su terreno, con el sol y las medidas.</p>
+        <div class="two">
+          <div class="card must">
+            <h4>Imprescindible</h4>
+            <ul>
+              <li><strong>Planos de arquitectura en formato vectorial:</strong> DWG o DXF, o un PDF exportado directamente del programa de dibujo (no escaneado ni fotografiado). El plano municipal aprobado, en ese PDF, sirve.</li>
+              <li><strong>Planta</strong> a escala (1:100 o 1:50), con cotas y el nombre de cada ambiente.</li>
+              <li><strong>Cortes y vistas</strong> con las alturas: cielorrasos, techos, dinteles y antepechos.</li>
+              <li><strong>Planilla de aberturas:</strong> tipo de cada puerta y ventana, ancho, alto y antepecho.</li>
+              <li><strong>Planta de techos:</strong> contorno, pendientes y aleros.</li>
+              <li><strong>La casa en el lote:</strong> medidas del terreno y retiros a cada límite.</li>
+              <li><strong>Orientación:</strong> el norte marcado en el plano.</li>
+              <li><strong>Localidad:</strong> alcanza con la ciudad; se usa para el recorrido del sol y los datos del clima.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4>Recomendable (mejora el resultado)</h4>
+            <ul>
+              <li><strong>Relevamiento topográfico</strong> o plano de mensura con curvas de nivel o cotas del terreno. Lo ideal es el archivo del agrimensor en DWG o DXF, con los puntos y sus niveles; también sirve en PDF vectorial.</li>
+              <li><strong>Modelo de SketchUp (SKP)</strong>, si existe: referencia de volúmenes, alturas y terminaciones.</li>
+              <li><strong>Fotos del terreno y del entorno</strong> (JPG o PNG): frente, fondo, laterales y las vistas que te importan.</li>
+              <li><strong>Una foto aérea o captura del mapa</strong> con las esquinas del lote marcadas, si querés el entorno real: calle, casas vecinas y árboles.</li>
+              <li><strong>Exterior:</strong> revestimientos de fachada, color de las carpinterías, tipo de cubierta, veredas y solados.</li>
+              <li><strong>Lo que ya hay en el terreno:</strong> árboles, piedras, postes y construcciones que se conservan.</li>
+            </ul>
+          </div>
+        </div>
+        <p class="note"><strong>¿Solo tenés un PDF escaneado, una foto del plano o un croquis a mano?</strong> Se puede: lleva más trabajo y el resultado es menos preciso, porque las medidas salen de las cotas escritas y no del dibujo. <strong>¿No hay relevamiento?</strong> El terreno se asume plano.</p>
+      </div>
+
+      <div class="req">
+        <h3>Plan Plus</h3>
+        <p>Todo lo de Base, más lo que hace falta para los interiores amueblados, las imágenes realistas, el recorrido y el video.</p>
+        <div class="two">
+          <div class="card must">
+            <h4>Imprescindible</h4>
+            <ul>
+              <li><strong>Muebles por ambiente:</strong> un layout sobre la planta o una lista simple (cama y su tamaño, mesa y cantidad de sillas, sillones, escritorios, placares).</li>
+              <li><strong>Terminaciones:</strong> pisos, revestimientos, colores de paredes, carpinterías y mesadas. Si todavía no están elegidas, alcanza con el estilo: se arma una propuesta.</li>
+              <li><strong>Referencias de estilo:</strong> fotos, capturas, un tablero de imágenes o páginas de un catálogo de lo que te gusta (y de lo que no).</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4>Recomendable (mejora el resultado)</h4>
+            <ul>
+              <li><strong>Plano de cocina y de placares</strong>, si existe: el PDF o la imagen del mueblero.</li>
+              <li><strong>Artefactos y electrodomésticos con sus medidas:</strong> heladera, horno, anafe, lavarropas, televisores (modelo, o ancho, alto y profundidad).</li>
+              <li><strong>Artefactos sanitarios y griferías</strong> ya elegidos.</li>
+              <li><strong>Iluminación deseada:</strong> colgantes, embutidos, apliques o tiras por ambiente, y si la preferís cálida o fría.</li>
+              <li><strong>Muebles que ya tenés</strong> y querés conservar: una foto y sus medidas.</li>
+              <li><strong>Qué ambientes y qué vistas te importan más</strong> para las imágenes: de día, de noche o de detalle.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="req">
+        <h3>Plan Premium</h3>
+        <p>Todo lo de Plus, más los datos de cada capa técnica. Si una capa no tiene sus datos, se arma con supuestos que quedan a la vista.</p>
+        <div class="two">
+          <div class="card must">
+            <h4>Imprescindible</h4>
+            <ul>
+              <li><strong>Eléctrica:</strong> tipo de suministro (monofásico o trifásico) y potencia contratada o prevista; ubicación del pilar o medidor y del tablero; lista de equipos grandes con su potencia (aires, horno, anafe, termotanque, bomba, caldera).</li>
+              <li><strong>Agua y sanitaria:</strong> dónde está la conexión de agua; si hay cloaca o va a pozo, y dónde; tanque o cisterna previstos; tipo de agua caliente (termotanque, calefón o caldera); calefacción prevista (losa radiante, radiadores o solo aires).</li>
+              <li><strong>Clima:</strong> detalle constructivo de muros, techo y piso (capas, materiales y espesores, con sus aislaciones); tipo de vidrio y de carpintería; aires acondicionados y ventiladores previstos, ambiente por ambiente.</li>
+              <li><strong>Solar:</strong> qué parte del techo está disponible para paneles y tu preferencia: con o sin inyección a la red, con o sin batería.</li>
+              <li><strong>Red:</strong> tipo de conexión a internet (fibra, cable o inalámbrica) y por dónde entra a la casa; puestos de trabajo, televisores y cámaras.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4>Recomendable (mejora el resultado)</h4>
+            <ul>
+              <li><strong>Planos de instalaciones</strong>, si existen (eléctrico, sanitario, calefacción), en DWG, DXF o PDF: la capa parte de ellos en vez de proponer un trazado.</li>
+              <li><strong>Consumo eléctrico esperado</strong> o facturas anteriores: solo los kWh de cada mes, sin importes.</li>
+              <li><strong>Fichas técnicas</strong> de los equipos ya elegidos: aires, caldera, paneles, inversor, bomba.</li>
+              <li><strong>Cómo se va a usar la casa:</strong> cuántas personas, horarios y si alguien trabaja desde ahí.</li>
+              <li><strong>Contratos o presupuestos de proveedores</strong> (constructora, aberturas, aislaciones), solo como referencia técnica de materiales: los datos personales y los precios no se usan ni se publican, y los podés tachar antes de mandarlos.</li>
+            </ul>
+          </div>
+        </div>
+        <p class="note">Con todos estos datos, las capas técnicas siguen siendo estimaciones para orientarte, no un proyecto: mirá el <a href="#aviso">aviso legal</a>.</p>
+      </div>
+
+      <p class="aviso"><strong>No hace falta tener todo.</strong> Con lo imprescindible se arranca, y lo que falte se consulta: nunca se inventa un dato, y lo que se estima queda marcado como supuesto. Tus planos y tus datos se usan solo para armar tu visor: mirá <a href="#privacidad">qué pasa con tus planos y tus datos</a>.</p>
+    </div>
+  </section>
+
   <section id="preguntas" aria-labelledby="preguntas-t">
     <div class="wrap">
       <div class="sec-head">
@@ -539,11 +749,23 @@
       <div class="faq">
         <details>
           <summary>¿Qué tengo que instalar para verlo?</summary>
-          <p>Nada. Es una página web: se abre con un link en un navegador actualizado (Chrome, Edge o Firefox, por ejemplo), en el celular, la tablet o la compu. La calidad gráfica se ajusta sola al equipo.</p>
+          <p>Nada. Es una página web: se abre con un link en un navegador actual (Chrome, Edge, Firefox o Safari), en el celular, la tablet o la compu. La calidad gráfica se ajusta sola al equipo.</p>
         </details>
         <details>
           <summary>¿Sirve si todavía no empecé a construir?</summary>
           <p>Sí, es cuando más sirve: se arma con los planos, así que podés revisar el sol, las medidas, las instalaciones y el clima mientras cambiar algo todavía es fácil.</p>
+        </details>
+        <details>
+          <summary>¿Funciona en iPhone?</summary>
+          <p>El visor es una página web, no una aplicación: corre en el navegador con WebGL, la tecnología 3D que traen los navegadores actuales, como Chrome, Edge, Firefox y Safari. No depende de una tienda de aplicaciones ni de un sistema en particular.</p>
+        </details>
+        <details>
+          <summary>¿Sirve para una casa que ya existe o para una reforma?</summary>
+          <p>Sí, mientras haya planos o se puedan relevar las medidas: el visor se arma igual, con la casa como está o como va a quedar después de la reforma.</p>
+        </details>
+        <details>
+          <summary>¿Y si cambia el proyecto?</summary>
+          <p>El visor se puede actualizar con los planos nuevos, para que siga mostrando la casa que realmente se va a construir.</p>
         </details>
         <details>
           <summary>¿Reemplaza al proyecto de un arquitecto o ingeniero?</summary>
@@ -555,23 +777,23 @@
         </details>
         <details>
           <summary>¿Qué pasa si me falta algún documento?</summary>
-          <p>Te digo qué aporta cada uno y qué queda afuera sin él. Por ejemplo, sin relevamiento topográfico no se puede mostrar el relieve real del terreno, y sin los materiales de muros y techo la simulación térmica es más gruesa.</p>
+          <p>Te decimos qué aporta cada uno y qué queda afuera sin él. Por ejemplo, sin relevamiento topográfico no se puede mostrar el relieve real del terreno, y sin los materiales de muros y techo la simulación térmica es más gruesa.</p>
         </details>
         <details>
           <summary>¿Puedo compartir el visor?</summary>
           <p>Sí: es un link, así que lo podés mandar a quien quieras y abrirlo en cualquier dispositivo.</p>
         </details>
-        <details>
+        <details id="privacidad">
           <summary>¿Qué pasa con mis planos y mis datos?</summary>
           <p>Se usan solo para armar tu visor y no se comparten con terceros. Tu visor se abre con un link, y vos decidís a quién se lo pasás. La demo de esta página es una casa real, publicada sin nombres, dirección ni datos personales.</p>
         </details>
         <details>
           <summary>¿Cuánto cuesta?</summary>
-          <p>El precio depende del plan que elijas (Básico, Plus o Premium) y de tu casa: su tamaño, la cantidad de ambientes y la documentación que tengas. Por eso no hay una tarifa única.</p>
+          <p>El precio depende del plan que elijas (Base, Plus o Premium) y de tu casa: su tamaño, la cantidad de ambientes y la documentación que tengas. Por eso no hay una tarifa única.</p>
         </details>
         <details>
           <summary>¿Qué plan me conviene?</summary>
-          <p>Básico alcanza para ver la casa en el terreno, el sol y las medidas. Plus suma lo que más se disfruta: los interiores, las imágenes realistas y el recorrido. Premium agrega las capas técnicas, para conversar las instalaciones con tus profesionales antes de la obra. Cada plan incluye todo lo del anterior.</p>
+          <p>Base alcanza para ver la casa en el terreno, el sol y las medidas. Plus suma lo que más se disfruta: los interiores, las imágenes realistas y el recorrido. Premium agrega las capas técnicas, para conversar las instalaciones con tus profesionales antes de la obra. Cada plan incluye todo lo del anterior.</p>
         </details>
       </div>
     </div>
@@ -595,7 +817,7 @@
         <h2 id="aviso-t">Aviso legal</h2>
         <p>Este servicio entrega una herramienta para visualizar y entender tu casa. No es un proyecto.</p>
       </div>
-      <p><strong>Todo lo técnico que muestra el visor es siempre una estimación orientativa.</strong> Esto incluye la instalación eléctrica, el agua y la sanitaria, la calefacción y la losa radiante, el clima y la simulación térmica, la ventilación, la energía solar, la red y el Wi-Fi, las medidas y superficies, y los costos, consumos y ahorros.</p>
+      <p><strong>Todo lo técnico que muestra el visor es siempre una estimación orientativa.</strong> Esto incluye la instalación eléctrica, el agua y la sanitaria, la calefacción y la losa radiante, el clima y la simulación térmica, los aires acondicionados y ventiladores, la energía solar, la red y el Wi-Fi, las medidas y superficies, y los consumos. El visor no da cifras de costos, precios ni ahorros en dinero.</p>
       <ul>
         <li>Puede contener errores, omisiones o diferencias con los planos, con la obra y con lo que finalmente se construya o instale.</li>
         <li>No es un proyecto, ni un cálculo certificado, ni documentación para presentar, aprobar o ejecutar.</li>

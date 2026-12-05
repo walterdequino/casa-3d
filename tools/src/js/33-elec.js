@@ -17,10 +17,12 @@
   const PLAN_ROOM_NAMES = { ...Object.fromEntries(ROOM_BOUNDS.map(r => [r.key, r.name])), oficina1: 'Oficina 1 (Daniela)', exterior: 'Exterior' };
 
   // One plan overlay at a time: opening one closes the others (each puts back the view it saved).
-  // redPlan, aguaPlan and solarPlan are declared in the files after this one (33b-33d): this only runs from a click,
+  // redPlan, aguaPlan, solarPlan and recsPanel are declared in the files after this one (33b-33g): this only runs from a click,
   // once the whole bundle has been evaluated. Never call it while the modules are still being built.
+  // What the plans themselves flag as not settled (their cards and summary rows): the "Recomendaciones" panel lists those texts
+  const PENDING_RE = /PENDIENTE|SIN DECIDIR|sin definir/;
   function closeOverlays(keep) {
-    for (const p of [hvacSim, elecPlan, redPlan, aguaPlan, solarPlan]) if (p !== keep && p.isActive()) p.setActive(false);
+    for (const p of [hvacSim, elecPlan, redPlan, aguaPlan, solarPlan, recsPanel]) if (p !== keep && p.isActive()) p.setActive(false);
   }
 
   // ---- Crisp high-DPI 2D architectural CAD symbol textures (cached by key) ----
@@ -381,6 +383,14 @@
     // AEA 90364-7-771: IUG 150 VA per outlet × 0,66 (15 outlets assumed), TUG 2.200 VA, TUE 3.300 VA; dedicated loads at
     // rated power (splits: frigorías × 1,163 / COP 3,3 as in 32-hvac.js; pump input: ESTIMATE). mod: DIN modules when not
     // a bipolar breaker (2); the boiler and the hob carry a 4P breaker + 4P RCD, the pump and the solar feed a 2P + 2P.
+    // C14 and C17 take the quoted boiler and water heater (heatEquip() in 32-hvac.js, manufacturer data). Boiler: Ib =
+    // P / (√3 · 380 V) per phase. Cable: the first section of BOILER_CABLE whose admissible current (AEA 90364-7-771,
+    // embedded conduit, 3 loaded conductors, the same table as the ~25 A of 4 mm²: APPROXIMATE, to be verified) covers the
+    // first standard breaker ≥ Ib; a boiler runs for hours, so no credit is taken for diversity.
+    const splitVa = fg => Math.round(fg * 1.163 / 3.3);
+    const EQ = heatEquip(), BOILER_A = boilerAmps(EQ.boiler), DHW_A = EQ.dhw.watts / EQ.dhw.volts;
+    const BOILER_BRK = [16, 20, 25, 32, 40, 50, 63].find(a => a >= BOILER_A);
+    const BOILER_CABLE = [[4, 25], [6, 32], [10, 44], [16, 59]].find(([mm, iz]) => iz > BOILER_BRK && mm >= EQ.boiler.cableMin);
     const CIRCUITS = [
       { id: 'C1',   ph: 'L2', gen: 1, va: 1485, name: 'Iluminación Privada',      spec: '1,5 mm² · C10A' },
       { id: 'C2',   ph: 'L2', gen: 1, va: 1485, name: 'Iluminación Social',       spec: '1,5 mm² · C10A' },
@@ -393,20 +403,21 @@
       { id: 'C9',   ph: 'L2', gen: 1, va: 3300, name: 'Torre Horno + Microondas', spec: '4,0 mm² · C20A' },
       { id: 'C10',  ph: 'L3', gen: 1, va: 3300, name: 'Lavadero + Baños GFCI',    spec: '2,5 mm² · C20A' },
       { id: 'C11',  ph: 'L3', gen: 1, va: 3300, name: 'Quincho + Deck IP55',      spec: '2,5 mm² · C20A' },
-      { id: 'C12a', ph: 'L1', va: 2100, name: 'Split Living 6000 fg',             spec: '4,0 mm² · C20A' },
-      { id: 'C12b', ph: 'L1', va: 1250, name: 'Split Dormitorio 3500 fg',         spec: '2,5 mm² · C20A' },
-      { id: 'C12c', ph: 'L1', va: 1250, name: 'Split Oficina Daniela 3500 fg',    spec: '2,5 mm² · C20A' },
-      { id: 'C12d', ph: 'L1', va: 1250, name: 'Split Oficina Walter 3500 fg',     spec: '2,5 mm² · C20A' },
+      { id: 'C12a', ph: 'L1', va: splitVa(6000), name: 'Split Living 6000 fg',             spec: '4,0 mm² · C20A' },
+      { id: 'C12b', ph: 'L1', va: splitVa(3500), name: 'Split Dormitorio 3500 fg',         spec: '2,5 mm² · C20A' },
+      { id: 'C12c', ph: 'L1', va: splitVa(3500), name: 'Split Oficina Daniela 3500 fg',    spec: '2,5 mm² · C20A' },
+      { id: 'C12d', ph: 'L1', va: splitVa(3500), name: 'Split Oficina Walter 3500 fg',     spec: '2,5 mm² · C20A' },
       { id: 'C13',  ph: 'L3', gen: 1, va: 3300, name: 'Tomas Cochera IP55',       spec: '2,5 mm² · C20A' },
-      { id: 'C14',  ph: '3F', va: 10000, mod: 8, name: 'Caldera Eléctrica 10 kW', spec: '4×4 mm² · 4P C20A + ID' },
+      { id: 'C14',  ph: '3F', va: EQ.boiler.kw * 1000, mod: 8, name: `Caldera Eléctrica ${EQ.boiler.kw} kW`, spec: `4×${BOILER_CABLE[0]} mm² · 4P C${BOILER_BRK}A + ID` },
       { id: 'C15',  ph: 'L2', va: 550, mod: 4, name: 'Bomba ½ HP Cisterna',       spec: '2,5 mm² · C10A + ID' },
       { id: 'C16',  ph: 'L1', gen: 1, va: 2200, name: 'Tomas Oficinas',           spec: '2,5 mm² · C16A' },
+      { id: 'C17',  ph: 'L1', va: EQ.dhw.watts, name: `Termotanque Eléctrico ${EQ.dhw.nominalL} L`, spec: '2,5 mm² · C16A' },
       { id: 'CFV',  ph: 'L1', va: 0, mod: 4, name: 'Tablero Solar TS',            spec: '2×6 mm² · 2P C32A + ID' },
     ];
     // Design current per phase, A at 220 V: general circuits × 0,7 (AEA simultaneity for the top electrification grade),
     // dedicated loads in full. shed: with the proposed priority relay the boiler waits while the hob draws, so a phase
     // sees the larger of the two and not their sum.
-    const IGA = 40;
+    const IGA = 40;                                       // A: the rating foreseen so far for the IGA and for each phase's RCD; NOT settled
     const demand = shed => ['L1', 'L2', 'L3'].map(p => {
       let gen = 0, ded = 0, hob = 0, boil = 0;
       for (const c of CIRCUITS) {
@@ -416,6 +427,18 @@
       }
       return (0.7 * gen + ded + (shed ? Math.max(hob, boil) : hob + boil)) / 220;
     });
+    // Through each phase's 2P RCD: that phase's single-phase circuits without an RCD of their own ("+ ID" in spec), same
+    // criterion as demand()
+    const rcdAmps = ['L1', 'L2', 'L3'].map(p => CIRCUITS.filter(c => c.ph === p && !c.spec.includes('+ ID'))
+      .reduce((s, c) => s + (c.gen ? 0.7 : 1) * c.va, 0) / 220);
+    const a1 = v => v.toFixed(1).replace('.', ','), range = a => `${Math.round(Math.min(...a))}–${Math.round(Math.max(...a))} A`;
+    const dFree = demand(false), dShed = demand(true);
+    const rcdOver = rcdAmps.map((v, i) => (Math.round(v * 10) / 10 > IGA ? `L${i + 1}` : '')).filter(Boolean);
+    const rcdTxt = `por los diferenciales de fase pasan ${rcdAmps.map(a1).join(' · ')} A (L1 · L2 · L3, demanda de cálculo)`
+      + (rcdOver.length ? `: el de ${IGA} A previsto queda chico en ${rcdOver.join(' y ')}` : `: entran en ${IGA} A`);
+    const igaTxt = Math.max(...dShed) > IGA
+      ? `a definir por el instalador: la demanda de cálculo da ${range(dFree)} por fase (${range(dShed)} con relé de prioridad) y supera los ${IGA} A / 4×10 mm² previstos`
+      : `${IGA} A / 4×10 mm² previstos (demanda de cálculo ${range(dShed)} por fase con relé de prioridad), a confirmar por el instalador`;
     // Board size: IGA 4P (4) + SPD 3F+N (4) + one 2P RCD per phase (6) + priority relay and its contactor (3) + the
     // circuits, plus 20 % spare (AEA), rounded up to a standard enclosure
     const TP_USED = 17 + CIRCUITS.reduce((s, c) => s + (c.mod || 2), 0);
@@ -432,7 +455,7 @@
         x: 12.26, z: 19.02, y: 1.55, face: 'west', dx: -0.22, dz: -0.05, size: 0.56,
         box: [0.55, 0.80, 0.14],
         title: `Tablero Principal (TP) · ${TP_MODS} Módulos DIN`,
-        spec: `IGA 4P 40A (trifásico 3×380/220 V) · 3× ID 2P 40A/30mA Clase A (uno por fase) + ID 4P 25A/30mA caldera + ID 4P 25A/30mA anafe + ID 2P 25A/30mA bomba + ID 2P 40A/30mA solar · SPD Tipo 2 · ${CIRCUITS.length} circuitos (térmicas bipolares; tetrapolares en caldera y anafe) · relé de prioridad caldera/anafe (propuesta) · ${TP_USED} módulos ocupados + 20 % de reserva · Acometida 4×10 mm² + PAT < 5 Ω`,
+        spec: `IGA 4P (trifásico 3×380/220 V) y acometida: ${igaTxt} · 3× ID 2P 30mA Clase A (uno por fase), calibre a definir por el instalador: ${rcdTxt} · además ID 4P ${BOILER_BRK >= 40 ? 63 : 40}A/30mA caldera + ID 4P 25A/30mA anafe + ID 2P 25A/30mA bomba + ID 2P 40A/30mA solar · SPD Tipo 2 · ${CIRCUITS.length} circuitos (térmicas bipolares; tetrapolares en caldera y anafe) · relé de prioridad caldera/anafe (propuesta) · ${TP_USED} módulos ocupados + 20 % de reserva · PAT < 5 Ω`,
         use: 'Centro de distribución en muro Este de Lavadero (eje geométrico de cargas: Cocina, Oficinas, Dormitorio, Living y Cochera, oculto de zona social).'
       },
 
@@ -448,14 +471,22 @@
         use: 'Hoy no existe: todos los circuitos cuelgan del TP y en un corte de luz la casa queda sin energía aunque haya sol y batería · ubicación sugerida junto al TP, en el tramo libre del muro Este del Lavadero · el cuadro de circuitos, la demanda por fase y los módulos del TP no cambian hasta que se decida: esta ficha solo reserva el lugar.'
       },
 
-      // === CALDERA ELÉCTRICA DUAL (losa radiante + ACS) — módulo técnico del placard Norte del Lavadero ===
+      // === CALDERA ELÉCTRICA (losa radiante) Y TERMOTANQUE ELÉCTRICO (agua caliente) — módulo técnico del placard Norte del Lavadero ===
       {
         id: 'lav_cal', room: 'lavadero', cat: 'toma20', code: 'CAL', circ: 'C14',
         x: 11.50, z: 17.86, y: 1.60, face: 'south', dx: 0.12, dz: 0.34, size: 0.54,
         box: [0.20, 0.30, 0.12],
-        title: 'Caldera Eléctrica Dual 10 kW · Seccionador 4P + Bornera (Circuito Exclusivo C14 Trifásico)',
-        spec: 'Circuito EXCLUSIVO C14 · 4×4 mm² + PE 4 mm² (AEA 90364-7-771, cañería embutida: admite ~28 A) · Térmica 4P C20A + Diferencial 4P 25A/30mA Clase A en el TP · 10 kW = 15 A por fase (3 × 380 V) · propuesta: relé de prioridad (contactor en C14 comandado por un relé de corriente en C8) para que la caldera espere mientras el anafe consume; la losa tiene horas de inercia y no se nota · el quincho (M3) nunca calienta junto con la casa: válvula de zona con prioridad casa',
-        use: 'Dentro del módulo técnico del placard Norte del Lavadero, al lado de la caldera (fondo del módulo, libre de V2 y del TP) · ≈ 3 m de cable por cielorraso desde el TP · termostatos y sonda exterior por cable de baja tensión.'
+        title: `Caldera Eléctrica ${EQ.boiler.name} · Seccionador 4P + Bornera (Circuito Exclusivo C14 Trifásico)`,
+        spec: `Presupuestada, a confirmar · circuito EXCLUSIVO C14 · ${EQ.boiler.kw} kW en 3 × 380 V = ${a1(BOILER_A)} A por fase (P / √3 · 380 V; el manual del fabricante da 30,4 A) · potencia fija, sin regulación: toma esa corriente cada vez que enciende · cable: el manual pide ${EQ.boiler.cableMin} mm² como mínimo orientativo; con una térmica 4P C${BOILER_BRK}A (la primera normalizada sobre ${a1(BOILER_A)} A) hace falta un cable que admita más de ${BOILER_BRK} A: 4×${BOILER_CABLE[0]} mm² + PE (~${BOILER_CABLE[1]} A en cañería embutida con 3 conductores cargados, AEA 90364-7-771: valor aproximado, a verificar por el electricista) · diferencial 4P 30 mA Clase A de calibre no menor que la térmica · propuesta: relé de prioridad (contactor en C14 comandado por un relé de corriente en C8) para que la caldera espere mientras el anafe consume; la losa tiene horas de inercia y no se nota`,
+        use: 'Dentro del módulo técnico del placard Norte del Lavadero, al lado de la caldera (fondo del módulo, libre de V2 y del TP) · ≈ 3 m de cable por cielorraso desde el TP · el manual exige instalación dedicada, cable de una sola pieza (sin empalmes), diferencial, térmica y puesta a tierra · termostatos de ambiente y central de zonas por cable de baja tensión.'
+      },
+      {
+        id: 'lav_tt', room: 'lavadero', cat: 'toma20', code: 'TT', circ: 'C17',
+        x: 10.60, z: 17.86, y: 1.85, face: 'south', dx: -0.14, dz: 0.34, size: 0.50,
+        box: [0.12, 0.12, 0.06],
+        title: `Termotanque Eléctrico ${EQ.dhw.name} · Toma con llave bipolar (Circuito Exclusivo C17)`,
+        spec: `Presupuestado, a confirmar · circuito exclusivo C17 en la fase L1 (la del inversor solar: el sobrante del mediodía solo compensa esa fase) · ${EQ.dhw.watts.toLocaleString('es-AR')} W a ${EQ.dhw.volts} V = ${a1(DHW_A)} A (ficha del fabricante: 1.500/1.500 W, dos resistencias blindadas) · 3×2,5 mm² (L1 + N + PE) con térmica 2P C16A, bajo el diferencial de la fase L1 · el manual pide un interruptor bipolar con 3 mm de apertura de contactos y puesta a tierra · índice de protección IP X4`,
+        use: 'Dentro del módulo técnico, arriba del termotanque (módulo Oeste del placard) · ≈ 4 m de cable por cielorraso desde el TP · para aprovechar el sobrante solar hace falta que algo lo habilite al mediodía (puerto GEN del inversor o un contactor con reloj): a definir con el instalador.'
       },
       // === PILAR DE LUZ (esquina SO del lote sobre la L.M., ya construido según las fotos) ===
       {
@@ -463,8 +494,8 @@
         x: 4.74, z: 33.52, y: groundAt(4.74, 33.52) + 1.30, face: 'south', dx: 0, dz: 0.40, size: 0.56,
         box: [0.40, 0.55, 0.20],
         title: 'Pilar de Luz EPEC · Medidor Trifásico + Tablero de Acometida',
-        spec: 'Caja de medidor trifásico 3×380/220 V + caja de toma + IGA 4P 40A + jabalina · acometida subterránea 4×10 mm² (≈ 25 m) hasta el TP del Lavadero',
-        use: 'Trifásico porque la caldera eléctrica dual supera los 5 kW que EPEC da en monofásico (Reglamento de Comercialización §1.3) · verificar que el pilar ya construido admita el medidor trifásico · sin medidor bidireccional: el inversor solar trabaja con inyección cero.'
+        spec: `Caja de medidor trifásico 3×380/220 V + caja de toma + IGA 4P + jabalina · acometida subterránea (≈ 25 m, estimado) hasta el TP del Lavadero · calibre del IGA y sección de la acometida: ${igaTxt}`,
+        use: 'Trifásico porque la caldera eléctrica supera los 5 kW que EPEC da en monofásico (Reglamento de Comercialización §1.3) · verificar que el pilar ya construido admita el medidor trifásico · sin medidor bidireccional: el inversor solar trabaja con inyección cero.'
       },
 
       // === TABLERO SOLAR (casilla técnica del muro Oeste del Lavadero, 33c-solar.js: TS centre = cabinet floor + 0,99 m) ===
@@ -473,8 +504,8 @@
         x: 8.21, z: 18.90, y: -0.02, face: 'west', dx: -0.34, dz: 0, size: 0.50,
         box: [0.28, 0.38, 0.12],
         title: 'Tablero Solar (TS) · Casilla técnica muro Oeste Lavadero',
-        spec: 'Circuito exclusivo FV: 2×6 mm² + PE 6 mm² ~8 m (sube embutido por el muro Oeste del Lavadero, cielorraso, baja al TP) · en el TP: térmica 2P C32A + ID 2P 40A/30mA clase A, en una fase (L1) · pinza CT del inversor en esa fase de la acometida, cable por la misma cañería',
-        use: 'Protecciones CC y CA del inversor híbrido y la batería, al costado de la batería dentro de la casilla · el puerto GEN del inversor alimenta la resistencia de 2 kW del interacumulador de ACS (sobrante solar): sale del TS, no es un circuito del TP.'
+        spec: 'Circuito exclusivo FV: 2×6 mm² + PE 6 mm² ~8 m estimados (sube embutido por el muro Oeste del Lavadero, cielorraso, baja al TP) · en el TP: térmica 2P C32A + ID 2P 40A/30mA clase A, en una fase (L1) · pinza CT del inversor en esa fase de la acometida, cable por la misma cañería',
+        use: 'Protecciones CC y CA del inversor híbrido y la batería, al costado de la batería dentro de la casilla · el puerto GEN del inversor puede habilitar el termotanque eléctrico con el sobrante solar (a definir con el instalador): saldría del TS, no del TP.'
       },
       // === BOMBA DE LA CISTERNA (opción A, recomendada: gabinete junto a la cisterna enterrada del lateral Oeste) ===
       {
@@ -945,10 +976,12 @@
 
     $('elecCircBadge').textContent = `${CIRCUITS.length} circ.`;
     $('elecTpMods').textContent = TP_MODS;
-    const amps = a => a.map(v => Math.round(v)).join(' · '), dFree = demand(false), dShed = demand(true);
-    $('elecDemand').textContent = `Demanda de cálculo por fase L1 · L2 · L3 (estimación con el criterio de AEA 90364-7-771: usos generales × 0,7 + cargas fijas a potencia nominal): ${amps(dFree)} A. `
+    const amps = a => a.map(v => Math.round(v)).join(' · ');
+    $('elecDemand').textContent = `Demanda de cálculo por fase L1 · L2 · L3 (estimación con el criterio de AEA 90364-7-771: usos generales × 0,7 + cargas fijas a potencia nominal; supuestos: 15 bocas por circuito de iluminación y 550 VA para la bomba): ${amps(dFree)} A. `
+      + `De eso, la caldera de ${EQ.boiler.kw} kW sola pone ${Math.round(EQ.boiler.kw * 1000 / 3 / 220)} A en cada fase y el termotanque ${Math.round(EQ.dhw.watts / 220)} A en L1. `
       + `Con relé de prioridad (propuesta: la caldera espera mientras el anafe consume): ${amps(dShed)} A. `
-      + (Math.max(...dShed) > IGA ? `Supera el IGA 4P ${IGA}A previsto: la potencia a contratar, el IGA y la acometida los define el instalador con su cálculo, o se suma un gestor de cargas.` : `Entra en el IGA 4P ${IGA}A.`);
+      + (Math.max(...dShed) > IGA ? `Supera el IGA 4P ${IGA}A previsto: da hasta ${a1(Math.max(...dFree) / IGA)} veces ese valor (${a1(Math.max(...dShed) / IGA)} con el relé). Con estos equipos el IGA de ${IGA} A y la acometida de 4×10 mm² no alcanzan: lo tienen que resolver el instalador electricista y la distribuidora (potencia a contratar, IGA, acometida, o un gestor de cargas que no deje sumar caldera, anafe y splits).` : `Entra en el IGA 4P ${IGA}A.`)
+      + ` Diferenciales: ${rcdTxt}; su calibre lo define el instalador.`;
     const plan = pointPlan({
       btn, hud, id: 'elec', cnt: 'ec', flag: 'isElec', plan: 'Plano Eléctrico', unit: 'bocas', points: ELEC_POINTS,
       cats: ['tablero', 'toma10', 'toma20', 'ac', 'llave', 'techo'],
@@ -962,9 +995,6 @@
           tr.innerHTML = `<td><strong>${c.id}</strong> ${c.name}</td><td>${c.ph} · ${c.spec}</td><td>${n || '—'}</td>`;
           tbody.appendChild(tr);
         }
-        // The ACS heating element is not a TP circuit: the inverter's GEN port feeds it with solar surplus
-        if (!room || room === 'exterior') tbody.insertAdjacentHTML('beforeend',
-          '<tr><td><strong>GEN</strong> Resistencia ACS 2 kW</td><td>Puerto GEN del inversor, en el TS (sin térmica en el TP)</td><td>—</td></tr>');
       }
     });
     plan.summary = () => {
@@ -972,5 +1002,8 @@
       return { elecBocas: ELEC_POINTS.length, elecCircuits: CIRCUITS.length, elecTpModules: TP_MODS, elecIgaA: IGA,
         elecDemandL1A: a1, elecDemandL2A: a2, elecDemandL3A: a3, elecDemandShedL1A: s1, elecDemandShedL2A: s2, elecDemandShedL3A: s3 };
     };
+    // Values for the "Recomendaciones" panel (33g-recs.js); `pending`: the plan's own points whose title says they are not settled
+    plan.facts = () => ({ iga: IGA, dFree, dShed, rcdAmps, rcdRating: IGA, boilerA: BOILER_A, boilerKw: EQ.boiler.kw,
+      pending: ELEC_POINTS.filter(p => PENDING_RE.test(p.title)).map(p => ({ id: p.id, title: p.title, text: p.use.split(' · ')[0] })) });
     return plan;
   })();

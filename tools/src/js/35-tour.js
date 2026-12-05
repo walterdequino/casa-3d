@@ -10,17 +10,18 @@
       // photos: [from s, to s, [[top, bottom], ...]] realistic renders of the gallery ('room key:variant'), full frame with
       //   a slow zoom and crossfades (XF). Portrait stacks each pair, landscape shows the same list one by one. A block
       //   fades in over the shot that ends XF after its start and out over the shot that starts XF before its end.
+      //   The video opens on the photos: the first block starts at -XF, so its first photo is fully there at t = 0.
       // captions: [from s, to s, text], faded in and out inside the span; over the 'end' shot it is the card's title.
       //   No figures of this house in them: they say what the viewer does. tools/tour.py takes its covers from the
       //   middle of captions 1, 0 and the one before last: keep those moments clear of a crossfade.
       short: {                                     // ~40 s reel: #tour=vertical or #tour=feed (or #tour=horizontal:short)
-        shots: [[0, 2.4, 'hook'], [15.5, 21, 'walk'], [21, 24.5, 'sun'], [24.5, 27, 'elec'], [27, 29.5, 'agua'],
+        shots: [[15.5, 21, 'walk'], [21, 24.5, 'sun'], [24.5, 27, 'elec'], [27, 29.5, 'agua'],
                 [29.5, 32, 'thermal'], [32, 36, 'solar'], [36, 40, 'end']],
-        photos: [[1.9, 16, [['estar:1', 'comedor:1'], ['cocina:1', 'dormitorio:1'], ['quincho:2', 'comedor:3'], ['quincho:3', 'dormitorio:3']]]],
+        photos: [[-0.5, 16, [['estar:1', 'comedor:1'], ['cocina:1', 'dormitorio:1'], ['quincho:2', 'comedor:3'], ['quincho:3', 'dormitorio:3']]]],
         captions: [
           [0, 2.3, 'Tu casa, antes de construirla'],
-          [2.3, 9.7, 'Imágenes realistas de cada ambiente'],
-          [9.7, 16, 'De día y de noche'],
+          [2.3, 8, 'Imágenes realistas de cada ambiente'],
+          [8, 16, 'De día y de noche'],
           [16, 21, 'Entrá y caminá cada ambiente'],
           [21, 24.5, 'Sol real según fecha y hora'],
           [24.5, 29.5, 'Eléctrica, sanitaria y losa radiante'],
@@ -29,17 +30,17 @@
         ],
       },
       long: {                                      // ~75 s: #tour or #tour=horizontal (or #tour=vertical:long)
-        shots: [[0, 3, 'hook'], [23.5, 27.5, 'plan'], [27.5, 30.5, 'approach'], [30.5, 38, 'walk'], [38, 41.5, 'sunWinter'], [41.5, 45.5, 'sun'],
+        shots: [[23.5, 27.5, 'plan'], [27.5, 30.5, 'approach'], [30.5, 38, 'walk'], [38, 41.5, 'sunWinter'], [41.5, 45.5, 'sun'],
                 [45.5, 49, 'elec'], [49, 52.5, 'agua'], [52.5, 54.7, 'thermalWinter'], [54.7, 56.9, 'thermal'], [56.9, 59.5, 'fan'],
                 [59.5, 64, 'solar'], [71, 75, 'end']],
         photos: [
-          [2.5, 24, [['estar:1', 'comedor:1'], ['cocina:1', 'dormitorio:1'], ['quincho:2', 'estar:2'], ['comedor:2', 'cocina:2'], ['vestidor:1', 'bano_ppal:2']]],
+          [-0.5, 24, [['estar:1', 'comedor:1'], ['cocina:1', 'dormitorio:1'], ['quincho:2', 'estar:2'], ['comedor:2', 'cocina:2'], ['vestidor:1', 'bano_ppal:2']]],
           [63.5, 71.5, [['comedor:3', 'quincho:3'], ['cocina:3', 'dormitorio:3']]],
         ],
         captions: [
           [0, 3, 'Tu casa, antes de construirla'],
-          [3, 13, 'Imágenes realistas de cada ambiente'],
-          [13, 24, 'Compará estilos y materiales'],
+          [3, 12, 'Imágenes realistas de cada ambiente'],
+          [12, 24, 'Compará estilos y materiales'],
           [24, 27.5, 'A partir de tus planos y tu terreno'],
           [27.5, 30.5, 'Desde el celu, sin instalar nada'],
           [30.5, 38, 'Recorrela en primera persona'],
@@ -72,7 +73,6 @@
     const SHOTS = {
       plan: { real: false, cam: [[[14.3, 29, 18.8], [14, 0, 18.8]], [[27, 28, 19], [14, 0, 19]], [[37, 15, 19.5], [14, 0, 19]]],
               v: [[[13.2, 35, 15.0], [13.2, 0, 14.6]], [[14, 36, 33], [14, 0, 19]], [[14, 19, 44], [14, 0, 19.5]]] },
-      hook: { season: 'summer', hour: 19.0, cam: arc([14, 0.5, 20], 27, 20, -28, -6, 3) },   // short opening: a slow slice of the orbit
       approach: { season: 'summer', hour: 17.5, fp: true, door: true, cam: [[eye(12.9, 40), [12.8, 1.5, 30]], [eye(12.8, 33.2), [12.78, 1.45, 28.9]]] },
       walk: { hour: 14.5, fp: true, door: true, cam: [
         [[13.0, 1.62, 30.4], [12.95, 1.45, 27.0]], [[13.0, 1.6, 28.2], [12.0, 1.35, 25.6]], [[12.0, 1.6, 27.3], [9.2, 1.2, 27.5]],
@@ -212,8 +212,7 @@
       if (chart) chartEl.append(pick(chart));
       if (kpis) {
         const k = pick(kpis);
-        for (const c of [...k.children]) if (!/^(Genera|Consume|Ahorro|Repago)$/.test((c.querySelector('small') || c).textContent.trim())) c.remove();
-        for (const v of k.querySelectorAll('strong')) v.textContent = v.textContent.replace('$ ', '$\u00a0');
+        for (const c of [...k.children]) if (!/^(Genera|Consume|Autoconsumo)/.test((c.querySelector('small') || c).textContent.trim())) c.remove();
         chartEl.append(k);
       }
     }
@@ -295,7 +294,7 @@
       if (s !== cur) enter(s);
       pose(s, Math.min(1, Math.max(0, (t - shot[0]) / (shot[1] - shot[0]))));
       const cap = V.captions.find(([a, b]) => t >= a && t < b) || (t >= duration ? V.captions[V.captions.length - 1] : null);
-      const capO = cap ? Math.max(0, Math.min(1, (t - cap[0]) / FADE, cap[1] >= duration ? 1 : (cap[1] - t) / FADE)) : 0;
+      const capO = cap ? Math.max(0, Math.min(1, cap[0] > 0 ? (t - cap[0]) / FADE : 1, cap[1] >= duration ? 1 : (cap[1] - t) / FADE)) : 0;
       const txt = cap ? cap[2] : '';
       capEl.lastChild.textContent = s.hud && t >= shot[0] ? AVISO.mini : '';
       if (s.end && t >= shot[0]) {
@@ -350,7 +349,7 @@
     addEventListener('keydown', e => e.stopImmediatePropagation(), true);   // keys would walk or pan the camera
     (async () => {
       await transitionVisualMode(true, true);
-      await loadHdriEnv();
+      await Promise.all([loadHdriEnv('day'), loadHdriEnv('gold')]);
       const keys = [...new Set(V.shots.map(s => s[2]))];
       for (let i = 0; i < keys.length; i++) {      // overlays build their meshes and shaders compile now, not mid-tour
         setLoadingUI(true, 'Preparando recorrido', `Toma ${i + 1} de ${keys.length}…`, 100 * i / keys.length);

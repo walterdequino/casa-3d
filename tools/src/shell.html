@@ -41,7 +41,7 @@
   </div>
 </div>
 
-<button id="panelToggle" type="button" hidden aria-label="Abrir panel de control">☰ Menú · Casa 3D</button>
+<button id="panelToggle" type="button" hidden aria-label="Abrir panel de control">☰ Menú<span class="pt-name"> · Casa 3D</span></button>
 
 <aside id="panel" aria-label="Panel de control Casa 3D">
   <!-- Hidden compatibility checkboxes synced with the studio segmented bar -->
@@ -103,7 +103,7 @@
     <!-- TAB 1: VISTA Y ESTRUCTURA -->
     <section class="st-pane on" data-pane="vista">
       <div class="st-card">
-        <div class="st-card-hd"><span>Cámara y Vistas</span><span class="st-badge">1ª Persona: tecla F</span></div>
+        <div class="st-card-hd"><span>Cámara y Vistas</span><span class="st-badge kbd-only">1ª Persona: tecla F</span><span class="st-badge touch-only">1ª Persona: botón 🚶 de abajo</span></div>
         <div class="navmodes" role="group" aria-label="Modo de cámara">
           <button type="button" data-nav="orbit" class="on">Orbital</button>
           <button type="button" data-nav="fp">1ª Persona (360°)</button>
@@ -136,6 +136,11 @@
           <span>Etiquetas de ambientes</span>
           <input id="roomTags" type="checkbox" checked>
         </label>
+        <label class="st-swrow">
+          <span>Barrido de puertas<small>El arco de cada hoja en el piso, en rojo donde choca con algo</small></span>
+          <input id="doorSweeps" type="checkbox">
+        </label>
+        <button id="btnDoorsAll" class="st-lite" type="button" title="También podés tocar una puerta para abrirla o cerrarla">🚪 Abrir todas las puertas</button>
         <div class="wallbar">
           <span>Paredes:</span>
           <div class="walls" role="group" aria-label="Visibilidad de paredes">
@@ -185,7 +190,7 @@
     <!-- TAB 3: MEDIDAS DE HABITACIONES -->
     <section class="st-pane mpanel" data-pane="medidas">
       <div class="st-card">
-        <div class="st-card-hd"><span>Superficies Libres</span><span class="st-badge" id="measTotal">110,8 m² int.</span></div>
+        <div class="st-card-hd"><span>Superficies Libres</span><span class="st-badge" id="measTotal">—</span></div>
         <div id="roomMeasList"></div>
         <div class="lfoot">Medidas interiores libres entre caras de muros (Exp. 721 aprobado y Plano 92). Clic en un ambiente para resaltarlo en 3D.</div>
       </div>
@@ -196,13 +201,24 @@
       <div class="st-card">
         <div class="st-card-hd"><span>Atajos y Navegación</span></div>
         <div class="st-guide-list">
-          <div class="st-guide-row"><span>Alternar 1ª Persona / Orbital</span><span class="st-kbd">F</span></div>
-          <div class="st-guide-row"><span>Caminar / desplazar</span><span class="st-kbd">WASD / ↑↓</span></div>
-          <div class="st-guide-row"><span>Girar 360° en 1ª Persona</span><span class="st-kbd">Arrastrar / ←→</span></div>
-          <div class="st-guide-row"><span>Subir / bajar altura</span><span class="st-kbd">Q / E</span></div>
-          <div class="st-guide-row"><span>Pararse / centrar punto</span><span class="st-kbd">Doble clic</span></div>
-          <div class="st-guide-row"><span>Ficha técnica de medidas</span><span class="st-kbd">Clic objeto</span></div>
-          <div class="st-guide-row"><span>Cerrar ficha o galería</span><span class="st-kbd">Esc</span></div>
+          <!-- .kbd-only / .touch-only (styles.css): each device reads its own gestures -->
+          <div class="st-guide-row kbd-only"><span>Alternar 1ª Persona / Orbital</span><span class="st-kbd">F</span></div>
+          <div class="st-guide-row kbd-only"><span>Caminar / desplazar</span><span class="st-kbd">WASD / ↑↓</span></div>
+          <div class="st-guide-row kbd-only"><span>Girar 360° en 1ª Persona</span><span class="st-kbd">Arrastrar / ←→</span></div>
+          <div class="st-guide-row kbd-only"><span>Subir / bajar altura</span><span class="st-kbd">Q / E</span></div>
+          <div class="st-guide-row kbd-only"><span>Pararse / centrar punto</span><span class="st-kbd">Doble clic</span></div>
+          <div class="st-guide-row kbd-only"><span>Ficha técnica de medidas</span><span class="st-kbd">Clic objeto</span></div>
+          <div class="st-guide-row kbd-only"><span>Abrir o cerrar una puerta</span><span class="st-kbd">Clic en la puerta</span></div>
+          <div class="st-guide-row kbd-only"><span>Cerrar ficha o galería</span><span class="st-kbd">Esc</span></div>
+          <div class="st-guide-row touch-only"><span>Girar la casa</span><span class="st-kbd">Un dedo</span></div>
+          <div class="st-guide-row touch-only"><span>Acercar o alejar</span><span class="st-kbd">Pellizcar</span></div>
+          <div class="st-guide-row touch-only"><span>Mover la vista</span><span class="st-kbd">Dos dedos</span></div>
+          <div class="st-guide-row touch-only"><span>Ir a un punto</span><span class="st-kbd">Doble toque</span></div>
+          <div class="st-guide-row touch-only"><span>Ficha técnica de medidas</span><span class="st-kbd">Tocar objeto</span></div>
+          <div class="st-guide-row touch-only"><span>Abrir o cerrar una puerta</span><span class="st-kbd">Tocar la puerta</span></div>
+          <div class="st-guide-row touch-only"><span>1ª Persona: mirar</span><span class="st-kbd">Un dedo</span></div>
+          <div class="st-guide-row touch-only"><span>1ª Persona: caminar</span><span class="st-kbd">Dos dedos</span></div>
+          <div class="st-guide-row touch-only"><span>Volver atrás</span><span class="st-kbd">Botón Atrás</span></div>
           <div class="st-guide-row"><span>Calidad gráfica del dispositivo</span><span class="st-kbd" id="qTier">—</span></div>
         </div>
         <button id="btnLite" class="st-lite" type="button" title="Recarga el visor con menos resolución, texturas más chicas y sin sombras de lámparas">🪶 Modo liviano</button>
@@ -229,24 +245,26 @@
     </section>
   </div>
 </aside>
+<div id="demoTag" class="demo-only" hidden>Casa de ejemplo</div>
 
 <nav id="actionDock" aria-label="Herramientas principales">
-  <button id="btnRenders" type="button">🖼️ Renders</button>
+  <button id="btnRenders" type="button">🖼️ Imágenes</button>
   <button id="btnHvacSim" type="button" aria-pressed="false">❄️ Aires AC</button>
   <button id="btnElecPlan" type="button" aria-pressed="false">⚡ Eléctrico</button>
-  <button id="btnRedPlan" type="button" aria-pressed="false">📶 Red / Wi-Fi</button>
+  <button id="btnRedPlan" type="button" aria-pressed="false">📶 Red y Wi-Fi</button>
   <button id="btnAguaPlan" type="button" aria-pressed="false">💧 Sanitaria</button>
   <button id="btnSolar" type="button" aria-pressed="false">☀️ Solar</button>
+  <button id="btnRecs" type="button" aria-pressed="false" aria-controls="recsHud">💡 Recomendaciones <span class="rc-count" id="recsCount" aria-hidden="true"></span></button>
   <button id="btnFpQuick" type="button" title="Alternar cámara 1ª Persona (tecla F)">🚶 1ª Persona</button>
 </nav>
 
 <div id="loadingOverlay" hidden role="status" aria-live="polite" aria-label="Cargando escena 3D">
   <div class="load-card">
     <div class="load-spinner" aria-hidden="true"></div>
-    <h3 class="load-title" id="loadTitle">Cargando Calidad HD…</h3>
-    <div class="load-step" id="loadStep">Preparando texturas PBR…</div>
+    <h3 class="load-title" id="loadTitle">Preparando tu casa en 3D…</h3>
+    <div class="load-step" id="loadStep">Empezando…</div>
     <div class="load-track"><div class="load-fill" id="loadBarFill"></div></div>
-    <div class="load-meta"><span>Texturas PBR · Iluminación HDR</span><strong id="loadPct">0%</strong></div>
+    <div class="load-meta"><span>La primera vez tarda un poco más</span><strong id="loadPct">0%</strong></div>
   </div>
 </div>
 
@@ -267,6 +285,7 @@
   </div>
   <div class="ins-elev"><span id="insElev">Nivel: —</span><span id="insExtra"></span></div>
   <div class="ins-meta" id="insMeta"></div>
+  <div class="ins-door" id="insDoor" hidden></div>
   <details class="ins-items" id="insItems" hidden>
     <summary id="insItemsCnt">Elementos de este ambiente</summary>
     <div id="insItemList" role="group" aria-labelledby="insItemsCnt"></div>
@@ -341,7 +360,6 @@
   </div>
   <div class="hv-kpis">
     <div class="hv-kpi"><small>Energía/día</small><strong id="hvacDay">—</strong></div>
-    <div class="hv-kpi"><small>Costo/mes máx.</small><strong id="hvacCost">—</strong></div>
     <div class="hv-kpi"><small>Pérdidas</small><strong id="hvacUa">—</strong></div>
   </div>
 
@@ -524,7 +542,7 @@
     <option value="bano_ppal">Baño Principal</option>
     <option value="bano_serv">Baño Servicio</option>
     <option value="cocina">Cocina</option>
-    <option value="lavadero">Lavadero (interacumulador y caldera)</option>
+    <option value="lavadero">Lavadero (termotanque y caldera)</option>
     <option value="quincho">Quincho</option>
     <option value="cochera">Cochera</option>
     <option value="deck">Deck Oeste</option>
@@ -551,7 +569,7 @@
   </div>
 </aside>
 
-<aside id="solarHud" data-aviso="" hidden role="region" aria-label="Sistema solar fotovoltaico: generación, consumo y ahorro">
+<aside id="solarHud" data-aviso="" hidden role="region" aria-label="Sistema solar fotovoltaico: generación y consumo">
   <div class="eh-head">
     <div>
       <h3>☀️ Energía Solar</h3>
@@ -603,6 +621,20 @@
   </div>
 </aside>
 
+<aside id="recsHud" data-aviso="Recomendaciones: son orientativas y salen de los mismos cálculos estimados de los otros paneles. Sirven para saber qué preguntar; cada punto lo tiene que confirmar un profesional matriculado antes de decidir, comprar o construir." hidden role="region" aria-labelledby="recsTitle">
+  <div class="eh-head">
+    <div>
+      <h3 id="recsTitle" tabindex="-1">💡 Recomendaciones</h3>
+      <div class="eh-sub" id="recsSub">Qué conviene revisar, según los cálculos del visor</div>
+    </div>
+    <button id="recsClose" class="eh-close" type="button" aria-label="Cerrar recomendaciones">×</button>
+  </div>
+  <div id="recsList"></div>
+  <div class="eh-foot">
+    Cada punto sale de un número calculado en su panel: el botón lo abre. Si cambiás algo ahí (paneles, aislación, puntos de acceso), la lista se recalcula.
+  </div>
+</aside>
+
 <svg id="compass" viewBox="-40 -40 80 80" aria-hidden="true">
   <g id="dial">
     <circle r="34" fill="none" stroke="#cfd7dd" stroke-width="1"/>
@@ -618,8 +650,8 @@
 
 <div id="navBadge" hidden>Modo desplazamiento libre (Ctrl) · Arrastrá para moverte · Rueda para avanzar/retroceder</div>
 
-<dialog id="renderModal" aria-label="Galería de renders realistas">
-  <div class="rm-box">
+<dialog id="renderModal" aria-label="Galería de imágenes realistas">
+  <div class="rm-box" id="rmBox">
     <div class="rm-top">
       <div class="rm-tabs" id="rmTabs"></div>
       <div class="rm-variants" id="rmVariants" role="group" aria-label="Variante decorativa"></div>
@@ -630,8 +662,8 @@
     </div>
     <div class="rm-stage">
       <button id="rmPrev" class="rm-nav rm-prev" type="button" aria-label="Anterior">‹</button>
-      <img id="rmImg" alt="Render realista del ambiente" decoding="async">
-      <p id="rmOffline" class="rm-offline" role="status" hidden>Sin conexión a internet: los renders se cargan desde la web</p>
+      <img id="rmImg" alt="Imagen realista del ambiente" decoding="async" title="Tocá la imagen para verla a pantalla completa">
+      <p id="rmOffline" class="rm-offline" role="status" hidden>Sin conexión a internet: las imágenes se cargan desde la web</p>
       <button id="rmNext" class="rm-nav rm-next" type="button" aria-label="Siguiente">›</button>
     </div>
     <div class="rm-foot">
@@ -641,19 +673,19 @@
   </div>
 </dialog>
 
-<div id="netBanner" role="status" hidden>Sin conexión a internet: los renders se cargan desde la web</div>
+<div id="netBanner" role="status" hidden>Sin conexión a internet: las imágenes se cargan desde la web</div>
 
 <div id="fxNotice" role="status" hidden></div>
 <div id="casaNotice" role="status" hidden><span id="casaNoticeTxt"></span><button id="casaNoticeBtn" type="button" hidden></button></div>
 <div id="error" role="alert" hidden>
   <p>No se pudo iniciar el 3D (WebGL) en este navegador. Probá con Chrome, Edge o Firefox actualizados.</p>
-  <p>Mientras tanto podés ver los renders de los ambientes:</p>
+  <p>Mientras tanto podés ver las imágenes realistas de los ambientes:</p>
   <div class="err-renders">
-    <a href="renders/render-comedor-1200.webp" target="_blank" rel="noopener"><img src="renders/render-comedor-900.webp" alt="Render del comedor" loading="lazy"></a>
-    <a href="renders/render-estar-1200.webp" target="_blank" rel="noopener"><img src="renders/render-estar-900.webp" alt="Render del estar" loading="lazy"></a>
-    <a href="renders/render-cocina-1200.webp" target="_blank" rel="noopener"><img src="renders/render-cocina-900.webp" alt="Render de la cocina" loading="lazy"></a>
-    <a href="renders/render-dormitorio-principal-1200.webp" target="_blank" rel="noopener"><img src="renders/render-dormitorio-principal-900.webp" alt="Render del dormitorio principal" loading="lazy"></a>
-    <a href="renders/render-quincho-1200.webp" target="_blank" rel="noopener"><img src="renders/render-quincho-900.webp" alt="Render del quincho" loading="lazy"></a>
+    <a href="renders/render-comedor-1200.webp" target="_blank" rel="noopener"><img src="renders/render-comedor-900.webp" alt="Imagen realista del comedor" loading="lazy"></a>
+    <a href="renders/render-estar-1200.webp" target="_blank" rel="noopener"><img src="renders/render-estar-900.webp" alt="Imagen realista del estar" loading="lazy"></a>
+    <a href="renders/render-cocina-1200.webp" target="_blank" rel="noopener"><img src="renders/render-cocina-900.webp" alt="Imagen realista de la cocina" loading="lazy"></a>
+    <a href="renders/render-dormitorio-principal-1200.webp" target="_blank" rel="noopener"><img src="renders/render-dormitorio-principal-900.webp" alt="Imagen realista del dormitorio principal" loading="lazy"></a>
+    <a href="renders/render-quincho-1200.webp" target="_blank" rel="noopener"><img src="renders/render-quincho-900.webp" alt="Imagen realista del quincho" loading="lazy"></a>
   </div>
   <p class="demo-only" hidden><a href="servicio.html" target="_blank" rel="noopener">¿Qué incluye este visor?</a></p>
 </div>

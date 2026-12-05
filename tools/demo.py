@@ -6,7 +6,10 @@ Runs build.py into a temp file, applies SANITIZE to the page (app code, styles a
 bundle never matches), drops the surroundings from the plan data (site.around: the aerial photo and the neighbours' houses
 and trees traced on it; without it the viewer paints a plain hillside and two straight streets, so the neighbourhood
 cannot be recognised), copies the office renders under neutral names and fails if anything in FORBIDDEN survives.
-When a new personal string shows up (names, plan or lot numbers, suppliers, prices, the town), add it to both lists.
+When a new personal string shows up (names, plan or lot numbers, suppliers, the town), add it to both lists.
+The demo also names no province, utility, local rule, altitude, household routine or product brand: those go through the
+tolerant ("re?") rules, written to catch strings added later, and anything they miss fails the FORBIDDEN check.
+The gallery descriptions are cut to one line (short_desc) and the menu subtitle says "Casa de ejemplo".
 The page says it is the demo through the config metas of shell.html: casa-id "demo", casa-demo "1", casa-start "real".
 renders/render-cochera-demo.jpg / render-cochera-2-demo.jpg are committed copies of the garage renders with the house
 number painted out (made once by hand; regenerate them if those renders change).
@@ -19,14 +22,15 @@ RENDERS = os.path.join(ROOT, "renders")
 sys.path.insert(0, TOOLS)                        # -I leaves the script's folder out of sys.path
 import renders                                   # noqa: E402  WebP copies of the gallery JPGs
 
-# (old, new) plain replacements, in order (longer strings first); ('re', pattern, new) for regexes
+# (old, new) plain replacements, in order (longer strings first); ('re', pattern, new) for regexes;
+# ('re?', pattern, new) for tolerant regexes that may match nothing today (the engineering panels change often)
 meta = lambda name, value: ("re", r'(<meta\b(?=[^>]*\bname="%s")[^>]*\bcontent=")[^"]*"' % name, r'\g<1>%s"' % value)   # either attribute order
 SANITIZE = [
     # config contract of shell.html <head>
     meta("casa-id", "demo"), meta("casa-demo", "1"), meta("casa-start", "real"),
     ("<title>Casa 3D</title>", "<title>Demo · Visor 3D de tu casa</title>"),   # what a link preview reads (01-core.js sets the same at run time)
     # approved plan / file numbers and the lot
-    ("Exp. 721 aprobado · Villa Carlos Paz", "Plano municipal aprobado"),
+    ("Exp. 721 aprobado · Villa Carlos Paz", "Casa de ejemplo · plano municipal aprobado"),
     ("(Exp. 721 aprobado y Plano 92)", "(plano municipal aprobado)"),
     ("Exp. 721 y Plano 92", "Plano aprobado"),
     ("Exp. 721 approved municipal sheet & Plano 92", "the approved municipal plan"),
@@ -41,9 +45,10 @@ SANITIZE = [
     (" y mosaico satelital calzado", ""),                    # the demo has no aerial photo (AROUND below)
     ('"area":1949.11', '"area":null'),                       # plan data: site.area (unused by the viewer)
     # where it is: no town, sun coordinates to 1 decimal (plenty for the sun, ~10 km on the map)
-    ("Sol · Villa Carlos Paz", "Sol · Córdoba"),
+    ("Sol · Villa Carlos Paz", "Sol"),
+    ("Recorrido Solar · Córdoba", "Recorrido Solar"),
     ("Código de Edificación de Villa Carlos Paz", "Código de Edificación municipal"),
-    ("(Villa Carlos Paz, Córdoba: 31.424° S, 64.498° W, UTC-3)", "(Córdoba, UTC-3)"),
+    ("(Villa Carlos Paz, Córdoba: 31.424° S, 64.498° W, UTC-3)", "(UTC-3)"),
     ("Villa Carlos Paz", "the town"),                          # the rest are code comments
     (" · aviso a infoagua@villacarlospaz.gov.ar", " · aviso previo al municipio"),
     ("LAT = -31.424 *", "LAT = -31.4 *"),
@@ -81,21 +86,76 @@ SANITIZE = [
     ('(Marcsuar steel frame "obra gris"; Abest quote S-1157)', '(steel frame "obra gris" and window quote)'),
     ("// Abest windows by plan label", "// Windows by plan label"),
     ("(coordinar con Abest)", "(coordinar con el proveedor de aberturas)"),
-    # solar: equipment prices
-    ("re", r"// Equipment \(seen [^\n]*\n[^\n]*\n(\s*)const COST_B9 = [^;]*;",
-     r"// Equipment prices are left out of the demo\n\1const COST_B9 = 0, COST_PANEL = 0, COST_INST = 0;"),
-    ("re", r"\n\s*`💲 \$\{money\(Y\.cost - COST_INST\)\}[^`]*`,", ""),
-    (", ['Repago', `${fmt(Y.cost / Y.save, 1)} años`]", ""),
-    ("re", r"\n\s*'Precios vistos el [^']*',", ""),
+    # province, utility and local rules (specific wordings first, then whatever else names them)
+    ("re?", r"registro Ley\s*N?°?\s*10[.,]?281", "registro según la normativa eléctrica local"),
+    ("re?", r"(?i)\bley\s*n?°?\s*10[.,]?281(?: de C[oó]rdoba)?", "la normativa eléctrica local"),
+    ("re?", r"Ley 27\.424 / Ley\s*10[.,]?604", "Ley 27.424 y la adhesión provincial"),
+    ("re?", r"(?i)\bley\s*n?°?\s*10[.,]?604", "la adhesión provincial"),
+    ("re?", r"Código de Edificación VCP", "Código de Edificación municipal"),
+    ("re?", r"Código de VCP", "Código municipal"),
+    ("re?", r"\bVCP\b", "municipal"),
+    ("re?", r"Pilar de Luz EPEC", "Pilar de Luz"),
+    ("re?", r"(trámite|medidor) EPEC", r"\1 de la distribuidora"),
+    ("re?", r"\bEPEC\b", "la distribuidora"),
+    ("re?", r"(?i)\bobras privadas\b", "el municipio"),
+    ("re?", r"\s*\(prestador cloacal desde \d\d/\d{4}\)", ""),
+    ("re?", r"\b05/2025\b", "hace poco"),
+    ("re?", r"(?:de )?Córdoba Aero", "de la estación meteorológica más cercana"),
+    ("re?", r" de las sierras de Córdoba", ""),
+    ("re?", r"(?i)\bsierras de c[oó]rdoba", "sierras"),
+    ("re?", r"lluvia de diseño de Córdoba", "lluvia de diseño local"),
+    ("re?", r" (?:de|en) Córdoba\b", ""),
+    ("re?", r"(?i)\bc[oó]rdob(?:a|es[ae]s?)\b ?", ""),             # the rest: adjectives in code comments
+    # altitude: no absolute levels (heights stay relative to the floor)
+    ("re?", r"\s*\(\$\{abs\((?:[^()]|\([^()]*\))*\)\} m s\.n\.m\.\)", ""),
+    ("re?", r" · NPT = ' \+ abs\(0\) \+ ' m s\.n\.m\. \(estimado del corte a-a\)'", "'"),
+    ("re?", r"(?<![\w.,+/])661 ?m\b", "the site's altitude"),
+    # household routine
+    ("re?", r"\d+ personas con teletrabajo", "perfil de uso de ejemplo"),
+    ("re?", r"quincho abierto s[áa]bados y domingos[^;·.']*", "quincho con un perfil de uso de ejemplo"),
+    ("re?", r"(?i)\bteletrabajo\b", "uso de ejemplo"),
+    # brands and models: the generic name of each thing
+    ("re?", r" · Deye S[UE][\w.~-]*(?: Pro)?", ""),
+    ("re?", r" \((?:ej\. )?(?:Deye|Jinko)[^()]*\)", ""),
+    ("re?", r"manual Deye(?: S[UEG][\w.~-]*)?", "manual del fabricante"),
+    ("re?", r"the Deye manual", "the inverter manual"),
+    ("re?", r"este Deye\b", "este inversor"),
+    ("re?", r"Inversor híbrido Deye\b", "Inversor híbrido"),
+    ("re?", r"(?i)\bdeye\b(?: S[UEG][\w.~-]*)?", "inversor híbrido"),
+    ("re?", r"(?i)\bjinko(?:solar)?\b(?: JKM[\w-]*)?", "panel"),
+    ("re?", r"(?i)(?:https?://)?(?:www\.)?(?:ariston\.com|flowing\.com\.ar)[\w./-]*", "web del fabricante"),
+    ("re?", r"(?i)\bariston velis pro (\d+)", r"de \1 L"),   # the names follow "termotanque (eléctrico)" / "caldera (eléctrica)"
+    ("re?", r"(?i)[\w-]*\bvelis\b(?:[ -]pro)?[\w-]*", "termotanque eléctrico"),
+    ("re?", r"(?i)\bariston\b", "termotanque eléctrico"),
+    ("re?", r"Flowing Advance (\d+ kW)", r"de \1"),
+    ("re?", r'Flowing "Manual de instalación ADVANCE SC / DS"', "the boiler's installation manual"),
+    ("re?", r"(?i)\bflowing\b(?: advance)?", "caldera eléctrica"),
+    ("re?", r"(?i)\bpedrollo\b(?: PKm ?\d+)?", "bomba periférica típica"),
+    ("re?", r"(?i)\basua\b", "central de zonas"),
+    ("re?", r"(?i)\bdimar\b", "termostato"),
 ]
 # Case-insensitive; numbers only when standalone (not inside a coordinate like 12.283)
 FORBIDDEN = [r"walter", r"daniela", r"\bdani\b", r"dequino", r"marcsuar", r"abest", r"af ?308", r"1[.,]?949[.,]11",
              r"expediente", r"exp\. ?\d", r"plano 92", r"(?<![\w.,])(?:721|283|003)(?![\w.,])", r"kit elegido",
-             r"precios vistos", r"S-1157", r"render-oficina-walter", r"'render-cochera(?:-2)?\.jpg'",
+             r"S-1157", r"render-oficina-walter", r"'render-cochera(?:-2)?\.jpg'",
              r"peugeot", r"ocean blue", r"muchtek", r"sketchframer", r"14/11/20\d\d", r"growatt",
-             r"carlos ?paz", r"infoagua", r"(?<![\d.])31\.424", r"(?<![\d.])64\.498", r"-31\.42, -64\.50"]
+             r"carlos ?paz", r"infoagua", r"(?<![\d.])31\.424", r"(?<![\d.])64\.498", r"-31\.42, -64\.50",
+             # province, utility, local rules, altitude, household routine, brands (\b: the page embeds base64 textures)
+             r"\bVCP\b", r"c[oó]rdob", r"\bEPEC\b", r"(?<![\d.,-])10[.,]281(?!\d)", r"(?<![\d.,-])10[.,]604(?!\d)", r"obras privadas",
+             r"(?<![\w.,+/])661 ?m\b", r"s\.\s?n\.\s?m", r"05/2025", r"teletrabajo", r"s[áa]bados y domingos",
+             r"\bdeye\b", r"SG0\dLP", r"\bjinko", r"JKM\d", r"\bariston\b", r"\bvelis\b", r"\bflowing\b", r"\bpedrollo\b",
+             r"\bPKm\b", r"\basua\b", r"\bdimar\b"]
 AROUND = r',\s*"around":\s*\{[^{}]*\}'                   # site.around in the plan data (flat: lists only, no nested objects)
+DESC = r"(desc: ')([^']*)'"                              # gallery entries of 31-gallery.js (the only desc: '…' in the page)
 RENDER_FILES = r"renders/(render-[\w-]+\.(?:webp|jpg))"   # fixed names in the page (the no-WebGL notice), besides the gallery list
+
+
+def short_desc(m):
+    """One line under the picture: the room's size and the first thing of the finish; the option is already in the tab."""
+    text = re.sub(r"(\([^()·]*) · [^()]*\)", r"\1)", m.group(2), count=1)   # "(19,6 m² · h = 2,60 m)" -> "(19,6 m²)"
+    size, _, rest = text.partition(" · ")
+    what = re.split(r" \+ |, | y | con | · | \(", rest.partition(": ")[2])[0] if ": " in rest else ""
+    return "%s%s'" % (m.group(1), size + (" · " + what if what else ""))
 
 
 def main(argv):
@@ -106,20 +166,25 @@ def main(argv):
         raw = os.path.join(tmp, "raw.html")
         subprocess.run([sys.executable, "-I", os.path.join(TOOLS, "build.py"), data, three, raw], check=True, stdout=subprocess.DEVNULL)
         html = open(raw, encoding="utf-8").read()
-    for rule in SANITIZE:
-        if rule[0] == "re":
-            html, n = re.subn(rule[1], rule[2], html)
-        else:
-            n = html.count(rule[0])
-            html = html.replace(rule[0], rule[1])
-        assert n, "SANITIZE rule matches nothing (the source changed?): %r" % (rule[1] if rule[0] == "re" else rule[0])
-    html, n = re.subn(AROUND, "", html)
-    assert n == 1 and "data:image/jpeg" not in html, "expected exactly one site.around with the aerial photo, found %d" % n
     lib = open(three, encoding="utf-8").read()
     assert lib in html, "three.js bundle not found verbatim in the page"
+    head, tail = html.split(lib)                               # the third-party bundle is never touched
+    for rule in SANITIZE:
+        if rule[0] in ("re", "re?"):
+            (head, a), (tail, b) = re.subn(rule[1], rule[2], head), re.subn(rule[1], rule[2], tail)
+            n = a + b
+        else:
+            n = head.count(rule[0]) + tail.count(rule[0])
+            head, tail = head.replace(rule[0], rule[1]), tail.replace(rule[0], rule[1])
+        assert n or rule[0] == "re?", "SANITIZE rule matches nothing (the source changed?): %r" % (rule[1] if rule[0] == "re" else rule[0])
+    tail, n = re.subn(DESC, short_desc, tail)
+    assert n > 20, "gallery descriptions not found (31-gallery.js changed?): %d" % n
+    html = head + lib + tail
+    html, n = re.subn(AROUND, "", html)
+    assert n == 1 and "data:image/jpeg" not in html, "expected exactly one site.around with the aerial photo, found %d" % n
     page = html.replace(lib, "")                               # check everything except the third-party bundle
     left = [(p, m.group(0), page[max(0, m.start() - 40):m.end() + 40]) for p in FORBIDDEN for m in re.finditer(p, page, re.I)]
-    assert not left, "personal data left in the demo:\n" + "\n".join("%s -> %r in ...%s..." % x for x in left[:20])
+    assert not left, "%d forbidden strings left in the demo:\n" % len(left) + "\n".join("%s -> %r in ...%s..." % x for x in left)
     renders.main()
     for f in glob.glob(os.path.join(RENDERS, "render-oficina-walter*")):
         shutil.copy2(f, f.replace("render-oficina-walter", "render-oficina-2"))   # keeps the date: renders.py compares them

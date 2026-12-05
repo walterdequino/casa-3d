@@ -250,13 +250,15 @@
     const ap2Rings = apRings(AP2.x, AP2.z, 0x0d9488);
     LAYERS.wifi.add(apRings(AP1.x, AP1.z, 0x9333ea), ap2Rings);
     $('redWifiNote').textContent = 'Estimación, no medición, y solo de bajada (router → equipo): el celular transmite con menos potencia, '
-      + 'así que la subida es más débil que lo pintado. Modelo multipared de interiores (ITU-R P.1238 / COST 231) a 5,5 GHz, router y AP de 20 dBm. '
+      + 'así que la subida es más débil que lo pintado. Modelo multipared de interiores (ITU-R P.1238 / COST 231) a 5,5 GHz, router y AP de 20 dBm (potencia supuesta). '
       + `Pérdida supuesta por cruce, sin ensayo en obra: muro exterior de steel frame con lana y foil de aluminio ${WALL_DB.ext} dB, `
       + `tabique interior ${WALL_DB.part} dB, vidrio DVH claro ${WALL_DB.glass} dB. Muebles y personas restan unos dB más.`;
 
     const ZONES = [['Privada (Of.1/2 · Dorm.)', [[15.0, 13.8], [15.0, 17.2], [15.0, 10.4]]],
       ['Social (Coc. · Com. · Estar)', [[10.5, 21.4], [10.8, 24.2], [10.5, 27.6]]], ['Quincho &amp; Cochera', [[15.5, 23.2], [16.5, 28.5]]]];
-    const zoneAvg = (pts, useAp2) => Math.round(pts.reduce((s, [x, z]) => s + rssiAt(x, z, useAp2), 0) / pts.length);
+    // A zone is as good as its worst point (dBm are logarithmic: they are never averaged)
+    const zoneMin = (pts, useAp2) => Math.round(Math.min(...pts.map(([x, z]) => rssiAt(x, z, useAp2))));
+    const grade = v => v >= -58 ? 'Óptimo' : v >= -67 ? 'Bueno' : v >= -74 ? 'Regular' : 'Débil';
     function updateWifiHeatmap() {
       const useAp2 = $('redAp2').checked;
       const img = hmCtx.createImageData(hmW, hmH), data = img.data;
@@ -276,15 +278,16 @@
         e.badgeMat.opacity = useAp2 ? 1.0 : 0.30;
         e.stemMat.opacity = useAp2 ? 0.78 : 0.22;
       }
-      // Average signal in 3 zones
-      const grade = v => v >= -58 ? 'Óptimo' : v >= -67 ? 'Bueno' : v >= -74 ? 'Regular' : 'Débil';
-      $('redWifiStats').innerHTML = ZONES.map(([name, pts]) => { const v = zoneAvg(pts, useAp2); return `<div><strong>${name}:</strong> ${String(v).replace('-', '−')} dBm (${grade(v)})</div>`; }).join('');
+      // Weakest point of each of the 3 zones
+      $('redWifiStats').innerHTML = ZONES.map(([name, pts]) => { const v = zoneMin(pts, useAp2); return `<div><strong>${name}:</strong> punto más débil ${String(v).replace('-', '−')} dBm (${grade(v)})</div>`; }).join('');
       render();
     }
     $('redAp2').addEventListener('change', updateWifiHeatmap);
 
     // Deterministic numbers for window.__casaSummary (33e-fan.js): both access points on
-    plan.summary = () => ({ redPoints: NET_POINTS.length, redCat6Runs: CAT6_ROUTES.length, redWifiPrivadaDbm: zoneAvg(ZONES[0][1], true),
-      redWifiSocialDbm: zoneAvg(ZONES[1][1], true), redWifiQuinchoCocheraDbm: zoneAvg(ZONES[2][1], true) });
+    plan.summary = () => ({ redPoints: NET_POINTS.length, redCat6Runs: CAT6_ROUTES.length, redWifiPrivadaDbm: zoneMin(ZONES[0][1], true),
+      redWifiSocialDbm: zoneMin(ZONES[1][1], true), redWifiQuinchoCocheraDbm: zoneMin(ZONES[2][1], true) });
+    // Values for the "Recomendaciones" panel (33g-recs.js): each zone's weakest point with the access points switched on in the HUD
+    plan.facts = () => { const ap2 = $('redAp2').checked; return { ap2, zones: ZONES.map(([name, pts]) => { const dbm = zoneMin(pts, ap2); return { name, dbm, grade: grade(dbm) }; }) }; };
     return plan;
   })();

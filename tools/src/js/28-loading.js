@@ -66,7 +66,7 @@
       done += slice.length;
       const frac = done / total;
       const pct = pctStart + frac * (pctEnd - pctStart);
-      setLoadingUI(true, title, `Compilando shaders WebGL (${done}/${total})…`, pct);
+      setLoadingUI(true, title, 'Armando la escena…', pct);
       await nextPaint();
     }
     return myId === modeTransitionId;
@@ -112,7 +112,7 @@
         done++;
       }
       const pct = pctStart + (done / total) * (pctEnd - pctStart);
-      setLoadingUI(true, title, `Subiendo texturas a GPU (${done}/${total})…`, pct);
+      setLoadingUI(true, title, 'Cargando materiales…', pct);
       await nextPaint();
     }
     return myId === modeTransitionId;
@@ -143,37 +143,36 @@
       return;
     }
 
-    const title = wantHq
-      ? 'Activando Calidad HD (PBR + HDR)'
-      : 'Activando Modo Realista 3D';
-    setLoadingUI(true, title, 'Preparando escena arquitectónica…', 3);
+    // Plain words and one counter: the percentage. Each step's own tally (files, shaders) restarted and read as a jump.
+    const title = wantHq ? 'Preparando la calidad HD…' : 'Preparando tu casa en 3D…';
+    setLoadingUI(true, title, 'Empezando…', 3);
     await nextPaint();
     if (myId !== modeTransitionId) return;
 
     if (wantHq && !pbrReady) {
-      setLoadingUI(true, title, 'Leyendo paquete de texturas PBR…', 6);
+      setLoadingUI(true, title, 'Descargando materiales…', 6);
       await nextPaint();
       if (myId !== modeTransitionId) return;
-      await loadRealPbrAsync((done, total, label) => {
+      await loadRealPbrAsync((done, total) => {
         if (myId !== modeTransitionId) return;
         const pct = 6 + (done / Math.max(1, total)) * 22;
-        setLoadingUI(true, title, label, pct);
+        setLoadingUI(true, title, 'Descargando materiales…', pct);
       });
       if (myId !== modeTransitionId) return;
       await nextPaint();
       const upOk = await uploadPbrTexturesChunked(myId, title, 28, 42);
       if (!upOk) return;
     } else if (wantHq) {
-      setLoadingUI(true, title, 'Texturas PBR listas en caché…', 20);
+      setLoadingUI(true, title, 'Materiales listos…', 20);
       await nextPaint();
     } else {
-      setLoadingUI(true, title, 'Preparando terreno, vegetación e iluminación natural…', 15);
+      setLoadingUI(true, title, 'Terreno, plantas y luz del sol…', 15);
       await nextPaint();
     }
     if (myId !== modeTransitionId) return;
 
     const applyPct = wantHq ? 45 : 22;
-    setLoadingUI(true, title, 'Aplicando iluminación natural y materiales…', applyPct);
+    setLoadingUI(true, title, 'Poniendo luz y materiales…', applyPct);
     await nextPaint();
     if (myId !== modeTransitionId) return;
     apply(true);
@@ -183,7 +182,7 @@
     if (wantReal) compiledReal = true;
     if (wantHq) compiledHq = true;
 
-    setLoadingUI(true, title, wantHq ? 'Renderizando primer cuadro HD + SSAO…' : 'Renderizando escena realista…', 96);
+    setLoadingUI(true, title, 'Últimos detalles…', 96);
     await nextPaint();
     if (myId !== modeTransitionId) return;
     if (physSky.visible) physSky.position.copy(camera.position);

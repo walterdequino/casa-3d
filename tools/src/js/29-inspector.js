@@ -134,6 +134,7 @@
     if (document.querySelector('aside[data-aviso]:not([hidden])')) {   // a card opened over a plan: the shared disclaimer (01-core.js)
       meta.appendChild(Object.assign(document.createElement('div'), { className: 'ins-aviso', textContent: AVISO.short }));
     }
+    doorCard(info);                            // a door: open / close, hinge side and clashes (29b-doors.js)
     $('inspector').hidden = false;
     raisePanel($('inspector'));                // a fresh card opens on top of the menu and the HUDs
     render();
@@ -143,8 +144,9 @@
   (() => {
     const host = $('roomMeasList');
     let curSec = '', listEl = null;
-    const intSum = ROOM_BOUNDS.filter(r => r.sec === 'Interior').reduce((a, r) => a + r.area, 0);
-    $('measTotal').textContent = `${intSum.toFixed(1).replace('.', ',')} m² int.`;
+    // sum of the areas as shown (2 decimals each), so the rows add up to the total
+    const intSum = ROOM_BOUNDS.filter(r => r.sec === 'Interior').reduce((a, r) => a + Math.round(r.area * 100), 0) / 100;
+    $('measTotal').textContent = `${num(intSum)} m² int.`;
     for (const r of ROOM_BOUNDS) {
       if (r.sec !== curSec) {
         curSec = r.sec;
@@ -159,13 +161,13 @@
       const row = document.createElement('div');
       row.className = 'zitem';
       row.dataset.room = r.key;
-      row.title = `${r.name}: ${num(r.w)} × ${num(r.d)} m · ${num(r.area)} m² · Altura ${num(r.h)} m (doble clic para entrar)`;
+      row.title = `${r.name}: ${r.dimTxt} · ${r.areaTxt} · Altura ${num(r.h)} m (doble clic para entrar)`;
       const nm = document.createElement('span');
       nm.className = 'mname';
       nm.textContent = r.name;
       const dm = document.createElement('span');
       dm.className = 'mdim';
-      dm.textContent = `${num(r.w)}×${num(r.d)} · ${r.area.toFixed(1).replace('.', ',')} m²`;
+      dm.textContent = `${num(r.w)}×${num(r.d)} · ${r.areaTxt}`;
       row.appendChild(nm);
       row.appendChild(dm);
       row.addEventListener('click', () => {
@@ -220,7 +222,11 @@
       const o = hit.object;
       if (wallMode !== 'solid' && o.userData && o.userData.isWall) continue;
       const tagged = findTaggedAncestor(o);
-      if (tagged) { showInspector(tagged, tagged.userData.info); return; }
+      if (!tagged) continue;
+      const info = tagged.userData.info;
+      if (info.door) { toggleDoor(info.door); showInspector(info.door.pick, info, true); }   // a click opens or closes it; its card stays
+      else showInspector(tagged, info);
+      return;
     }
     clearSelection();
   });

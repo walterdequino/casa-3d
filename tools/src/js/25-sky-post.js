@@ -5,7 +5,7 @@
   const LAT = -31.424 * Math.PI / 180, LON = -64.498, TZ = -3;
   const SEASONS = {
     summer:  { dec: -23.44 * Math.PI / 180, doy: 355 },     // 21 dic (solsticio de verano)
-    equinox: { dec:   0.00,                 doy:  80 },     // 21 mar / 21 sep
+    equinox: { dec:   0.00,                 doy:  80 },     // 21 mar (in September the equation of time puts the sun ~15 min earlier)
     winter:  { dec: +23.44 * Math.PI / 180, doy: 172 },     // 21 jun (solsticio de invierno)
   };
   let season = 'equinox', sunHour = 15.5, lastSolar = { az: 0, el: 0.7, vec: new THREE.Vector3(0, 1, 0) };
@@ -104,9 +104,11 @@
   // Day and golden-hour image-based lighting and reflections. The sun is clipped out of the HDRI (the DirectionalLight
   // already is the sun) and the sky is turned so its bright side follows the real solar azimuth. Its brightness is
   // matched to the painted sky it replaces, which keeps lighting the scene until it loads, or for good when offline.
-  const hdri = { day: null, gold: null, failed: false };
-  function loadHdriEnv() {
-    if (hdri.day || hdri.loading) return hdri.loading;
+  // The day sky loads right after start; the golden-hour one (another ~1 MB) the first time the sun gets that low:
+  // apply() asks for it, and the painted sky lights the scene until it arrives.
+  const hdri = { day: null, gold: null, failed: false, loading: {} };
+  function loadHdriEnv(which = 'day') {
+    if (hdri.loading[which]) return hdri.loading[which];
     const one = async (file, paintedEnvSky) => {
       const t = await new THREE.HDRLoader().setDataType(THREE.HalfFloatType).loadAsync('textures/hdri/' + file);
       const { data: d, width: w, height: h } = t.image, cap = THREE.DataUtils.toHalfFloat(14);
@@ -131,10 +133,9 @@
       ref /= g.length / 28;
       return { env, sunAz, sunEl: (0.5 - (py + 0.5) / h) * Math.PI, scale: ref / (sum / (d.length / 56)) };
     };
-    hdri.loading = Promise.all([one('kloofendal_48d_partly_cloudy_puresky_1k.hdr', skyDay), one('kloppenheim_06_puresky_1k.hdr', skyGold)])
-      .then(([day, gold]) => { hdri.day = day; hdri.gold = gold; if ($('real').checked) apply(); })
+    const job = which === 'gold' ? one('kloppenheim_06_puresky_1k.hdr', skyGold) : one('kloofendal_48d_partly_cloudy_puresky_1k.hdr', skyDay);
+    return hdri.loading[which] = job.then(sky => { hdri[which] = sky; if ($('real').checked) apply(); })
       .catch(() => { hdri.failed = true; showFxNotice(); });
-    return hdri.loading;
   }
   const MOON_DIR = new THREE.Vector3(0.32, 0.19, -0.927).normalize();
   // Crisp 3D pinpoint starfield dome (shown at night in standard mode; matched by procedural shader stars in HQ)

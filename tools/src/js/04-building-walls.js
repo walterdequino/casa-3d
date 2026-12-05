@@ -74,7 +74,9 @@
 
   const panes = [], frames = [], doors = [], ledges = [];
   const wallRecords = [], openingMeshes = [];
-  const DOOR_LEAVES = [];   // hinged door leaves {idx into D.openings, pivot, alongX, cx, cz}; hvacSim swings them
+  // Doors that move (29b-doors.js). DOOR_LEAVES: hinged leaves {idx into D.openings, pivot, hinge, body, alongX, cx, cz};
+  // SLIDING_DOORS: idx of the sliding door-windows, whose two leaves 29b builds; OPENING_PICK: idx -> the opening's pick box.
+  const DOOR_LEAVES = [], SLIDING_DOORS = [], OPENING_PICK = {};
   const wallXrayMat = new THREE.MeshStandardMaterial({ color: 0xbac4cc, transparent: true, opacity: 0.16, depthWrite: false, roughness: 0.65, side: THREE.DoubleSide });
   const trackWall = m => { m.userData.isWall = true; wallRecords.push({ mesh: m, mat: m.material }); return m; };
   const trackOpening = m => { m.userData.isWall = true; openingMeshes.push(m); return m; };
@@ -113,27 +115,32 @@
         openSpanLintels.push([x, z, w, d, head, H]);
       }
       if (glazed) {
-        panes.push([...along(o, 0, len, 0.02), sill, head]);
+        if (sill < 0.01 && /corrediza/i.test(D.types[type].name)) SLIDING_DOORS.push(D.openings.indexOf(o));   // two leaves of its own
+        else panes.push([...along(o, 0, len, 0.02), sill, head]);
         frames.push([...along(o, 0, FR, FD), sill, head], [...along(o, len - FR, len, FD), sill, head],
                     [...along(o, 0, len, FD), head - FR, head], [...along(o, 0, len, FD), sill, sill + FR]);
         if (/corrediza/i.test(D.types[type].name)) frames.push([...along(o, len / 2 - FR / 2, len / 2 + FR / 2, FD), sill, head]);
         if (sill > 0.01) ledges.push([...along(o, -0.03, len + 0.03, thick + 0.08), sill - 0.04, sill, 0xd9d4c8]);
       } else if (type) {
         const metal = /met/i.test(D.types[type].name);
-        // Leaf + handles hang from a hinge pivot at the opening's start so the AC panel can swing the door open
-        const pivot = new THREE.Group();
-        realView.add(pivot);
+        // Leaf + handles, built closed and centred on the opening (`body`). 29b-doors.js hangs the body from `hinge` on
+        // the jamb and wall face the plan's swing arc gives, and turns the hinge. `pivot` is the handle 32-hvac.js and
+        // 35-tour.js hold: its matrix is frozen, so the rotation.y hvac still writes no longer shows (the open/closed
+        // state does come from its panel, through 29b) and the tour's pivot.visible keeps working.
+        const pivot = new THREE.Group(), hinge = new THREE.Group(), body = new THREE.Group();
+        pivot.matrixAutoUpdate = false;
+        realView.add(pivot.add(hinge.add(body)));
         const leaf = along(o, 0.025, len - 0.025, 0.045);
-        trackOpening(noPick(block(pivot, metal ? doorMetalMat : doorWoodMat, [...leaf, 0, head - 0.02], 1.1)));
+        trackOpening(noPick(block(body, metal ? doorMetalMat : doorWoodMat, [...leaf, 0, head - 0.02], 1.1)));
         // Architectural matte-black lever handles + rosettes on both sides
         const hSpan = along(o, len - 0.14, len - 0.09, 0.065);
-        trackOpening(noPick(block(pivot, handleMat, [...hSpan, 0.99, 1.04], 0.2)));
+        trackOpening(noPick(block(body, handleMat, [...hSpan, 0.99, 1.04], 0.2)));
         const lever = along(o, len - 0.21, len - 0.09, 0.135);
-        trackOpening(noPick(block(pivot, handleMat, [...lever, 1.006, 1.024], 0.2)));
-        const hx = w > d ? x + 0.025 : x + w / 2, hz = w > d ? z + d / 2 : z + 0.025;
-        pivot.position.set(hx, 0, hz);
-        for (const c of pivot.children) { c.position.x -= hx; c.position.z -= hz; }
-        DOOR_LEAVES.push({ idx: D.openings.indexOf(o), pivot, alongX: w > d, cx: x + w / 2, cz: z + d / 2 });
+        trackOpening(noPick(block(body, handleMat, [...lever, 1.006, 1.024], 0.2)));
+        const cx = x + w / 2, cz = z + d / 2;
+        for (const c of body.children) { c.position.x -= cx; c.position.z -= cz; }
+        hinge.position.set(cx, 0, cz);              // closed and in place until 29b hangs it
+        DOOR_LEAVES.push({ idx: D.openings.indexOf(o), pivot, hinge, body, alongX: w > d, cx, cz });
         frames.push([...along(o, 0, 0.032, thick + 0.026), 0, head], [...along(o, len - 0.032, len, thick + 0.026), 0, head],
                     [...along(o, 0, len, thick + 0.026), head - 0.032, head]);
       }
@@ -152,6 +159,7 @@
           ]
         });
         world.add(pm);
+        OPENING_PICK[D.openings.indexOf(o)] = pm;
       }
     }
     for (const [x, z, w, d, head, top] of openSpanLintels) {

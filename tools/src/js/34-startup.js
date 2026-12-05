@@ -94,6 +94,8 @@
   resize();
   if (location.hash.startsWith('#tour')) reset(true);                // the tour (35) starts from a clean Plano state
   else if (!restore()) reset();
+  backReady = true;                                // from here on, what opens can be left with Back (30)
+  syncBack();
   setTimeout(probeFps, 1500);
   setTimeout(loadHdriEnv, 400);
 

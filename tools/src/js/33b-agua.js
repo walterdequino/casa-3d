@@ -23,7 +23,7 @@
       ven:    { label: 'Ventilaciones',               color: 0x8a8f98, order: 22 },
       plu:    { label: 'Pluvial (canaletas/bajadas)', color: 0x16a34a, order: 21 },
       art:    { label: 'Artefactos y canillas',       color: 0x7c3aed, order: 26 },
-      rad:    { label: 'Losa radiante + caldera dual', color: 0xdb2777, order: 27 },
+      rad:    { label: 'Losa radiante + caldera', color: 0xdb2777, order: 27 },
     };
     const NORM = {
       osn: 'Guía de Ejecución de Instalaciones Sanitarias Domiciliarias 2023 (actualiza las Normas OSN) · Código de Edificación VCP cap. 18',
@@ -78,14 +78,21 @@
       { id: 'C_BP', d: 20, room: 'bano_ppal', pts: [[15.45, 8.52, YC], [15.45, 8.36, YC], [15.45, 8.36, 1.30], [17.77, 8.36, 1.30], [17.77, 6.00, 1.30]], name: 'Baño Principal (por muro)' },
     ];
     const HOT = [
-      { id: 'H_T', d: 25, pts: [[10.52, 18.12, 1.32], [10.52, 18.12, YH], [10.52, 20.28, YH]], name: 'salida interacumulador', room: 'lavadero' },
+      // from the heater's outlet (underneath it) into the north wall behind, up to the attic and south to the wet wall
+      { id: 'H_T', d: 25, pts: [[10.52, 18.00, 0.50], [10.52, 18.00, 0.40], [10.52, 17.86, 0.40], [10.52, 17.86, YH], [10.52, 20.28, YH]], name: 'salida termotanque', room: 'lavadero' },
       { id: 'H_A', d: 25, pts: [[8.70, 20.28], [13.36, 20.28]], name: 'muro húmedo Lavadero/Cocina' },
       { id: 'H_B', d: 20, pts: [[13.36, 20.28], [13.36, 18.74], [15.78, 18.74]], name: 'Baño Servicio' },
       { id: 'H_Q', d: 20, pts: [[13.36, 20.28], [13.36, 20.68], [14.30, 20.68]], name: 'Quincho' },
       { id: 'H_N', d: 25, pts: [[13.04, 20.28], [13.04, 8.64], [15.33, 8.64]], name: 'Pasillo → Baño Principal' },
       { id: 'H_BP', d: 20, room: 'bano_ppal', pts: [[15.33, 8.64, YH], [15.33, 8.36, YH], [15.33, 8.36, 1.45], [17.77, 8.36, 1.45], [17.77, 6.00, 1.45]], name: 'Baño Principal (por muro)' },
     ];
-    const TT = { x: 10.40, z: 18.10, r: 0.26, y0: 0.10, y1: 1.32, cin: [10.28, 18.12, 0.30] };   // 150 L tank, left bay of the technical module
+    // Quoted electric water heater (heatEquip() in 32-hvac.js: manufacturer's sizes), hung vertically on the back wall of the
+    // technical module's left bay (x 10,10–10,72, 0,50 m deep, 21-lavadero.js), connections underneath. BAY: clear width between
+    // the 18 mm sides, depth and height of that bay; `fits` and the side gap go to its card.
+    const EQ = heatEquip(), WH = EQ.dhw, BAY = { x0: 10.10 + 0.018, x1: 10.72 - 0.018, d: 0.50, h: H - 0.08 };
+    const TT = { x: (BAY.x0 + BAY.x1) / 2, z: 17.846 + 0.02 + WH.d / 2, y0: 0.50, y1: 0.50 + WH.h, cin: [10.30, 18.00, 0.50] };
+    const TT_GAP = (BAY.x1 - BAY.x0 - WH.w) / 2, TT_FITS = TT_GAP >= 0 && WH.d + 0.02 <= BAY.d && TT.y1 <= BAY.h;
+    const SHOWER_LMIN = 9;                                // L/min per shower (assumed, as in the pump check)
 
     // ---- Cistern options. The municipal meter box is already built at the front L.M., right beside the electricity pillar on
     // the lot's SW corner (site photos; the survey's "pilar" point is that corner): box ≈ 0,85 m east of it. ----
@@ -101,7 +108,7 @@
            acom: [METER, [5.80, 32.00], [6.00, 29.00], [6.00, 7.20], [13.15, 7.20]], main: [[14.85, 7.20], [14.85, 8.39], [14.85, 8.39, YC], [14.85, 8.52, YC]],
            by: [[12.40, 7.20], [12.40, 6.70], [14.85, 6.70], [14.85, 7.20]], csFr: false,
            pros: 'Bajo la platea, donde el terreno natural está ~3,2 m más abajo: bomba siempre «bajo carga», protegida de sol y heladas, invisible.',
-           cons: 'Exige un local técnico en el basamento (losa suspendida, más costo estructural), acometida de ~36 m (fuera de los 5 m del contrato) y acceso desde el jardín Norte.' },
+           cons: 'Exige un local técnico en el basamento (losa suspendida, más obra estructural), acometida de ~36 m (fuera de los 5 m del contrato) y acceso desde el jardín Norte.' },
       C: { key: 'C', name: 'Tanque tricapa sobre nivel · lateral Oeste', cis: [6.25, 27.75], r: 0.54, buried: false, pump: [6.25, 26.55],
            acom: [METER, [5.80, 32.00], WEST, [6.25, 28.30]], main: MAIN_W, by: [WEST, [6.95, 29.00], [6.95, 26.10]], csFr: true,
            pros: 'El más simple y sin dudas normativas: tanque a la vista sobre base, bomba siempre cebada (bajo carga), inspección directa.',
@@ -260,7 +267,7 @@
         opt.key === 'A' ? 'Bomba periférica 1/2 HP con válvula de pie y filtro dentro de la cisterna (aspiración ~1,3 m, cebado inicial)'
                         : 'Bomba periférica 1/2 HP «bajo carga» (el agua del tanque queda por encima de la bomba, siempre cebada)',
         'Arranque por PRESIÓN: presscontrol o presostato + vaso de expansión 5–8 L y manómetro · una presurizadora por flujo (tipo Rowa Tango) necesita el tanque 0,60 m sobre el artefacto más alto y acá no sirve',
-        'Válvula de retención, llaves esféricas de aislación y unión doble · presión máx. de la bomba ≈ 4 bar, por debajo de la válvula de seguridad de 6 bar del interacumulador',
+        `Válvula de retención, llaves esféricas de aislación y unión doble · presión máx. de la bomba ≈ 4 bar, por debajo de los ${WH.bar} bar de presión máxima del termotanque`,
         'Alimentación eléctrica: circuito propio con disyuntor 30 mA (tablero TP Lavadero) · gabinete ventilado y desagotable',
         PUMP.note]),
         b => solid(b, unitBox, px, pumpY, pz, 0.45, 0.32, 0.30, 0x075985, 1));
@@ -281,7 +288,7 @@
       run('fria', 25, '', [[px, pz, pumpY], ...mainPts], { name: 'Cañería de impulsión Ø 25' });
       const lg = opt.key === 'B' ? [14.85, 8.39, 1.30] : [8.40, 20.40, 0.45];
       sym('fria', 'LG', opt.key === 'B' ? 'exterior' : 'lavadero', lg[0], lg[1], lg[2] - 0.05, lg[2] + 0.05, card('Llave de paso general (interior)', 0.10, 0.10, lg[2] - 0.05, lg[2] + 0.05, [
-        `Llave esclusa de bronce Ø 25 (¾") a ${sg(lg[2])} m · corta toda el agua fría y la entrada al interacumulador`,
+        `Llave esclusa de bronce Ø 25 (¾") a ${sg(lg[2])} m · corta toda el agua fría y la entrada al termotanque`,
         'Llave interna tipo esclusa: la exige el Código de Edificación de Villa Carlos Paz (18.3) para el final de obra', `${NORM.ppr} · PN 20`]),
         b => solid(b, UNIT_OCT, lg[0], lg[2], lg[1], 0.07, 0.07, 0.07, LAYERS.fria.color, 1));
       const cold = COLD.map(t => run('fria', t.d, t.room || '', flat(t.pts, YC), { name: t.name }));
@@ -294,18 +301,21 @@
       };
       drop('fria', cold, TT.cin, 'lavadero');
 
-      // Interacumulador of the dual electric boiler (cal layer)
-      sym('cal', 'TT', 'lavadero', TT.x, TT.z, TT.y0, TT.y1, card('Interacumulador ACS 150 L de la caldera eléctrica dual', 0.52, 0.52, TT.y0, TT.y1, [
-        'Tanque de pie en el módulo Oeste del placard técnico del Lavadero (reemplaza al termotanque eléctrico supuesto) · a ~2 m del tablero TP',
-        'Lo calienta el serpentín de la caldera con prioridad ACS (válvula de 3 vías: mientras recarga, la losa espera; el contrapiso aguanta sin notarse)',
-        'Resistencia de apoyo 2 kW conectada al excedente solar (puerto GEN «smart load» del inversor Deye o derivador): lleva el tanque hasta 65 °C con energía que si no se pierde',
-        'Válvula termostática mezcladora a 45 °C a la salida (anti-quemaduras con el tanque a 65 °C) · válvula de seguridad 6 bar + vaso de expansión ACS 8 L · ciclo antilegionela semanal a 60 °C',
-        `Recorrido de agua caliente hasta la ducha del Baño Principal ≈ ${num(HOT_BP_LEN)} m: ~${HOT_BP_L.toFixed(1).replace('.', ',')} L de agua fría (~${Math.round(HOT_BP_L / 9 * 60)} s con una ducha de 9 L/min) antes de que llegue la caliente · considerar retorno con recirculadora`]),
-        b => solid(b, SOLID_CYL, TT.x, (TT.y0 + TT.y1) / 2, TT.z, TT.r, TT.y1 - TT.y0, TT.r, 0xd9481e, 0.85));
+      // Electric water heater (cal layer): the quoted one, on its own circuit (C17); the boiler heats the floor only
+      const dhw = dhwCheck();
+      sym('cal', 'TT', 'lavadero', TT.x, TT.z, TT.y0, TT.y1, card(`Termotanque eléctrico ${WH.name} (presupuestado, a confirmar)`, WH.w, WH.d, TT.y0, TT.y1, [
+        `Agua caliente de toda la casa, aparte de la caldera (que queda solo para la losa: a confirmar con el instalador si es solo calefacción) · ${WH.nominalL} L nominales, ${WH.usefulL} L útiles según el manual del fabricante · ${WH.watts.toLocaleString('es-AR')} W, ${WH.volts} V, IP X4, máx. ${WH.maxC} °C y ${WH.bar} bar, ${WH.kg.toFixed(1).replace('.', ',')} kg vacío, doble depósito`,
+        `Colgado en vertical en el fondo del módulo Oeste del placard técnico del Lavadero, conexiones de ½" por abajo (multiposición: también admite horizontal) · mide ${num(WH.w)} × ${num(WH.d)} × ${num(WH.h)} m (la versión sin Wi-Fi figura con 1,07 m de alto) y el módulo tiene ${num(BAY.x1 - BAY.x0)} m libres de ancho y ${num(BAY.d)} m de fondo: ${TT_FITS ? `entra, con ${Math.round(TT_GAP * 100)} cm de cada lado (justo: confirmar el espacio de service que pide el manual)` : 'NO entra en el módulo dibujado'} · pared con refuerzo para ≈ ${Math.round(WH.kg + WH.usefulL)} kg lleno`,
+        `Cuánto rinde (ficha y manual del fabricante): ${WH.v40L} L de agua mezclada a 40 °C con el tanque caliente → ≈ ${Math.round(dhw.showerMin)} min de ducha a ${SHOWER_LMIN} L/min, o ${Math.round(dhw.showerMinEach)} min cada una con las ${dhw.showers} duchas a la vez · después, ${WH.firstMin} min para otra ducha y ${hm(WH.fullMin)} para recuperarse entero`,
+        `Chequeo de la potencia: ${WH.usefulL} L × 45 °C × 1,163 Wh / ${WH.watts.toLocaleString('es-AR')} W = ${hm(dhw.heatMin)}, igual al tiempo de la ficha · uso supuesto de ${dhw.dayL} L por día a 45 °C (${dhw.people} personas × 50 L, agua fría a 15 °C, sin contar las pérdidas del tanque): ${num(dhw.dayKwh)} kWh, ${hm(dhw.dayMin)} de resistencia por día`,
+        'Circuito eléctrico propio C17 (ver plano eléctrico) · válvula de seguridad y retención en la entrada de agua fría, con descarga visible · mezcladora termostática a la salida si se lo regula por encima de 50 °C (el manual avisa del riesgo de quemaduras)',
+        `Recorrido de agua caliente hasta la ducha del Baño Principal ≈ ${num(HOT_BP_LEN)} m: ~${HOT_BP_L.toFixed(1).replace('.', ',')} L de agua fría (~${Math.round(HOT_BP_L / SHOWER_LMIN * 60)} s con una ducha de ${SHOWER_LMIN} L/min) antes de que llegue la caliente · considerar retorno con recirculadora`,
+        'Fuente: ariston.com (página, ficha técnica y manual de instalación del producto)']),
+        b => solid(b, unitBox, TT.x, (TT.y0 + TT.y1) / 2, TT.z, WH.w, WH.h, WH.d, 0xd9481e, 0.85));
       const rd = hvacSim.radDesign ? hvacSim.radDesign(22) : null;
       const radNet = rd ? radiant(rd, sym, card) : null;
-      sym('fria', 'LP', 'lavadero', 9.90, 18.25, 0.50, 0.60, card('Llave de paso entrada interacumulador', 0.10, 0.10, 0.50, 0.60, ['Llave esférica Ø 25 + válvula de retención + válvula de seguridad 6 bar', NORM.ppr]),
-        b => solid(b, UNIT_OCT, TT.cin[0], 0.55, TT.cin[1], 0.06, 0.06, 0.06, LAYERS.fria.color, 1));
+      sym('fria', 'LP', 'lavadero', 9.90, 18.25, 0.50, 0.60, card('Llave de paso entrada termotanque', 0.10, 0.10, 0.50, 0.60, [`Llave esférica Ø 25 + válvula de retención + válvula de seguridad (el termotanque admite hasta ${WH.bar} bar)`, NORM.ppr]),
+        b => solid(b, UNIT_OCT, TT.cin[0], 0.40, TT.cin[1], 0.06, 0.06, 0.06, LAYERS.fria.color, 1));
 
       // Fixtures: markers, supply drops (cold/hot), drains
       for (const f of fixtures) {
@@ -426,7 +436,7 @@
         run('plu', 110, room, bp.ramal || buried([bp.at, bp.to], 0.40), { name: 'Ramal pluvial' });
         sym('plu', 'BP', room, x, z, gr, bp.y, card(`Bajada pluvial ${bp.id.toUpperCase()} · ${bp.roof}`, 0.11, 0.11, gr, bp.y, [
           `Caño PVC Ø 110 (Ø interior ≥ 0,10 m) desde la canaleta (${sg(bp.y)} m) hasta una boca de desagüe al pie (${sg(gr)} m)`,
-          `Cubierta servida ≈ ${bp.area} m² de chapa con caída de 3° al Este (modelo del constructor) · el Código pide una bajada cada 80 m²` + (bp.id === 'bp4' ? ' · canaleta de valle tipo cajón donde la chapa del ala social muere contra la del ala Norte' : ''),
+          `Cubierta servida ≈ ${bp.area} m² (reparto estimado a mano sobre el techo dibujado) de chapa con caída de 3° al Este (modelo del constructor) · regla usada: una bajada cada 80 m² (supuesto, a confirmar en el Código de Edificación)` + (bp.id === 'bp4' ? ' · canaleta de valle tipo cajón donde la chapa del ala social muere contra la del ala Norte' : ''),
           'La canaleta cajón queda detrás de la carga; si la bajada se tapa con hojas, el agua entra a la casa → desborde de emergencia al lado (símbolo DE, propuesta) · PENDIENTE: verificación de canaleta, bajada y desborde con la lluvia de diseño de Córdoba',
           'Nunca se conecta a la cloaca (Código de Edificación 18.5.1.4): va por cañería pluvial enterrada al cordón cuneta de la calle Norte (la de frente está ~2,9 m más alta)',
           ...(bp.note ? [bp.note] : [])]),
@@ -487,9 +497,10 @@
       }
       return e;
     };
-    function dpLoop(lh, L) {                              // kPa: PE-RT 16×2 (Ø int 12 mm), Blasius, water ~40 °C, +30 % fittings
+    function dpLoop(lh, L) {                              // kPa: PE-RT 16×2 (Ø int 12 mm), water ~40 °C, +30 % fittings
       const v = lh / 3.6e6 / (Math.PI * 0.006 ** 2), re = v * 0.012 / 0.66e-6;
-      return 1.3 * 0.3164 / Math.pow(re, 0.25) * (L / 0.012) * 992 * v * v / 2 / 1000;
+      const f = re < 2300 ? 64 / re : 0.3164 / Math.pow(re, 0.25);          // laminar (Hagen-Poiseuille) / turbulent (Blasius)
+      return 1.3 * f * (L / 0.012) * 992 * v * v / 2 / 1000;
     }
     function radiant(rd, sym, card) {
       const circ = [];
@@ -510,7 +521,7 @@
           a += dEdge < 0.6 ? Math.min(sp, 0.10) : sp;
         }
         const feed = path.reduce((s, p, i) => i ? s + Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : s, 0) + 1.5;
-        const pipe = pos.length * (b1 - b0) + (b1 - b0), dt = key === 'quincho' && rd.quincho.T < 12 ? 10 : DT_LOOP;   // open quincho: 10 K
+        const pipe = pos.length * (b1 - b0) + (b1 - b0), dt = key === 'quincho' ? rd.quincho.dt : DT_LOOP;   // open quincho: 10 K (radDesign)
         let n = 1;                                        // split until each loop is ≤ 100 m and ≤ ~25 kPa (10 % margin on both)
         while ((pipe / n + 2 * feed > 0.9 * L_MAX || dpLoop((emit + v.down) / n * 0.86 / dt, pipe / n + 2 * feed) > 22) && n < 6) n++;
         const per = Math.ceil(pos.length / n);
@@ -522,7 +533,7 @@
       }
       // Lanes: each circuit's supply/return run 1,6 cm apart in the shared trunk so the bundle reads as a bundle
       const pts3 = (p, y) => [p[0], p[1], y];
-      const out = { circ, M1: [], M2: [], M3: [], pipe: 0, maxL: 0, maxDp: 0 };
+      const out = { circ, M1: [], M2: [], M3: [], pipe: 0, pipeShown: 0, maxL: 0, maxDp: 0 };
       circ.forEach((c, k) => {
         const m = MAN[c.man], o = 0.016 * (2 * k) - 0.25, xo = 10.86 + 0.04 * (k % 16);
         const lane = (p, d) => [p[0] + o + d, p[1] + o + d];
@@ -537,13 +548,13 @@
         const L = runLen(poly), lh = (c.emit + c.down) * 0.86 / c.dt, dp = dpLoop(lh, L);
         Object.assign(c, { poly, L, lh, dp, id: `R${k + 1}` });
         out[c.man].push(c);
-        out.pipe += L; out.maxL = Math.max(out.maxL, L); out.maxDp = Math.max(out.maxDp, dp);
+        out.pipe += L; out.pipeShown += Math.round(L); out.maxL = Math.max(out.maxL, L); out.maxDp = Math.max(out.maxDp, dp);
         const mid = c.lines[Math.floor(c.lines.length / 2)], cx = c.alongZ ? mid : (c.b0 + c.b1) / 2, cz = c.alongZ ? (c.b0 + c.b1) / 2 : mid;
         const v = c.v, Aa = v.Aa / c.n, nm = `${ROOM_N[c.key]}${c.n > 1 ? ` (${c.j + 1}/${c.n})` : ''}`;
         c.name = nm;
         sym('rad', c.id, c.key, cx, cz, 0, 0.05, card(`Circuito ${c.id} · ${nm}`, 0.6, 0.6, 0, 0.05, [
-          `${Math.round(L)} m de PE-RT 16×2 con barrera de oxígeno (máx. ${L_MAX} m por circuito) · ${num(Aa).replace(/,?0+$/, '')} m² con caños · paso ${v.sp} cm (10 cm a 0,6 m de los vidrios)`,
-          `Diseño −5,5 °C: entrega ${Math.round(c.emit)} W (${Math.round(v.q)} W/m², piso ${v.tf.toFixed(1).replace('.', ',')} °C) + ${Math.round(c.down)} W hacia la tierra`,
+          `${Math.round(L)} m de PE-RT 16×2 con barrera de oxígeno (máx. ${L_MAX} m por circuito) · ${num(Aa)} m² con caños (estimado según los muebles dibujados) · paso ${v.sp} cm (10 cm a 0,6 m de los vidrios)`,
+          `Diseño −5,5 °C: entrega ${Math.round(c.emit)} W (${Math.round(v.q)} W/m², piso ${v.tf.toFixed(1).replace('.', ',')} °C${v.limited ? `, limitado por la ida de ${rd.supply} °C` : ''}) + ${Math.round(c.down)} W hacia la tierra`,
           `Caudal ${Math.round(lh)} l/h (salto ${c.dt} K${c.dt > DT_LOOP ? ', zona de piso tibio' : ''}) · pérdida de carga ≈ ${dp.toFixed(1).replace('.', ',')} kPa${dp > 25 ? ' → SUPERA 25 kPa: partir el circuito o subir el salto' : ' (≤ 25 kPa)'}`,
           `Colector ${c.man} del Lavadero · cabezal termoeléctrico comandado por el termostato de ${c.key === 'quincho' ? 'la zona Quincho' : ROOM_N[c.key]}`
             + (c.key === 'quincho' ? ' · cruza bajo el umbral del PV1 corredizo (coordinar con Abest)' : '')]),
@@ -556,43 +567,46 @@
             }
           });
       });
-      const tot = l => l.reduce((s, c) => s + c.emit + c.down, 0);
+      const tot = l => l.reduce((s, c) => s + Math.round(c.emit) + Math.round(c.down), 0);   // as the circuit cards show them
       for (const [id, m] of Object.entries(MAN)) {
         const list = out[id];
         if (!list.length) continue;
         sym('rad', id, 'lavadero', m.bx, m.bz, m.y - 0.15, m.y + 0.10, card(`Colector ${id} · ${list.length} vías · ${m.wing}`, 0.70, 0.10, m.y - 0.15, m.y + 0.10, [
           `En el módulo central del placard técnico del Lavadero, debajo de la caldera (M1 arriba, M2 al medio, M3 abajo) · ida y retorno con caudalímetros, purgadores, llaves y cabezales termoeléctricos`,
-          ...(id === 'M3' ? ['Colector propio para el quincho: válvula de zona + termostato aparte, así la casa no paga calentar el quincho cuando no se usa · abierto, ida a la temperatura de la casa: da piso tibio, no 20 °C'] : []),
-          `${(tot(list) / 1000).toFixed(1).replace('.', ',')} kW de diseño · ${Math.round(list.reduce((s, c) => s + c.lh, 0))} l/h en total`,
+          ...(id === 'M3' ? ['Colector propio para el quincho: válvula de zona + termostato aparte, así la casa no paga calentar el quincho cuando no se usa', hvacSim.quinchoFit(rd)] : []),
+          `${(tot(list) / 1000).toFixed(1).replace('.', ',')} kW de diseño · ${list.reduce((s, c) => s + Math.round(c.lh), 0)} l/h en total`,
           ...list.map(c => `${c.id} ${c.name}: ${Math.round(c.L)} m · ${c.v.sp} cm · ${Math.round(c.lh)} l/h · ${c.dp.toFixed(1).replace('.', ',')} kPa`)]),
           b => {
             solid(b, unitBox, 11.17, m.y, 17.95, 0.70, 0.05, 0.05, 0xef4444, 0.95);
             solid(b, unitBox, 11.17, m.y - 0.10, 17.95, 0.70, 0.05, 0.05, 0x2563eb, 0.95);
           });
       }
-      const cRoof = 'termostatos por ambiente con cabezales en los colectores', bk = rd.boiler;
-      sym('rad', 'CE', 'lavadero', 11.26, 18.05, 1.40, 2.10, card(`Caldera eléctrica dual ${bk} kW trifásica (calefacción + ACS)`, 0.45, 0.22, 1.40, 2.10, [
-        `Diseño −5,5 °C con 22 °C adentro: la casa pide ${num(rd.house)} kW (incluye ${num(rd.down / 1000)} kW hacia la tierra ${rd.ins ? 'sobre EPS 50 mm' : 'sin EPS bajo los caños'})${rd.quincho ? ` · el quincho pide ${num((rd.quincho.up + rd.quincho.down) / 1000)} kW y se calienta solo cuando la casa está satisfecha (válvula de zona con prioridad casa)` : ''}${rd.need > bk ? ` · ${bk} kW no alcanzan para esta carga: pediría ${rd.need} kW` : ''}`,
-        `Alimentación 3 × 380 V: EPEC da monofásico solo hasta 5 kW de demanda (Reglamento de Comercialización §1.3) · circuito exclusivo C14 desde el TP, 4 × 4 mm², ≈ 15 A por fase (ver plano eléctrico)`,
-        `Ida ≈ ${rd.supply} °C con curva climática (sonda exterior), salto ${DT_LOOP} K · bomba de circulación y vaso de expansión de calefacción 12 L incluidos o al lado · ${cRoof}`,
-        'Prioridad ACS: válvula de 3 vías al serpentín del interacumulador 150 L (módulo Oeste) · colgada arriba del módulo central, a 22 cm de cada lateral y 52 cm del techo del placard',
-        'Sin combustión: no necesita conducto ni rejilla de ventilación (las puertas de celosía alcanzan) · modelo de referencia: Flowing Advance BT o Peisa CM (confirmar medidas y distancias de servicio)']),
+      // Quoted boiler (heatEquip(): manufacturer's sizes), hung at the top of the centre bay (x 10,72–11,62) over the manifolds
+      const BL = EQ.boiler, by0 = 1.40, by1 = by0 + BL.h, sideGap = (0.90 - 0.018 - BL.w) / 2, nRooms = Object.keys(rd.rooms).length + (rd.quincho ? 1 : 0);
+      const waterL = out.pipe * Math.PI * 0.006 ** 2 * 1000;                    // PE-RT 16×2: 12 mm bore
+      out.waterL = waterL; out.zonesNeeded = nRooms;
+      sym('rad', 'CE', 'lavadero', 11.17, 18.05, by0, by1, card(`Caldera eléctrica ${BL.name} trifásica (presupuestada, a confirmar)`, BL.w, BL.d, by0, by1, [
+        `${BL.kw} kW / ${BL.kcal.toLocaleString('es-AR')} kcal/h · el presupuesto dice «s/cal.»: se dibuja como solo calefacción (losa radiante), a confirmar con el instalador si es solo calefacción · el agua caliente la da el termotanque eléctrico del módulo de al lado`,
+        `Estimación de diseño (−5,5 °C afuera, 22 °C adentro): la casa pide ${hvacSim.kw2(rd.house)}. ${hvacSim.designParts(rd)}${rd.quincho ? ` ${hvacSim.quinchoFit(rd)}` : ''}`,
+        `¿Alcanza la caldera? Con estos números, ${hvacSim.boilerFit(rd)}`,
+        `Alimentación 3 × 380 V, ${(boilerAmps(BL)).toFixed(1).replace('.', ',')} A por fase (manual del fabricante: 30,4 A; sección mínima orientativa ${BL.cableMin} mm²) · circuito exclusivo C14 desde el TP (ver plano eléctrico)`,
+        `Ida ≈ ${rd.supply} °C, salto ${DT_LOOP} K · según el folleto del fabricante trae bomba circuladora, tanque de expansión cerrado, purgador y válvula de seguridad de 3 bar · la instalación tiene ≈ ${Math.round(waterL)} L de agua en ${Math.round(out.pipe).toLocaleString('es-AR')} m de caño: verificar con el instalador que el tanque de expansión incorporado alcance, o sumar uno (dibujado al lado, a definir)`,
+        `Control del presupuesto: central de ${EQ.zones} zonas (híbrida) y ${EQ.thermostats} termostatos de ambiente programables · este plano tiene ${nRooms} ambientes con losa y un cabezal por circuito: con ${EQ.thermostats} termostatos, varios ambientes comparten uno (definir cuáles con el instalador)`,
+        `Mide ${num(BL.w)} × ${num(BL.d)} × ${num(BL.h)} m (manual del fabricante) · colgada arriba del módulo central, de ${sg(by0)} a ${sg(by1)} m: quedan ${Math.round(sideGap * 100)} cm a cada lado y ${Math.round((H - by1) * 100)} cm hasta el techo del placard (confirmar las distancias de service) · sin combustión: no necesita conducto, las puertas de celosía alcanzan · no apta para intemperie ni lugares húmedos (manual)`,
+        'Fuente: flowing.com.ar (manual de instalación y folleto de la línea)']),
         b => {
-          solid(b, unitBox, 11.17, 1.75, 17.97, 0.45, 0.70, 0.22, 0xf3f4f6, 0.95);
-          solid(b, SOLID_CYL, 10.30, 1.85, 17.99, 0.14, 0.32, 0.14, 0xdc2626, 0.9);      // heating expansion vessel 12 L
-          solid(b, SOLID_CYL, 10.56, 1.85, 17.99, 0.11, 0.26, 0.11, 0xe5e7eb, 0.9);      // ACS expansion vessel 8 L
-          tube(b, [[11.05, 17.95, 1.40], [11.05, 17.95, 0.40]], 25, 0xef4444, 0.95);
-          tube(b, [[11.30, 17.95, 1.40], [11.30, 17.95, 0.30]], 25, 0x2563eb, 0.95);
-          tube(b, [[11.05, 17.99, 1.38], [10.62, 17.99, 1.38], [10.62, 17.99, 1.05]], 20, 0xef4444, 0.95);   // to the tank coil
-          tube(b, [[10.62, 18.02, 0.30], [11.30, 18.02, 0.30]], 20, 0x2563eb, 0.95);
+          solid(b, unitBox, 11.17, (by0 + by1) / 2, 17.846 + 0.02 + BL.d / 2, BL.w, BL.h, BL.d, 0xf3f4f6, 0.95);
+          solid(b, SOLID_CYL, 10.30, 2.05, 17.99, 0.14, 0.32, 0.14, 0xdc2626, 0.9);      // extra heating expansion vessel (to be defined)
+          tube(b, [[11.05, 17.95, by0], [11.05, 17.95, 0.40]], 25, 0xef4444, 0.95);
+          tube(b, [[11.30, 17.95, by0], [11.30, 17.95, 0.30]], 25, 0x2563eb, 0.95);
         });
       return out;
     }
 
     // ---- Hydraulics (pump check) and gravity check: numbers shown in the summary ----
-    const PUMP = {                                        // reference curve: Pedrollo PKm 60 datasheet (0,40 HP), the safe side for a 1/2 HP
+    const PUMP = {                                        // reference curve: Pedrollo PKm 60 datasheet (0,50 HP / 0,37 kW): ASSUMED, not the purchased pump
       curve: [[0, 40], [5, 38], [10, 33.5], [15, 29], [20, 24], [25, 19.5], [30, 15], [35, 10], [40, 5]],   // L/min, m
-      note: 'Curva de referencia: Pedrollo PKm 60 (ficha del fabricante, 0,40 HP, máx. 40 L/min y 40 m): una 1/2 HP rinde igual o más · verificar con el modelo comprado',
+      note: 'Curva de referencia (supuesto): Pedrollo PKm 60, ficha del fabricante: 0,50 HP (0,37 kW), máx. 40 L/min y 40 m · no es la bomba comprada: verificar con la curva del modelo que se elija',
     };
     const headAt = q => { const c = PUMP.curve; for (let i = 1; i < c.length; i++) if (q <= c[i][0]) return c[i - 1][1] + (c[i][1] - c[i - 1][1]) * (q - c[i - 1][0]) / (c[i][0] - c[i - 1][0]); return 0; };
     const QF = { DU: 0.30, LAV: 0.20, INO: 0.20, BID: 0.20, PC: 0.20, LVV: 0.20, PL: 0.20, LR: 0.20, BQ: 0.20 };   // L/s per fixture (Guía 2023, 2.9)
@@ -603,19 +617,31 @@
     const vel = (qls, d) => qls / 1000 / (Math.PI * (DI[d] / 2000) ** 2);
     const runOf = id => flat((COLD.find(t => t.id === id) || HOT.find(t => t.id === id)).pts, 0);
     const HOT_BP_LEN = runLen(flat(HOT[0].pts, 0)) + (13.04 - 10.52) + planLen(runOf('H_N')) + runLen(flat(HOT[5].pts, YH));
-    const HOT_BP_L = HOT_BP_LEN * Math.PI * (DI[25] / 2000) ** 2 * 1000 + 0.2;   // litres standing in the Ø25 pipe (0,216 L/m) before hot water arrives
+    // litres standing in the pipe before hot water arrives: Ø25 (0,216 L/m) up to the bathroom, its wall run in Ø20 (0,137 L/m), + 0,2 L in the mixer (estimate)
+    const HOT_BP_20 = runLen(flat(HOT[5].pts, YH)), lpm = d => Math.PI * (DI[d] / 2000) ** 2 * 1000;
+    const HOT_BP_L = (HOT_BP_LEN - HOT_BP_20) * lpm(25) + HOT_BP_20 * lpm(20) + 0.2;
+    // Hot water against use. Showers at SHOWER_LMIN of 40 °C water out of the maker's V40; a day's use ASSUMED as in the
+    // solar model: 2 people × 50 L at 45 °C from 15 °C mains (the maker's own cold-water figure), tank losses not counted.
+    function dhwCheck() {
+      const showers = FIX.filter(f => f.code === 'DU').length, people = 2, dayL = people * 50, dayKwh = dayL * (45 - 15) * 1.163 / 1000;
+      return { showers, people, dayL, dayKwh, dayMin: dayKwh * 1000 / WH.watts * 60, heatMin: dhwHeatMin(WH),
+        showerMin: WH.v40L / SHOWER_LMIN, showerMinEach: WH.v40L / SHOWER_LMIN / Math.max(1, showers),
+        waitL: HOT_BP_L, waitS: HOT_BP_L / SHOWER_LMIN * 60, waitM: HOT_BP_LEN };
+    }
 
     // Pump check along the critical path (cistern → Baño Principal shower head +2,22), whole flow on the whole path (safe side),
-    // fittings as +30 % length. Everyday peak vs the norm's design flow.
+    // fittings as +30 % length. The suction run (cistern → pump, Ø25, as drawn) is part of the path: its lift is in the static
+    // term (measured from the water level) and its friction in the Ø25 length. Everyday peak vs the norm's design flow.
     function pumpCheck(net, key) {
       const runs = net.runs, main = runs.find(r => r.name === 'Cañería de impulsión Ø 25'), byName = n => runs.find(r => r.name === n);
-      const L25 = runLen(main.p) + (key === 'B' ? 0 : 12.92 - 8.40) + runLen(byName(COLD[4].name).p), L20 = runLen(byName(COLD[5].name).p) + 1.4;
+      const suc = runLen(byName('Succión').p);
+      const L25 = suc + runLen(main.p) + (key === 'B' ? 0 : 12.92 - 8.40) + runLen(byName(COLD[4].name).p), L20 = runLen(byName(COLD[5].name).p) + 1.4;
       const qNorm = simul(FIX.filter(f => QF[f.code])), nFix = FIX.filter(f => QF[f.code]).length;
       const wl = net.bot + 0.15, stat = 2.22 - wl, need = 6;                  // 0,60 kg/cm² at shower / basin (Guía 2023, 2.9.1.4)
       const qBpN = simul(FIX.filter(f => f.room === 'bano_ppal'));             // the Ø20 wall run only carries its own bathroom
       const reqAt = (q, qLast) => stat + need + 1.3 * (hw(q, DI[25], L25) + hw(qLast, DI[20], L20));
       const req = reqAt(Q_REAL, 0.15), hAv = headAt(Q_REAL * 60), reqN = reqAt(qNorm, qBpN), hN = headAt(qNorm * 60);
-      return { qNorm, nFix, stat, need, qBpN, req, hAv, okPump: hAv >= req, tight: hAv - req < 2, reqN, hN, okNorm: hN >= reqN, vN: vel(qNorm, 25) };
+      return { qNorm, nFix, stat, need, suc, qBpN, req, hAv, okPump: hAv >= req, tight: hAv - req < 2, reqN, hN, okNorm: hN >= reqN, vN: vel(qNorm, 25) };
     }
 
     // ---- Badge atlas (one texture for every code/colour pair) ----
@@ -752,6 +778,39 @@
       row.innerHTML = `<label><input type="checkbox" data-alayer="${k}" checked><span class="eh-swatch" style="background:#${l.color.toString(16).padStart(6, '0')}"></span> ${l.label}</label><span class="eh-cnt" id="ac_${k}">0</span>`;
       layerList.appendChild(row);
     }
+    // The summary table's rows for a network (the open one, or option A for the checks): also read by facts()
+    function summaryRows(net, optKey, filter = '') {
+      const runs = net.runs, syms = net.syms;
+      const m = L => runs.filter(r => r.L === L && !r.gutter).reduce((s, r) => s + runLen(r.p), 0);
+      const cnt = (L, code) => syms.filter(s => s.L === L && (!code || s.code === code) && (!filter || s.room === filter)).length;
+      const opt = OPT[optKey], { qNorm, nFix, stat, need, suc, qBpN, req, hAv, okPump, tight, reqN, hN, okNorm, vN } = pumpCheck(net, optKey);
+      // Gravity: front street (south) vs back street (north)
+      const fx0 = 8.31, fz0 = 29.0, axis = S.survey && S.survey['eje calle'] ? S.survey['eje calle'].filter(p => p[1] > 0) : [];
+      const ax = axis.reduce((b, p) => Math.hypot(p[0] - fx0, p[1] - fz0) < Math.hypot(b[0] - fx0, b[1] - fz0) ? p : b, axis[0] || [8, 42]);
+      const gAx = g(ax[0], ax[1]), dist = Math.hypot(ax[0] - fx0, ax[1] - fz0) + 12, needInv = net.yE - dist / 60, needDepth = gAx - needInv;
+      const lastCi = net.cis[net.cis.length - 1], gN = g(lastCi.x, lmNz(lastCi.x) - 4);
+      const cloD = d => Math.round(runs.filter(r => r.L === 'clo' && r.d === d).reduce((s, r) => s + runLen(r.p), 0));
+      const r2 = v => Math.round(v * 100) / 100;          // the pump row adds and subtracts the figures as shown (2 decimals)
+      const nCI = net.cis.length, nRecv = c => syms.filter(s => s.code === c).length;
+      const rd = net.rad && hvacSim.radDesign(22);
+      const rows = [
+        ['Reserva', `1.000 L (opción ${opt.key}) · SIN DECIDIR: el Código de VCP pide 800 L por dormitorio: alcanza con 1; si las 2 oficinas cuentan como dormitorios, 2.400 L (confirmar con Obras Privadas) · sin tanque elevado y con la bomba fuera de un circuito de respaldo, en un corte de luz no hay agua a presión: solo la de red por el by-pass, si la Municipalidad lo admite`],
+        ['Bomba 1/2 HP', `Uso real (2 duchas + pileta ≈ ${Math.round(Q_REAL * 60)} L/min): pide ${num(req)} m (desnivel ${num(stat)} + ${need} m en la ducha + ${num(r2(req) - r2(stat) - need)} m de pérdidas en la cañería, con los ${num(suc)} m de aspiración dibujados) y da ≈ ${num(hAv)} m → ${okPump ? (tight ? `OK pero justa (sobran ${num(r2(hAv) - r2(req))} m)` : 'OK') : `NO alcanza (faltan ${num(r2(req) - r2(hAv))} m)`} · supuestos: el caudal de uso real (2 duchas de 9 L/min + una canilla de 6 L/min), ${need} m en la ducha es el mínimo de norma (una flor tipo lluvia puede pedir más: ver su ficha) y la curva es de una bomba de referencia, no la comprada`],
+        ['Caudal de norma', `${nFix} artefactos a 0,20 L/s (ducha 0,30: caudales supuestos según la Guía 2023, sin las fichas de los artefactos), Kc = 1/√(n−1): ${Math.round(qNorm * 60)} L/min · pide ${num(reqN)} m, la bomba ${hN > 0 ? `da ${num(hN)} m` : 'no llega a ese caudal (máx. 40 L/min)'} · ${num(vN)} m/s en Ø 25 (máx. 3) y ${num(vel(qBpN, 20))} m/s en el Ø 20 del Baño Principal → para cumplir: impulsión Ø 32 (${num(vel(qNorm, 32))} m/s) y bomba de 3/4–1 HP`],
+        ['Diámetros agua', 'Contrato: impulsión y troncales Ø 25 · ramales Ø 20 · PP-R termofusión PN 20 (Ø int. 16,6 / 13,2 mm)'],
+        ['Agua fría / caliente', `${Math.round(m('fria'))} m / ${Math.round(m('cal'))} m (incl. bajadas en muros) · acometida ${num(net.acomLen)} m`],
+        ['Cloaca', `${cloD(110) + cloD(63) + cloD(50) + cloD(40)} m: Ø110 ${cloD(110)} m · Ø63 ${cloD(63)} m · Ø50 ${cloD(50)} m · Ø40 ${cloD(40)} m · pendiente interior 2 %`],
+        ['Cámaras y piletas', `${nCI} CI · ${nRecv('PPC')} PPC · ${nRecv('PPA')} PPA · ${nRecv('BA')} BA · ${nRecv('CC')} caño cámara · ${cnt('ven')} ventilaciones`],
+        ['Pluvial', `${cnt('plu', 'BP')} bajadas Ø110 · canaletas ${Math.round(runs.filter(r => r.gutter).reduce((s, r) => s + runLen(r.p), 0))} m · ${Math.round(m('plu'))} m de caños a cordón Norte · ${cnt('plu', 'DE')} desbordes de emergencia propuestos (DE: gárgola a través de la carga junto a cada bajada) · PENDIENTE: dimensionado solo con la regla supuesta de una bajada cada 80 m² y superficies de techo estimadas; falta el cálculo de canaletas, bajadas y desbordes con la lluvia de diseño de Córdoba`],
+        ['Gravedad cloaca', `Calle de frente: NO (el colector necesitaría ${num(needDepth)} m de tapada; lo usual es 1,2–2,5 m) → cámara de bombeo · Calle Norte (fondo): SÍ, salida ${sg(net.yE)} m vs cordón ≈ ${sg(gN)} m, si hay colector ahí`],
+        ...(net.rad ? [['Losa radiante', `${net.rad.circ.length} circuitos · ${net.rad.pipeShown.toLocaleString('es-AR')} m de PE-RT 16×2 · colectores M1 (${net.rad.M1.length} vías)${net.rad.M3.length ? `, M2 (${net.rad.M2.length}) y M3 quincho (${net.rad.M3.length})` : ` y M2 (${net.rad.M2.length})`} en el placard técnico del Lavadero · circuito más largo ${Math.round(net.rad.maxL)} m · máx. ${net.rad.maxDp.toFixed(1).replace('.', ',')} kPa${net.rad.maxDp > 25 ? ' (revisar: > 25 kPa)' : ''} · ${rd.ins ? 'EPS 50 mm' : 'sin EPS (no cumple EN 1264-4)'} + film + contrapiso ≥ 45 mm sobre caño`],
+          ['Caldera', `${EQ.boiler.name} trifásica, solo calefacción (presupuestada, a confirmar) en el Lavadero · estimación: la casa pide ${hvacSim.kw2(rd.house)} a −5,5 °C y ${hvacSim.boilerFit(rd)} · ida ${rd.supply} °C · central de ${EQ.zones} zonas y ${EQ.thermostats} termostatos para ${net.rad.zonesNeeded} ambientes con losa · PENDIENTE: verificar la bomba circuladora y el tanque de expansión incorporados con la ficha de la caldera (circuito más exigente ${net.rad.maxDp.toFixed(1).replace('.', ',')} kPa + colector y válvulas; ≈ ${Math.round(net.rad.waterL)} L de agua en la instalación)`]] : []),
+        ['Agua caliente', (d => `Termotanque eléctrico ${WH.name} (presupuestado, a confirmar): ${WH.usefulL} L útiles, ${WH.watts.toLocaleString('es-AR')} W · rinde ${WH.v40L} L a 40 °C: ≈ ${Math.round(d.showerMin)} min de ducha a ${SHOWER_LMIN} L/min (${Math.round(d.showerMinEach)} min cada una con ${d.showers} a la vez) · se recupera entero en ${hm(d.heatMin)} · espera en la ducha más lejana: ${d.waitL.toFixed(1).replace('.', ',')} L, ~${Math.round(d.waitS)} s`)(dhwCheck())],
+        ['Supuestos', 'Losa radiante: superficie con caños por ambiente, emisión por paso de caño son valores típicos supuestos, sin cálculo EN 1264 del fabricante · Medidor: caja municipal junto al pilar de luz (fotos) · chapa 3° al Este (modelo del constructor) · caldera y termotanque: los del presupuesto del instalador, con los datos de sus fabricantes; uso de agua caliente supuesto (2 personas × 50 L/día, duchas de 9 L/min) · colector cloacal en la calle Norte, a confirmar con la Municipalidad · NPT = ' + abs(0) + ' m s.n.m. (estimado del corte a-a)'],
+        ['Normas', 'Guía de Instalaciones Sanitarias 2023 (actualiza OSN) · Código de Edificación VCP cap. 18 · IRAM 13470/71/72 (PP-R) · IRAM 13476 (PP cloacal)'],
+      ];
+      return { rows, okPump, tight, okNorm };
+    }
     function refreshHud() {
       const runs = net.runs, syms = net.syms;
       const m = L => runs.filter(r => r.L === L && !r.gutter).reduce((s, r) => s + runLen(r.p), 0);
@@ -762,30 +821,7 @@
       const fx = syms.filter(s => s.L === 'art'), interior = fx.filter(s => s.code !== 'CS');
       $('aguaTotalBadge').textContent = `${interior.length} artefactos · ${fx.length - interior.length} canillas`;
 
-      const opt = OPT[optKey], { qNorm, nFix, stat, need, qBpN, req, hAv, okPump, tight, reqN, hN, okNorm, vN } = pumpCheck(net, optKey);
-      // Gravity: front street (south) vs back street (north)
-      const fx0 = 8.31, fz0 = 29.0, axis = S.survey && S.survey['eje calle'] ? S.survey['eje calle'].filter(p => p[1] > 0) : [];
-      const ax = axis.reduce((b, p) => Math.hypot(p[0] - fx0, p[1] - fz0) < Math.hypot(b[0] - fx0, b[1] - fz0) ? p : b, axis[0] || [8, 42]);
-      const gAx = g(ax[0], ax[1]), dist = Math.hypot(ax[0] - fx0, ax[1] - fz0) + 12, needInv = net.yE - dist / 60, needDepth = gAx - needInv;
-      const lastCi = net.cis[net.cis.length - 1], gN = g(lastCi.x, lmNz(lastCi.x) - 4);
-      const cloD = d => Math.round(runs.filter(r => r.L === 'clo' && r.d === d).reduce((s, r) => s + runLen(r.p), 0));
-      const nCI = net.cis.length, nRecv = c => syms.filter(s => s.code === c).length;
-      const rd = net.rad && hvacSim.radDesign(22);
-      const rows = [
-        ['Reserva', `1.000 L (opción ${opt.key}) · SIN DECIDIR: el Código de VCP pide 800 L por dormitorio: alcanza con 1; si las 2 oficinas cuentan como dormitorios, 2.400 L (confirmar con Obras Privadas) · sin tanque elevado y con la bomba fuera de un circuito de respaldo, en un corte de luz no hay agua a presión: solo la de red por el by-pass, si la Municipalidad lo admite`],
-        ['Bomba 1/2 HP', `Uso real (2 duchas + pileta ≈ ${Math.round(Q_REAL * 60)} L/min): pide ${num(req)} m (desnivel ${num(stat)} + ${need} m en la ducha + pérdidas) y da ≈ ${num(hAv)} m → ${okPump ? (tight ? 'OK pero justa' : 'OK') : 'NO alcanza'} · supuestos: ${need} m en la ducha es el mínimo de norma (una flor tipo lluvia puede pedir más: ver su ficha) y la curva es de una bomba de referencia, no la comprada`],
-        ['Caudal de norma', `${nFix} artefactos, Kc = 1/√(n−1): ${Math.round(qNorm * 60)} L/min · pide ${num(reqN)} m, la bomba ${hN > 0 ? `da ${num(hN)} m` : 'no llega a ese caudal (máx. 40 L/min)'} · ${num(vN)} m/s en Ø 25 (máx. 3) y ${num(vel(qBpN, 20))} m/s en el Ø 20 del Baño Principal → para cumplir: impulsión Ø 32 (${num(vel(qNorm, 32))} m/s) y bomba de 3/4–1 HP`],
-        ['Diámetros agua', 'Contrato: impulsión y troncales Ø 25 · ramales Ø 20 · PP-R termofusión PN 20 (Ø int. 16,6 / 13,2 mm)'],
-        ['Agua fría / caliente', `${Math.round(m('fria'))} m / ${Math.round(m('cal'))} m (incl. bajadas en muros) · acometida ${num(net.acomLen)} m`],
-        ['Cloaca', `${Math.round(m('clo'))} m: Ø110 ${cloD(110)} m · Ø63 ${cloD(63)} m · Ø50 ${cloD(50)} m · Ø40 ${cloD(40)} m · pendiente interior 2 %`],
-        ['Cámaras y piletas', `${nCI} CI · ${nRecv('PPC')} PPC · ${nRecv('PPA')} PPA · ${nRecv('BA')} BA · ${nRecv('CC')} caño cámara · ${cnt('ven')} ventilaciones`],
-        ['Pluvial', `${cnt('plu', 'BP')} bajadas Ø110 · canaletas ${Math.round(runs.filter(r => r.gutter).reduce((s, r) => s + runLen(r.p), 0))} m · ${Math.round(m('plu'))} m de caños a cordón Norte · ${cnt('plu', 'DE')} desbordes de emergencia propuestos (DE: gárgola a través de la carga junto a cada bajada) · PENDIENTE: dimensionado solo con la regla de una bajada cada 80 m²; falta el cálculo de canaletas, bajadas y desbordes con la lluvia de diseño de Córdoba`],
-        ['Gravedad cloaca', `Calle de frente: NO (el colector necesitaría ${num(needDepth)} m de tapada; lo usual es 1,2–2,5 m) → cámara de bombeo · Calle Norte (fondo): SÍ, salida ${sg(net.yE)} m vs cordón ≈ ${sg(gN)} m, si hay colector ahí`],
-        ...(net.rad ? [['Losa radiante', `${net.rad.circ.length} circuitos · ${Math.round(net.rad.pipe).toLocaleString('es-AR')} m de PE-RT 16×2 · colectores M1 (${net.rad.M1.length} vías)${net.rad.M3.length ? `, M2 (${net.rad.M2.length}) y M3 quincho (${net.rad.M3.length})` : ` y M2 (${net.rad.M2.length})`} en el placard técnico del Lavadero · circuito más largo ${Math.round(net.rad.maxL)} m · máx. ${net.rad.maxDp.toFixed(1).replace('.', ',')} kPa${net.rad.maxDp > 25 ? ' (revisar: > 25 kPa)' : ''} · ${rd.ins ? 'EPS 50 mm' : 'sin EPS (no cumple EN 1264-4)'} + film + contrapiso ≥ 45 mm sobre caño`],
-          ['Caldera dual', `Eléctrica ${rd.boiler} kW trifásica + interacumulador 150 L en el Lavadero · la casa pide ${num(rd.house)} kW a −5,5 °C (el quincho solo con la casa satisfecha) · ida ${rd.supply} °C · PENDIENTE: verificar la bomba circuladora con la ficha de la caldera elegida (circuito más exigente ${net.rad.maxDp.toFixed(1).replace('.', ',')} kPa + colector y válvulas)`]] : []),
-        ['Supuestos', 'Medidor: caja municipal junto al pilar de luz (fotos) · chapa 3° al Este (modelo del constructor) · caldera eléctrica dual + interacumulador 150 L · colector cloacal en la calle Norte, a confirmar con la Municipalidad · NPT = ' + abs(0) + ' m s.n.m. (estimado del corte a-a)'],
-        ['Normas', 'Guía de Instalaciones Sanitarias 2023 (actualiza OSN) · Código de Edificación VCP cap. 18 · IRAM 13470/71/72 (PP-R) · IRAM 13476 (PP cloacal)'],
-      ];
+      const { rows, okPump, tight, okNorm } = summaryRows(net, optKey, filter);
       $('aguaSumBody').innerHTML = rows.map(([a, b]) => `<tr><td><strong>${a}</strong></td><td>${b}</td></tr>`).join('');
       $('aguaSumBadge').textContent = `${okPump ? (tight ? 'uso real justo' : 'uso real OK') : 'uso real NO'} · ${okNorm ? 'norma OK' : 'no cumple norma'}`;
     }
@@ -845,11 +881,18 @@
     for (const cb of hud.querySelectorAll('input[data-alayer]')) cb.addEventListener('change', () => { layerGroups[cb.dataset.alayer].visible = cb.checked; render(); });
 
     // Deterministic numbers for window.__casaSummary (33e-fan.js): cistern option A
+    // Values for the "Recomendaciones" panel (33g-recs.js), for the reserve option chosen in the HUD. `pending`: the summary
+    // rows that say PENDIENTE / SIN DECIDIR, each cut to the stretch that says so.
+    const facts = () => {
+      const n = net || network(OPT[optKey]), rows = summaryRows(n, optKey).rows;
+      return { pump: pumpCheck(n, optKey), dhw: dhwCheck(), heater: WH, heaterFits: TT_FITS, rad: n.rad, equip: EQ,
+        pending: rows.filter(([, t]) => PENDING_RE.test(t)).map(([title, t]) => ({ title, text: t.split(' · ').filter(x => PENDING_RE.test(x)).join(' · ') })) };
+    };
     const summary = () => {
       const n = network(OPT.A), c = pumpCheck(n, 'A');
       return { aguaPumpHeadReqM: c.req, aguaPumpHeadAvailM: c.hAv, aguaPumpOkReal: c.okPump, aguaNormFlowLmin: c.qNorm * 60, aguaNormHeadReqM: c.reqN,
         aguaNormHeadAvailM: c.hN, aguaPumpOkNorm: c.okNorm, aguaRadCircuits: n.rad ? n.rad.circ.length : 0, aguaRadPipeM: n.rad ? n.rad.pipe : 0 };
     };
-    return { setActive, isActive: () => active, centerPlanView, view3dHeights, summary };
+    return { setActive, isActive: () => active, centerPlanView, view3dHeights, summary, facts };
   })();
 

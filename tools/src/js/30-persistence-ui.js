@@ -71,13 +71,8 @@
     lightState = defaultLightState();
     clearSelection();
     apply();
-    view();
-    if (plain !== true && CASA.start === 'real') {          // the demo opens on the street side, in Realista
-      controls.target.set(2, 1, 6);              // from the SW corner, above the front trees: no canopy in the frame
-      camera.position.set(-14, 8, 9).multiplyScalar(portraitFit()).add(controls.target);   // same angle from further back on a portrait screen
-      controls.update();
-      transitionVisualMode(true, false);
-    }
+    view();                                     // "Perspectiva": the whole house, beside the open menu
+    if (plain !== true && CASA.start === 'real') transitionVisualMode(true, false);   // the demo opens in Realista
   }
   // Floating labels never overlap (05-rooms-tags.js): one pass right before each frame, chained after 27's exposure hook
   const declutterPrev = scene.onBeforeRender;
@@ -87,13 +82,46 @@
   function setPanelCollapsed(collapsed) {
     $('panel').classList.toggle('collapsed', !!collapsed);
     $('panelToggle').hidden = !collapsed;
+    syncBack();
   }
+  // ---- Back (the phone's button or gesture, the browser's arrow) closes what is open before it leaves the page ----
+  // One history entry stands for "something is open": Back pops it and the top layer closes; while more stay open
+  // the entry goes back in. Closing by hand (×, Esc) pops it too, so Back never has a dead step. Not in automated runs.
+  const phoneMenu = matchMedia('(max-width: 720px)');
+  const backLayers = [
+    [() => rmDlg.open, () => closeRenderModal()],
+    [() => !!document.querySelector('aside[id$="Hud"]:not([hidden])'), () => closeOverlays()],
+    [() => navMode === 'fp', () => setNavMode('orbit')],
+    [() => phoneMenu.matches && !$('panel').classList.contains('collapsed'), () => setPanelCollapsed(true)],
+  ];
+  let backBusy = false, backReady = false;       // ready once the page has started (34): nothing is pushed while it builds
+  function syncBack() {
+    if (AUTOMATED || backBusy || !backReady) return;
+    const open = backLayers.some(([on]) => on()), held = !!(history.state && history.state.casaBack);
+    if (open && !held) history.pushState({ casaBack: 1 }, '');
+    else if (!open && held) history.back();
+  }
+  addEventListener('popstate', () => {
+    const top = backLayers.find(([on]) => on());
+    if (!top) return;
+    backBusy = true;
+    top[1]();
+    backBusy = false;
+    syncBack();
+  });
   $('btnPanelCollapse').addEventListener('click', () => setPanelCollapsed(true));
   $('panelToggle').addEventListener('click', () => setPanelCollapsed(false));
   // Phones and portrait tablets open with the menu folded: the first thing seen is the house, not the menu
   if (matchMedia('(max-width: 720px), (max-width: 1024px) and (orientation: portrait)').matches) setPanelCollapsed(true);
+  // Phones: the dock scrolls sideways; its right edge fades out while there are more buttons that way
+  {
+    const dock = $('actionDock'), more = () => dock.classList.toggle('more', dock.scrollLeft + dock.clientWidth < dock.scrollWidth - 6);
+    dock.addEventListener('scroll', more, { passive: true });
+    new ResizeObserver(more).observe(dock);
+    setTimeout(more, 0);                         // once the later modules have set their buttons' texts
+  }
   // Phones: a plan HUD is a bottom sheet and the open menu would cover its header (grip, fold, ×)
-  for (const id of ['btnHvacSim', 'btnElecPlan', 'btnRedPlan', 'btnAguaPlan', 'btnSolar']) {
+  for (const id of ['btnHvacSim', 'btnElecPlan', 'btnRedPlan', 'btnAguaPlan', 'btnSolar', 'btnRecs']) {
     $(id).addEventListener('click', () => { if (matchMedia('(max-width: 720px)').matches) setPanelCollapsed(true); });
   }
 
@@ -151,19 +179,34 @@
   }
 
   // Phones: an open plan HUD is a bottom sheet over the lower half of the screen, right where "Centrar", a room filter
-  // or 🎯 put what they focus. While one is unfolded the picture is drawn shifted up (view offset: same camera, same
-  // picking), so the screen's free upper half is centred on the target.
+  // or 🎯 put what they focus. While one is unfolded the picture is drawn through a view offset (same camera, same picking).
+  // The free band above the sheet becomes the whole picture: the frame is drawn smaller (by free height / screen height)
+  // and centred in that band, so a plan framed for the full screen shows complete above the sheet.
+  // A plan layer also borrows the camera: closing the last one gives back the view from before the first one opened
+  // (not after "Volver al inicio", a view button or a room jump, which choose a camera of their own).
   {
-    const huds = [$('hvacHud'), $('elecHud'), $('redHud'), $('aguaHud'), $('solarHud')], phone = matchMedia('(max-width: 720px)');
+    const huds = [...document.querySelectorAll('aside[id$="Hud"]')], anyOpen = () => huds.some(el => !el.hidden);
     const syncSheet = () => {
-      const on = phone.matches && huds.some(el => !el.hidden && !el.classList.contains('min'));
       const w = canvas.clientWidth, h = canvas.clientHeight;
-      if (on) camera.setViewOffset(w, h, 0, Math.round(h * 0.22), w, h);
+      const tops = phoneMenu.matches ? huds.filter(el => !el.hidden && !el.classList.contains('min')).map(el => el.getBoundingClientRect().top) : [];
+      const free = Math.min(h, ...tops), k = Math.max(0.45, free / h);
+      if (k < 0.97) camera.setViewOffset(w, h, w / 2 - w / (2 * k), h / 2 - free / (2 * k), w / k, h / k);
       else if (camera.view && camera.view.enabled) camera.clearViewOffset();
       else return;
       render();
     };
-    const watch = new MutationObserver(syncSheet);
+    let before = null;
+    for (const b of document.querySelectorAll('#actionDock button[aria-pressed]')) {   // capture: before the layer moves the camera
+      b.addEventListener('click', () => { if (!anyOpen()) before = { pos: camera.position.clone(), target: controls.target.clone(), mode: navMode }; }, true);
+    }
+    for (const id of ['reset', 'vPersp', 'vTop', 'vEye', 'roomJump', 'rmJump']) {
+      $(id).addEventListener(id === 'roomJump' ? 'change' : 'click', () => { before = null; }, true);
+    }
+    const watch = new MutationObserver(() => {
+      syncSheet();
+      syncBack();
+      if (before && !anyOpen()) { flyTo(before.pos, before.target, before.mode, 420); before = null; }
+    });
     for (const el of huds) watch.observe(el, { attributes: true, attributeFilter: ['hidden', 'class'] });
     addEventListener('resize', syncSheet);
   }
@@ -188,14 +231,14 @@
       else if (m === 'real') transitionVisualMode(true, false);
       else if (m === 'hq') {
         // Phones: say what HD downloads before spending mobile data (asked until the textures are in; 1K maps on mobile tiers)
-        if (CASA_QUALITY.mobile && !pbrReady && !confirm('La calidad HD descarga unos 7 MB de texturas. ¿Seguimos?')) return;
-        transitionVisualMode(true, true);
+        if (CASA_QUALITY.mobile && !pbrReady) notice('La calidad HD descarga unos 7 MB de texturas.', 'Descargar', () => transitionVisualMode(true, true), 12000);
+        else transitionVisualMode(true, true);
       }
     });
   }
   {                                              // quality tier label (Guía tab) and HD availability
     const q = CASA_QUALITY, hd = document.querySelector('[data-vmode="hq"]');
-    $('qTier').textContent = `${{ high: 'Alta', medium: 'Media', low: 'Baja' }[q.tier]} · ${q.mobile ? 'móvil / tablet' : 'escritorio'}${q.forced ? ' (forzada)' : ''}`;
+    $('qTier').textContent = `${{ high: 'Alta', medium: 'Media', low: 'Baja' }[q.tier]} · ${q.mobile ? 'celular / tablet' : 'computadora'}${q.forced ? ' (forzada)' : ''}`;
     $('qTier').title = 'Detectada según el dispositivo: resolución, texturas, sombras y pasto. Para probar otra: ?q=low, ?q=medium o ?q=high en la dirección.';
     if (!q.hqAllowed) { hd.disabled = true; hd.title = 'Calidad HD no disponible en este dispositivo'; }
     // "Modo liviano" reloads with the lowest tier forced (?q=low); once forced, the same button goes back to the detected one
@@ -239,8 +282,10 @@
     try {
       if (CASA_QUALITY.mobile && navigator.share) await navigator.share({ title: document.title, url });
       else { await navigator.clipboard.writeText(url); notice('Link de esta vista copiado: pegalo donde quieras.'); }
-    } catch (e) {                                 // no clipboard (http, file://): the link is shown to copy by hand
-      if (e.name !== 'AbortError') prompt('Copiá el link de esta vista:', url);
+    } catch (e) {                                 // no clipboard (http, file://): the link goes to the address bar to copy by hand
+      if (e.name === 'AbortError') return;
+      history.replaceState(history.state, '', url);
+      notice('No se pudo copiar solo: el link de esta vista quedó en la barra de direcciones, copialo de ahí.', '', null, 12000);
     }
   });
   $('btnShot').addEventListener('click', () => {

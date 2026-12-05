@@ -404,6 +404,7 @@
       } else if (isGold) {
         const t = Math.max(0, Math.min(1, (elDeg + 2) / 16));
         scene.background = skyGold; scene.fog = hazeGold;
+        if (!hdri.gold && hdri.loading.day) loadHdriEnv('gold');   // first golden hour, once the start-up load has begun
         useEnv(hdri.gold, envGold, solar);
         sun.position.set(solar.vec.x * 120, Math.max(solar.vec.y, 0.09) * 120, solar.vec.z * 120 - 8);
         sun.color.setRGB(1, 0.54 + 0.34 * t, 0.26 + 0.44 * t);

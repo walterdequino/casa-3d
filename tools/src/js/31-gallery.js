@@ -130,7 +130,7 @@
   for (const r of RENDER_GALLERY) {
     if (!RENDER_ROOMS.some(x => x.key === r.key)) RENDER_ROOMS.push({ key: r.key, name: r.name });
   }
-  let curRenderIdx = 0, activeRoomKey = '';
+  let curRenderIdx = Math.max(0, RENDER_GALLERY.findIndex(r => r.key === 'estar')), activeRoomKey = '';   // opens on the living room, as the service page does
   const rmTabs = $('rmTabs'), rmVariants = $('rmVariants');
   RENDER_ROOMS.forEach(room => {
     const b = document.createElement('button');
@@ -146,7 +146,7 @@
   });
   function syncRenderBtn() {
     const hits = RENDER_GALLERY.filter(r => r.key === activeRoomKey);
-    $('btnRenders').textContent = hits.length ? `🖼️ Renders (${hits.length}) · ${hits[0].name}` : `🖼️ Renders (${RENDER_GALLERY.length})`;
+    $('btnRenders').textContent = hits.length ? `🖼️ Imágenes (${hits.length}) · ${hits[0].name}` : `🖼️ Imágenes (${RENDER_GALLERY.length})`;
   }
   syncRenderBtn();
   // The images are only requested while the gallery is open; the neighbours are fetched ahead so the arrows feel instant.
@@ -170,7 +170,7 @@
     setRenderImg(rmImg, item.file);
     setRenderOffline(navigator.onLine === false && !(rmImg.complete && rmImg.naturalWidth));
     for (const d of [-1, 1]) setRenderImg(new Image(), RENDER_GALLERY[(curRenderIdx + d + n) % n].file);
-    $('rmImg').alt = `Render realista · ${item.name} (${item.tag || 'Opción ' + item.variant})`;
+    $('rmImg').alt = `Imagen realista · ${item.name} (${item.tag || 'Opción ' + item.variant})`;
     $('rmTitle').textContent = `${item.name} · ${item.tag || 'Opción ' + item.variant}`;
     $('rmDesc').textContent = item.desc;
     for (const b of rmTabs.children) b.classList.toggle('on', b.dataset.room === item.key);
@@ -191,8 +191,17 @@
     showRender(idx >= 0 ? idx : curRenderIdx);
     navKeys.clear();
     if (!rmDlg.open) rmDlg.showModal();          // inert page, focus moves in and returns to the opener on close
+    syncBack();                                  // the phone's Back button closes the gallery (30)
   }
   function closeRenderModal() { rmDlg.close(); }
+  rmDlg.addEventListener('close', () => { $('rmBox').classList.remove('full'); syncBack(); });
+  // Touch or click on the picture: it takes the whole screen at full height (drag sideways to see the rest, pinch to
+  // zoom as on any page); again, and the gallery comes back.
+  rmImg.addEventListener('click', () => {
+    const stage = rmImg.parentNode;
+    $('rmBox').classList.toggle('full');
+    stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;   // starts on the middle of the picture
+  });
   function stepRender(delta) { showRender(curRenderIdx + delta); }
 
   $('btnRenders').addEventListener('click', () => openRenderModal());
@@ -225,7 +234,10 @@
   });
   $('vPersp').addEventListener('click', () => { activeRoomKey = ''; $('roomJump').value = ''; syncRenderBtn(); view(); });
   $('vTop').addEventListener('click', () => { activeRoomKey = ''; $('roomJump').value = ''; syncRenderBtn(); view('top'); });
-  $('vEye').addEventListener('click', () => { activeRoomKey = ''; $('roomJump').value = ''; syncRenderBtn(); view('eye'); });
+  $('vEye').addEventListener('click', () => {
+    activeRoomKey = ''; $('roomJump').value = ''; syncRenderBtn(); view('eye');
+    if (!$('real').checked) transitionVisualMode(true, false);        // the street only exists in Realista
+  });
   $('reset').addEventListener('click', () => { activeRoomKey = ''; $('roomJump').value = ''; syncRenderBtn(); reset(); });
   addEventListener('resize', resize);
 

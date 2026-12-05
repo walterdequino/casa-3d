@@ -21,7 +21,7 @@
   const AVISO = {
     mini: 'Estimación orientativa · no reemplaza a profesionales matriculados',
     short: 'Estimación orientativa: puede tener errores. No es un proyecto ni reemplaza a profesionales matriculados.',
-    full: 'Todo lo que muestra este visor (planos de instalaciones, cálculos, medidas, consumos, costos y ahorros) es siempre una '
+    full: 'Todo lo que muestra este visor (planos de instalaciones, cálculos, medidas y consumos) es siempre una '
       + 'estimación orientativa y puede contener errores u omisiones. No es un proyecto ni un cálculo certificado, y no reemplaza a '
       + 'los profesionales matriculados (arquitecto, ingeniero, electricista matriculado, sanitarista, gasista) ni las aprobaciones '
       + 'municipales o de las empresas de servicios. No construyas, compres ni contrates nada a partir de estos datos sin que un '

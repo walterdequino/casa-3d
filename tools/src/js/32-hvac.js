@@ -3,6 +3,30 @@
   // LIVE HVAC AIRFLOW & 2D THERMAL DIFFUSION SIMULATION (4 Split Inverter Units)
   // Self-contained module inside the app IIFE (runs after apply() / render())
   // ============================================================================
+  // Heating and hot-water equipment as QUOTED by the installer (nothing bought yet: "presupuestado, a confirmar").
+  // A hoisted function: 21-lavadero.js runs before this file and reads the same figures. Sources (read 2026-12-05):
+  //  - Boiler: Flowing "Manual de instalación ADVANCE SC / DS", flowing.com.ar/descargas/manuales/MANUAL-ADVANCE-SC-DS.pdf
+  //    (§2.1 models: 20 kW / 17.200 kcal/h, no power regulator; §2.3 efficiency > 98 %; §2.6 A 410 × B 320 × C 790 mm;
+  //    §4.2 3×380 V 30,40 A per phase, 6 mm² minimum, orientative) and its brochure FOLLETO-CALDERA-ELECTRICA-ADVANCE.pdf
+  //    (SC = heating only, DS = heating + hot water, BT = with a storage tank; Grundfos UPS 15-60 pump, closed expansion
+  //    tank and 3 bar safety valve built in). The quote says "s/cal.": read as the SC (heating only) model, TO CONFIRM.
+  //  - Water heater: Ariston VELIS PRO 80, ariston.com/es-es/productos/termos-y-calentadores/electrico/velis-pro-es
+  //    (1.500/1.500 W, 230 V, IP X4, 1st shower 46 min, 2 h 16 min for ΔT 45 °C, 80 °C, 8 bar, 28,3 kg, a = 1087 mm),
+  //    its data sheet ficha-técnica-velis-pro (511 × 275 mm front × depth, ½" connections, two shielded elements) and its
+  //    installation manual, Tabla 1 (range 80: 65 L of useful volume, V40 = 110 L). Check: 65 L × 45 K × 1,163 Wh/L·K
+  //    / 1.500 W = 2 h 16 min, the sheet's own figure, so 1.500 W is the heating power (not 3.000 W).
+  function heatEquip() {
+    return {
+      boiler: { name: 'Flowing Advance 20 kW', kw: 20, kcal: 17200, volts: 380, w: 0.41, d: 0.32, h: 0.79, cableMin: 6 },
+      dhw: { name: 'Ariston VELIS PRO 80', nominalL: 80, usefulL: 65, v40L: 110, watts: 1500, volts: 230, w: 0.511, d: 0.275, h: 1.087,
+        kg: 28.3, maxC: 80, bar: 8, firstMin: 46, fullMin: 136 },
+      zones: 8, thermostats: 5,                    // zone controller (8 zones, "híbrida") and programmable room thermostats
+    };
+  }
+  const boilerAmps = b => b.kw * 1000 / (Math.sqrt(3) * b.volts);          // A per phase, three-phase resistive
+  const dhwHeatMin = (d, dT = 45) => d.usefulL * dT * 1.163 / d.watts * 60;  // minutes to heat the useful volume by dT
+  const hm = min => `${Math.floor(Math.round(min) / 60)} h ${String(Math.round(min) % 60).padStart(2, '0')} min`;
+
   const hvacSim = (() => {
     const btnToggle = $('btnHvacSim');
     const hud = $('hvacHud');
@@ -85,7 +109,7 @@
       estKw: 0,
       dayKwh: [0, 0, 0],     // design-day energy, kWh: low / central / high (see SENS)
       activeFg: 16500,
-      // Winter heat source: radiant floor fed by the electric dual boiler (the splits only as an optional backup)
+      // Winter heat source: radiant floor fed by the electric boiler (the splits only as an optional backup)
       rad: { on: true, ins: true, quincho: true, closed: false, backup: false },
       floorOn: true,        // the floor thermostats (preset "Off" stops them)
       floor: null,          // last solve: boiler, floor and quincho numbers (heat mode with the radiant floor)
@@ -319,7 +343,8 @@
     // the building's mass; the balance at the chosen hour adds the swing around it, damped by the admittance of
     // the inner surfaces. Steel frame walls and roof are light and insulated: they pass the outdoor swing
     // through undamped, and almost all the mass is the concrete slab.
-    const RHO_CP = 0.335;                          // W/K per m³/h of air (1.2 kg/m³ × 1005 J/kgK / 3600)
+    // W/K per m³/h of air: ρ·cp / 3600 with ρ = 1,2·exp(−661 m / 8434 m) = 1,11 kg/m³ at the site's altitude (sea level: 0,335)
+    const RHO_CP = 0.310;
     const FG_W = 1.163;                            // 1 frigoría/h = 1.163 W
     // Envelope as contracted (Marcsuar steel frame "obra gris"; Abest quote S-1157), W/m²K. Layers by the IRAM 11601
     // method: Rse 0.04, Rsi 0.13 horizontal / 0.10 up / 0.17 down (Tabla 2); λ from Tabla A.1: EPS 25 kg/m³ 0.033,
@@ -340,10 +365,28 @@
     //    only if kept dust-free) 0.69 / 0.82; wool only between the chords 0.93 / 1.17. IRAM 11605: winter level C
     //    (≤ 1.00); summer C only in zones III-IV (≤ 0.76), none once corrected for the black roof (§5.3.3: ≤ 0.58-0.61).
     //  - Partitions: NOT in the contract; gypsum board + 50 mm glass wool assumed (≈ 0.7), pending. Hollow-core doors.
-    //  - Floor: slab on grade, no insulation. ISO 13370 eq. 3 with the interior area 110 m², exposed perimeter 60 m
-    //    (walls to quincho and garage included), walls 0.16 m, unknown soil λ 2.0: U 1.0, relative to the annual mean
-    //    outdoor air. IRAM 11604 Tabla 2 (1.28 W/mK of perimeter, zones I-II) gives 0.7.
-    const U_WALL = 0.51, U_ROOF = { cool: 0.74, heat: 0.83 }, U_PART = 0.7, U_DOOR = 2.5, U_FLOOR = 1.0;
+    //  - Floor: slab on grade, no insulation. ISO 13370 eq. 3 (uGround below) with the interior area and the exposed
+    //    perimeter of the room boxes (≈ 111 m² and 64 m, walls to quincho and garage included), walls 0.16 m, unknown soil
+    //    λ 2.0: U ≈ 1.04, relative to the annual mean outdoor air. IRAM 11604 Tabla 2 (1.28 W/mK of perimeter, zones I-II) gives 0.7.
+    const U_WALL = 0.51, U_ROOF = { cool: 0.74, heat: 0.83 }, U_PART = 0.7, U_DOOR = 2.5;
+    // Exposed perimeter, m: every stretch of a room side with no other heated room within 0,5 m behind it
+    const PERIM_EXP = INT_ROOMS.reduce((P, r) => {
+      for (const [v, a0, a1, sgn, alongX] of [[r.x0, r.z0, r.z1, -1, 0], [r.x1, r.z0, r.z1, 1, 0], [r.z0, r.x0, r.x1, -1, 1], [r.z1, r.x0, r.x1, 1, 1]]) {
+        const cov = INT_ROOMS.filter(o => o !== r).map(o => (alongX ? [o.z0, o.z1, o.x0, o.x1] : [o.x0, o.x1, o.z0, o.z1]))
+          .filter(([p0, p1]) => (sgn > 0 ? p0 <= v + 0.5 && p1 > v : p1 >= v - 0.5 && p0 < v)).sort((a, b) => a[2] - b[2]);
+        let at = a0;
+        P += a1 - a0;
+        for (const [, , b0, b1] of cov) if (Math.min(b1, a1) > Math.max(b0, at)) { P -= Math.min(b1, a1) - Math.max(b0, at); at = Math.min(b1, a1); }
+      }
+      return P;
+    }, 0);
+    // ISO 13370 eq. 3, slab on grade: U for the resistance R (m²K/W, surface films included) between the two temperatures.
+    // B' = A / (0,5·P); equivalent thickness dt = wall 0,16 + λ·(R + Rse 0,04), soil λ 2,0.
+    const uGround = R => {
+      const pb = Math.PI * INT_ROOMS.reduce((s, r) => s + r.area, 0) / (0.5 * PERIM_EXP), dt = 0.16 + 2.0 * (R + 0.04);
+      return 2 * 2.0 / (pb + dt) * Math.log(pb / dt + 1);
+    };
+    const U_FLOOR = uGround(0.17);                 // bare slab, room air to ground (Rsi 0,17 downwards)
     // Black prepainted sheet: IRAM 11605 Anexo B Tabla 8, "negro" 0.95 (IRAM 11601 has no absorptance table)
     const ALPHA_ROOF = 0.95;
     // Abest windows by plan label (same sizes, different numbering): [window solar factor, Uw W/m²K].
@@ -379,7 +422,7 @@
     // Sensible internal gains, W (Manual J: 67 W per person, 350 W of kitchen appliances; office PCs as specified)
     const INTERNAL_W = { cocina: 350, estar: 250, comedor: 70, oficina2: 770, oficina1: 200, dormitorio: 70, lavadero: 120 };
 
-    // ---- Radiant floor (losa radiante) + electric dual boiler: the heat source in heat mode, every room and the quincho;
+    // ---- Radiant floor (losa radiante) + electric boiler: the heat source in heat mode, every room and the quincho;
     // the splits stay for cooling and are only an optional backup in winter ----
     // EN 1264-2 basic characteristic curve, the same for every covering: q = 8.92·(θF − θi)^1.1 W/m² (θF mean floor
     // surface, θi room air). EN 1264 limit surface temperatures: 29 °C occupied zone, 33 °C bathrooms, 35 °C peripheral
@@ -392,27 +435,26 @@
     const RAD_DT = q => (q > 0 ? Math.pow(q / 8.92, 1 / 1.1) : q / 7);         // inverse: ΔT for a flux
     // Per room: share of the floor with pipes (no pipes under placards, counters, fixtures: ESTIMATE from the furniture
     // drawn), peripheral strip m² at 35 °C (1 m along the big glazing), surface limit of the rest
+    const R_UP = 0.05;            // pipe plane → floor surface: 45 mm screed (λ 1.2, EN 1264) + porcelain and adhesive
     const RAD_ROOMS = {
       vestidor: [0.45, 0, 29], bano_ppal: [0.70, 0, 33], dormitorio: [0.92, 2.2, 29], oficina1: [0.92, 2.2, 29],
       oficina2: [0.92, 2.2, 29], bano_serv: [0.60, 0, 33], pasillo: [0.95, 2.0, 29], lavadero: [0.67, 0, 29],
       cocina: [0.55, 0, 29], comedor: [0.95, 8.0, 29], estar: [0.92, 0, 29],
     };
-    // Below the pipes: ISO 13370 eq. 3 as for U_FLOOR (B' 3,65 m, w 0,16, soil λ 2,0) with the platea + carpeta
-    // (R 0,12) and the EPS, no inner surface film: the downward loss from the pipe plane. uRoom: room air to ground through
+    // Below the pipes: ISO 13370 eq. 3 as for U_FLOOR (uGround) with the platea + carpeta (R 0,12) and the EPS (0,05 / 0,035
+    // = R 1,43), no inner surface film: the downward loss from the pipe plane. uRoom: room air to ground through
     // the same floor where it has no pipes (and in summer). k: share of the daily swing of the floor temperature the
     // thermostat can impose (first order, amplitude at 24 h): screed + tile on EPS ≈ 150 kJ/m²K over ~9,5 W/m²K, τ ≈ 4,4 h;
     // without EPS the pipes also heat the platea and the soil, τ ≈ 9 h (ESTIMATES; phase lag not modelled).
     const RAD_BUILD = {
-      ins:  { uDown: 0.40, uRoom: 0.37, k: 0.66 },        // EPS 50 mm: R 1.43 (eq. 3: dt 3.34 / 3.78 m)
-      bare: { uDown: 1.08, uRoom: U_FLOOR, k: 0.40 },
+      ins:  { uDown: uGround(0.12 + 0.05 / 0.035), uRoom: uGround(0.12 + 0.05 / 0.035 + R_UP + 0.17), k: 0.66 },   // ≈ 0,41 / 0,37
+      bare: { uDown: uGround(0.12), uRoom: U_FLOOR, k: 0.40 },                                                     // ≈ 1,11 / 1,04
     };
-    const R_UP = 0.05;            // pipe plane → floor surface: 45 mm screed (λ 1.2, EN 1264) + porcelain and adhesive
     const T_DESIGN = -5.5;        // winter design outdoor temperature (t_ed, see the wall notes)
-    const BOILER_EFF = 0.99, PUMP_W = 45;          // electric boiler (resistive), circulator pump
-    const BOILER_STEPS = [8, 10, 12, 16, 24];      // electric boiler sizes sold in Argentina (Peisa 8/24 CM, Flowing 8/10/16), kW
-    // The chosen boiler: 10 kW three-phase (circuit C14 in the electrical plan). The quincho zone (M3) never runs together
-    // with the house: its zone valve opens only when every house thermostat is satisfied (house priority).
-    const BOILER_KW = 10;
+    const BOILER_EFF = 0.99, PUMP_W = 45;          // electric boiler (resistive; its manual says > 98 %), circulator pump (ASSUMED)
+    const BOILER_STEPS = [10, 20, 30, 40];         // the quoted boiler's range (Flowing Advance), kW
+    // The quoted boiler: 20 kW three-phase, fixed power (circuit C14 in the electrical plan). See heatEquip().
+    const EQUIP = heatEquip(), BOILER_KW = EQUIP.boiler.kw;
     // EN 1264-2 Type A, 45 mm screed, tile R 0.01: heat output per K of mean water-to-room difference by pipe spacing
     // (ESTIMATE in line with manufacturers' tables); loops run 5 K between flow and return
     const K_H = { 10: 6.9, 15: 6.0, 20: 5.2 };
@@ -423,12 +465,15 @@
     // glass railing (22-exterior-lights.js): 3,67 m² of 10 mm laminated glass (U 5,7) + 4,7 × 1,78 m open. Open: two-way
     // buoyancy flow (doorwayFlow) combined with single-sided wind ventilation 0,025·A·v (BS 5925), v 1,5 m/s (ESTIMATE).
     // Closed (proposal): sliding DVH 4,7 × 2,56 m (Uw 2,84 like PV2) and 1 air change/h.
-    const QN = { x0: 13.554, x1: 17.700, z0: 20.509, z1: 26.087, A: 23.13, act: 0.80, wall: 14.6, gCom: 27.3, gBs: 3.4,
+    const QN = { x0: 13.554, x1: 17.700, z0: 20.509, z1: 26.087, A: ROOM_BOUNDS.find(r => r.key === 'quincho').area, act: 0.80, wall: 14.6, gCom: 27.3, gBs: 3.4,
       rail: 5.7 * 3.67, ow: 4.7, oh: 1.78, wind: 0.025 * 4.7 * 1.78 * 1.5 * 3600, glass: 2.84 * 4.7 * 2.56, ach: 1.0 };
     const radRunning = () => state.mode === 'heat' && state.rad.on;
     const unitOn = u => u.on && (!radRunning() || state.rad.backup);
+    // Floor with pipes, m²: the room's share, never more than what the loops reach (they stay 0,12 m off every wall, as
+    // 33b-agua.js draws them): matters in the Pasillo, 0,99 m wide
+    const radArea = key => { const r = ROOM_MAP[key]; return Math.min(RAD_ROOMS[key][0] * r.area, (r.x1 - r.x0 - 0.24) * (r.z1 - r.z0 - 0.24)); };
     function floorMax(key, set) {                  // effective limit temperature of the whole piped area
-      const [f, per, lim] = RAD_ROOMS[key], A = ROOM_MAP[key].area * f;
+      const [, per, lim] = RAD_ROOMS[key], A = radArea(key);
       return set + RAD_DT(((A - per) * RAD_Q(lim - set) + per * RAD_Q(35 - set)) / A);
     }
 
@@ -443,9 +488,9 @@
       // floor running, the piped area is an emitter (below), not passive slab mass or a loss to the ground.
       const rb = RAD_BUILD[state.rad.ins ? 'ins' : 'bare'], rad = mode === 'heat' && radOn;
       const rooms = INT_ROOMS.map(rm => {
-        const f = rad ? RAD_ROOMS[rm.key][0] : 0;
-        return { gEnv: 0, gRoof: (U_ROOF[mode] * sens.u + sens.tb) * rm.area, gFloor: rb.uRoom * rm.area * (1 - f), aRad: rm.area * f,
-          gMass: (Y_SLAB * (1 - f) + Y_LIGHT * 2) * rm.area, links: [], extDoors: [] };
+        const aRad = rad ? radArea(rm.key) : 0;
+        return { gEnv: 0, gRoof: (U_ROOF[mode] * sens.u + sens.tb) * rm.area, gFloor: rb.uRoom * (rm.area - aRad), aRad,
+          gMass: Y_SLAB * (rm.area - aRad) + Y_LIGHT * 2 * rm.area, links: [], extDoors: [] };
       });
       const links = new Map();
       const link = (a, b) => {
@@ -678,6 +723,9 @@
       });
       const flHour = rad ? Object.assign(flo(RAD_BUILD[state.rad.ins ? 'ins' : 'bare'].k), { mean: flMean.tf, off: !state.floorOn }) : null;
       const Tr = balance(Text, Tsa, gain, Tmass, onUnits, flHour);
+      // For designCool(): sensible load of each running unit against its capacity, and the rooms a unit's air reaches
+      state.unitLoad = onUnits.map(un => ({ id: un.u.id, room: un.u.roomKey, label: un.u.label, fg: un.u.fg, q: Math.abs(un.Q), cap: un.capW }));
+      state.acShare = INT_ROOMS.map((rm, r) => units.reduce((s, un) => s + un.share[r], 0));
 
       // 5c') Radiant floor results: emission per room, loss to the ground below the pipes, boiler output (a loop draws on
       //      the boiler only while its thermostat calls; otherwise the screed gives back stored heat), and the quincho zone
@@ -693,15 +741,15 @@
           if (flHour.call[r]) boil += Q + Dn;
         });
         const ci = INT_ROOMS.findIndex(rm => rm.key === 'comedor'), bi = INT_ROOMS.findIndex(rm => rm.key === 'bano_serv');
+        const design = radDesign();
         let qn = null;
         if (state.rad.quincho) {
-          const m = quinchoSolve(TeMean, TsaMean, Tmass[ci], Tmass[bi], Tg, null, 1, false);
-          qn = quinchoSolve(Text, Tsa, Tr[ci], Tr[bi], Tg, m.tf, rb.k, !state.floorOn);
+          const m = quinchoSolve(TeMean, TsaMean, Tmass[ci], Tmass[bi], Tg, null, 1, false, set, design.quincho.water);
+          qn = quinchoSolve(Text, Tsa, Tr[ci], Tr[bi], Tg, m.tf, rb.k, !state.floorOn, set, design.quincho.water);
           if (qn.call) boil += qn.up + qn.down;
         }
         // House priority: the quincho takes the boiler only in the house loops' gaps, so over the hour the boiler never
         // gives more than its rating
-        const design = radDesign();
         boil = Math.min(boil, 1000 * design.boiler);
         state.floor = { up, down, boil, el: boil > 0 ? (boil / BOILER_EFF + PUMP_W) / 1000 : 0, q, tf, quincho: qn, design };
       }
@@ -792,8 +840,9 @@
     }
 
     // Quincho zone: one air node, its own floor loop and thermostat (QN). Returns air and floor temperatures, emission,
-    // loss below the pipes and whether its thermostat calls for heat.
-    function quinchoSolve(Te, Troof, Tcom, Tbs, Tg, tfMean, k, off, set = state.setpoint) {
+    // loss below the pipes and whether its thermostat calls for heat. water: { tm, kH } limits the emission to what the
+    // loop gives with that mean water temperature (the boiler's supply is set by the house), kH W/m²K as in K_H.
+    function quinchoSolve(Te, Troof, Tcom, Tbs, Tg, tfMean, k, off, set = state.setpoint, water = null) {
       const rb = RAD_BUILD[state.rad.ins ? 'ins' : 'bare'], A = QN.A * QN.act, closed = state.rad.closed;
       const gFix = U_WALL * QN.wall + (closed ? QN.glass : QN.rail), gRoof = U_ROOF.heat * QN.A, gGnd = rb.uRoom * QN.A * (1 - QN.act);
       let T = (Te + set) / 2, tf = set, hold = set;
@@ -803,6 +852,7 @@
         const S = (gFix + air) * Te + gRoof * Troof + gGnd * Tg + QN.gCom * Tcom + QN.gBs * Tbs;
         hold = off ? T : Math.min(29, set + RAD_DT(Math.max(0, G * set - S) / A));
         tf = tfMean == null ? hold : Math.min(29, tfMean + k * (hold - tfMean));
+        if (water && !off) tf = Math.min(tf, T + RAD_DT(Math.max(0, water.kH * (water.tm - T))));
         const d = tf - T, h = d > 0.05 ? RAD_Q(d) / d : (d > 0 ? RAD_Q(0.05) / 0.05 : 7);
         T = 0.5 * T + 0.5 * (S + A * h * tf) / (G + A * h);      // relaxed: the open side's flow depends on T
       }
@@ -832,17 +882,25 @@
         rooms[rm.key] = { A: rm.area, Aa: A, Q, cap, q, tf, down: dn, sp, tm };
         up += give; down += dn; short += Math.max(0, Q - cap); tw = Math.max(tw, tm);
       });
+      const supply = Math.ceil(tw + 2.5);                              // the house loops set the boiler's supply (5 K drop)
       let quincho = null;
       if (state.rad.quincho) {
-        const r = quinchoSolve(T_DESIGN, T_DESIGN, set, set, Tg, null, 1, false, set);
-        const A = QN.A * QN.act, q = r.up / A, sp = spacingFor(q);
-        quincho = Object.assign(r, { A: QN.A, Aa: A, q, sp, tm: r.T + q / K_H[sp] });   // own mean water temperature
+        // First with the floor at its 29 °C limit: what the zone would need (pipe spacing, mean water temperature). The open
+        // quincho runs a 10 K drop. Then with the water the boiler really sends: mean = supply − drop / 2.
+        const solve = water => quinchoSolve(T_DESIGN, T_DESIGN, set, set, Tg, null, 1, false, set, water);
+        const A = QN.A * QN.act, full = solve(null), sp = spacingFor(full.up / A), dt = full.T < 12 ? 10 : 5;
+        const tmNeed = full.T + full.up / A / K_H[sp], water = { tm: supply - dt / 2, kH: K_H[sp] }, limited = tmNeed > water.tm;
+        const r = limited ? solve(water) : full, q = r.up / A;
+        quincho = Object.assign(r, { A: QN.A, Aa: A, q, sp, dt, water, limited, tm: limited ? water.tm : tmNeed,
+          upNeed: full.up, downNeed: full.down, supplyNeed: Math.ceil(tmNeed + dt / 2) });
       }
-      const house = (up + down) / 1000;
-      const need = BOILER_STEPS.find(s => s >= house * 1.1) || BOILER_STEPS[BOILER_STEPS.length - 1];   // +10 % margin
+      // Design demand: what the rooms lose (floor emission + what the floor cannot give, `short`) + the loss below the pipes
+      // (kW). The boiler is checked against it with a 10 % margin, at the 0,01 kW the texts show.
+      const house = (up + short + down) / 1000, margin = house * 1.1;
+      const need = BOILER_STEPS.find(s => s >= Math.round(margin * 100) / 100) || BOILER_STEPS[BOILER_STEPS.length - 1];
       // ua: envelope above ground (walls, glass, roof, infiltration), W/K
-      const d = { key, set, ins: state.rad.ins, rooms, up, down, short, quincho, house, boiler: BOILER_KW, need,
-        supply: Math.ceil(tw + 2.5), ua: nd.rooms.reduce((s, n) => s + n.gEnv + n.gRoof, 0) };
+      const d = { key, set, ins: state.rad.ins, rooms, up, down, short, quincho, house, margin, boiler: BOILER_KW, need,
+        supply, ua: nd.rooms.reduce((s, n) => s + n.gEnv + n.gRoof, 0) };
       designCache.set(key, d);
       return d;
     }
@@ -1311,14 +1369,44 @@
     });
 
     function fmtT(v) { return v.toFixed(1).replace('.', ',') + ' °C'; }
+    const a1 = v => v.toFixed(1).replace('.', ',');
+    // The quoted water heater in one line; the recharge time is computed from its useful volume and power
+    const dhwTxt = () => { const w = EQUIP.dhw; return `termotanque eléctrico ${w.name} (${w.nominalL} L nominales, ${w.usefulL} L útiles, ${w.watts.toLocaleString('es-AR')} W según la ficha del fabricante): de frío a caliente (+45 °C) en ${hm(dhwHeatMin(w))}`; };
     const fmtKw = w => (w / 1000).toFixed(1).replace('.', ',') + ' kW';
+    // Design texts shared with the sanitary plan (33b-agua.js). Every figure comes from radDesign(), nothing is typed.
+    // kW to 2 decimals here: the boiler check is decided by a few hundredths.
+    const kw2 = v => v.toFixed(2).replace('.', ',') + ' kW';
+    // What the design demand is made of: floor emission + what the floor cannot give + loss below the pipes
+    const designParts = d => `De eso, ${kw2(d.down / 1000)} se pierden bajo los caños (${d.ins ? 'sobre EPS 50 mm' : 'sin aislación'})`
+      + (d.short > 50 ? ` y ${kw2(d.short / 1000)} no los puede entregar la losa (piso al límite de temperatura, en ambientes con mucho vidrio o con poca superficie con caños): esos los cubre un Split de apoyo, no una caldera más grande.` : '.');
+    // Is the chosen boiler enough? Compared at the 0,01 kW shown, so the text and its numbers always agree.
+    function boilerFit(d) {
+      const r2 = v => Math.round(v * 100) / 100, lack = v => kw2(r2(v) - d.boiler);
+      const next = d.need > d.boiler ? ` El escalón comercial siguiente sería ${d.need} kW: es una estimación para que la verifique el instalador, no un cambio de equipo.` : '';
+      const via = d.short > 50 ? ` De esa demanda, por la losa pasan como mucho ${kw2((d.up + d.down) / 1000)}; el resto lo da el apoyo.` : '';
+      if (r2(d.house) > d.boiler) return `los ${d.boiler} kW NO alcanzan a −5,5 °C: la demanda de diseño es ${kw2(d.house)}, faltan ${lack(d.house)} (${kw2(d.margin)} con el margen del 10 %).${next}${via}`;
+      if (r2(d.margin) > d.boiler) return `los ${d.boiler} kW cubren la demanda de diseño (${kw2(d.house)}) pero quedan cortos a −5,5 °C con el margen del 10 %: ${kw2(d.margin)}, faltan ${lack(d.margin)}.${next}${via}`;
+      // Oversized: more than 1,5 × the demand with margin. Information for the installer, not a verdict on the equipment.
+      const over = d.boiler / d.margin;
+      return `los ${d.boiler} kW cubren la demanda de diseño con el margen del 10 % (${kw2(d.margin)})`
+        + (over > 1.5 ? ` con mucho resto: es ${over.toFixed(1).replace('.', ',')} veces lo estimado. Queda sobredimensionada respecto de esta estimación (dato para el instalador: es de potencia fija, sin regulación, y toma sus ${boilerAmps(EQUIP.boiler).toFixed(1).replace('.', ',')} A por fase cada vez que enciende).` : '.');
+    }
+    function quinchoFit(d) {
+      // House and quincho together against the boiler: with room for both the quincho no longer has to wait for the house
+      const q = d.quincho, how = state.rad.closed ? 'cerrado' : 'abierto', both = d.margin + (q.up + q.down) / 1000;
+      const pri = both <= d.boiler ? `Casa y quincho juntos piden ${kw2(both)}: entran en los ${d.boiler} kW de la caldera, pueden calentar a la vez.`
+        : 'Se calienta solo cuando la casa está satisfecha (válvula de zona con prioridad casa).';
+      return q.limited
+        ? `El quincho ${how} recibe ${fmtKw(q.up + q.down)} con la ida de ${d.supply} °C que fija la casa (salto ${q.dt} K, piso a ${fmtT(q.tf)}): llevar su piso a 29 °C pediría ${fmtKw(q.upNeed + q.downNeed)} e ida ≈ ${q.supplyNeed} °C. ${pri}`
+        : `El quincho ${how} pide ${fmtKw(q.up + q.down)} (piso a ${fmtT(q.tf)}, le alcanza la ida de ${d.supply} °C). ${pri}`;
+    }
 
     // ---- 7a. Radiant floor + boiler block (winter only), built here so shell.html stays untouched ----
     const radBox = document.createElement('div');
     radBox.id = 'hvacRad';
     radBox.hidden = true;
     radBox.innerHTML = `
-      <div class="hv-sec"><span>Losa radiante · caldera eléctrica dual</span><span id="hvacRadSet"></span></div>
+      <div class="hv-sec"><span>Losa radiante · caldera eléctrica</span><span id="hvacRadSet"></span></div>
       <div class="hv-layers" role="group" aria-label="Opciones de la losa radiante">
         <label><input type="checkbox" data-rad="on"> Losa radiante</label>
         <label><input type="checkbox" data-rad="ins"> EPS 50 mm bajo los caños</label>
@@ -1348,28 +1436,28 @@
       $('hvacRadSet').textContent = state.rad.on ? `termostatos ${fmtT(state.setpoint)}` : 'apagada';
       $('hvacRadNow').textContent = fl ? fmtKw(fl.boil) : '—';
       $('hvacRadDown').textContent = fl ? fmtKw(fl.down + (fl.quincho ? fl.quincho.down : 0)) : '—';
-      $('hvacRadDesign').textContent = fmtKw(1000 * d.house);
-      const n = v => v.toFixed(0);
-      const qn = d.quincho;
-      const band = `entre ${fmtKw(1000 * radDesign(d.set, 'lo').house)} y ${fmtKw(1000 * radDesign(d.set, 'hi').house)} según U, infiltración y puentes térmicos; `;
-      $('hvacRadNote').textContent = `A −5,5 °C y ${n(d.set)} °C la casa pide ${fmtKw(1000 * d.house)} (${band}${fmtKw(d.down)} se pierden bajo los caños${d.ins ? ', sobre EPS 50 mm' : ', sin aislación'})`
-        + (qn ? `; el quincho ${state.rad.closed ? 'cerrado' : 'abierto'} pide ${fmtKw(qn.up + qn.down)} y se calienta solo cuando la casa está satisfecha (válvula de zona con prioridad casa)` : '')
-        + `. Caldera eléctrica ${d.boiler} kW trifásica 3 × 380 V (EPEC da monofásico solo hasta 5 kW según su Reglamento de Comercialización §1.3: confirmarlo al pedir el suministro)`
-        + (d.need > d.boiler ? `: no alcanza, esta carga pide una de ${d.need} kW` : '') + '. '
-        + `Ida ≈ ${d.supply} °C, salto 5 K. ACS: tanque de 150 L con prioridad (se recarga en ~${Math.round(150 * 35 * 1.163 / (d.boiler * 1000) * 60)} min).`
-        + (d.short > 50 ? ` A −5,5 °C faltan ${fmtKw(d.short)} en ambientes con mucho vidrio (piso al límite): Split de apoyo.` : '');
+      $('hvacRadDesign').textContent = kw2(d.house);
+      const band = `entre ${kw2(radDesign(d.set, 'lo').house)} y ${kw2(radDesign(d.set, 'hi').house)} según U, infiltración y puentes térmicos`;
+      $('hvacRadNote').textContent = `Estimación de diseño: a −5,5 °C y ${d.set.toFixed(0)} °C la casa pide ${kw2(d.house)} (${band}). ${designParts(d)}`
+        + (d.quincho ? ` ${quinchoFit(d)}` : '')
+        + ` Caldera eléctrica ${EQUIP.boiler.name} trifásica 3 × 380 V, ${a1(boilerAmps(EQUIP.boiler))} A por fase (presupuestada, nada comprado todavía; se toma como solo calefacción: a confirmar con el instalador si es solo calefacción): ${boilerFit(d)}`
+        + ` Ida ≈ ${d.supply} °C, salto 5 K. Control: central de ${EQUIP.zones} zonas y ${EQUIP.thermostats} termostatos programables para ${Object.keys(d.rooms).length + (d.quincho ? 1 : 0)} ambientes con losa (definir qué ambientes comparte cada uno).`
+        + ` Agua caliente: aparte, ${dhwTxt()}.`;
     }
 
     // What is data, what is assumed and what is illustrative (listed in the HUD's "Supuestos y normas")
     $('hvacNotes').innerHTML = [
       'Estimación: un nodo de aire por ambiente y balance casi estacionario (media del día + la hora elegida amortiguada por la masa, método de admitancia CIBSE). No es una simulación hora a hora: con los equipos apagados muestra hacia dónde deriva cada ambiente, no cuánto tarda.',
       'Día de diseño: ESTIMACIÓN sin fuente normativa todavía (falta tomarlo de IRAM 11603 o de percentiles SMN): verano 24–36 °C, invierno 1,5–9 °C, con cielo despejado todo el día, también en invierno (las ganancias de sol de invierno son optimistas).',
-      'Suelo: normales SMN 1991–2020 de Córdoba Aero llevadas a la altura de la casa (IRAM 11603 A.1.2), acoplamiento ISO 13370.',
+      'Suelo: estimación a partir de las normales SMN 1991–2020 de Córdoba Aero llevadas a la altura de la casa (IRAM 11603 A.1.2), acoplamiento ISO 13370 con conductividad del terreno supuesta (2,0 W/mK).',
       'Envolvente según contrato (método IRAM 11601 + ensayo INTI para los montantes): muro U 0,51 · techo U 0,74 en verano y 0,83 en invierno · DVH claro Uw 2,5–2,9 · chapa negra α 0,95 (IRAM 11605, Anexo B). Tabiques interiores U 0,7: supuesto, no están en el contrato.',
-      'Supuestos sin ensayo ni cálculo: infiltración 0,5 renovaciones/h · sombras fijas sobre PV2, PV1, V3 y V2 (factor 0,45 / 0,32 / 0,25 / 0,55, iguales a toda hora; árboles y sierras no cuentan) · sin puentes térmicos lineales (jambas, dinteles, encuentro platea-muro) en el valor central · vidrios sin corrección por ángulo de incidencia · cortinas y parasoles no modelados.',
-      'Rangos (número chico bajo cada valor): U ±10 %, infiltración 0,3–0,8 renovaciones/h, puentes térmicos lineales ΔU 0–0,10 W/m²K (EN 12831-1, Anexo B) y, en invierno, día nublado sin sol en el extremo alto.',
+      'Supuestos sin ensayo ni cálculo: infiltración 0,5 renovaciones/h · ganancias internas fijas por ambiente (personas, cocina y PCs: 70 a 770 W) · sombras fijas sobre PV2, PV1, V3 y V2 (factor 0,45 / 0,32 / 0,25 / 0,55, iguales a toda hora; árboles y sierras no cuentan) · sin puentes térmicos lineales (jambas, dinteles, encuentro platea-muro) en el valor central · vidrios sin corrección por ángulo de incidencia · cortinas y parasoles no modelados.',
+      'Rangos (número chico bajo cada valor; anchos supuestos): U ±10 %, infiltración 0,3–0,8 renovaciones/h, puentes térmicos lineales ΔU 0–0,10 W/m²K (EN 12831-1, Anexo B) y, en invierno, día nublado sin sol en el extremo alto.',
+      'Losa radiante: superficie con caños de cada ambiente (según los muebles dibujados), emisión por paso de caño (6,9 / 6,0 / 5,2 W/m²K con caños cada 10 / 15 / 20 cm): valores típicos supuestos, no el cálculo EN 1264 de un fabricante. Margen de caldera del 10 %: criterio de este visor.',
+      `Caldera y termotanque: los del presupuesto del instalador (nada comprado todavía, a confirmar). Caldera ${EQUIP.boiler.name} / ${EQUIP.boiler.kcal.toLocaleString('es-AR')} kcal/h, 3 × 380 V, potencia fija: datos del manual del fabricante (flowing.com.ar). El presupuesto dice «s/cal.»: se toma como solo calefacción (modelo SC del fabricante), a confirmar con el instalador. Termotanque ${EQUIP.dhw.name}: datos de la ficha y el manual del fabricante (ariston.com). Rendimiento 99 % y bomba de 45 W: supuestos.`,
+      'Quincho: techo con el mismo U que la casa, muros y ganancias desde Comedor y Baño de Servicio estimados sobre el plano, viento de 1,5 m/s con el lado abierto: supuestos.',
       'Splits: COP 3,3 en frío y 3,7 en calor a plena carga, mejor a carga parcial: estimación, no la etiqueta IRAM 62406 del equipo real. La capacidad en calor no descuenta el frío exterior ni el descongelamiento.',
-      'Energía/día: la del día de diseño con los equipos como están ahora (casa, sin la zona quincho). Costo/mes: ese día repetido 30 días, al costo marginal de la tarifa del panel Solar sobre el consumo base de la casa. Es un techo de referencia, no la factura de un mes real.',
+      'Energía/día: la del día de diseño con los equipos como están ahora (casa, sin la zona quincho). Es un techo de referencia, no el consumo de un día real.',
       'Mapa de piso: la temperatura de cada ambiente sale del balance; las manchas (sol en el piso, anafe, PCs, vidrios, chorro del split) son detalle ilustrativo, no un cálculo celda por celda.',
     ].map(t => `<li>${t}</li>`).join('');
 
@@ -1561,10 +1649,9 @@
       if ($('hvacFgActive')) $('hvacFgActive').textContent = state.floor ? `caldera ${state.floor.design.boiler} kW`
         : state.activeFg ? `${(state.activeFg / 1000).toFixed(1).replace('.0', '').replace('.', ',')}k fg` : '0 fg';
 
-      // Design-day energy with its band, cost at the solar panel's tariff, envelope loss and IRAM 11605 levels
-      const [dLo, dMid, dHi] = state.dayKwh, f0 = v => v.toFixed(0), pesos = v => '$ ' + (Math.round(v / 1000) * 1000).toLocaleString('es-AR');
+      // Design-day energy with its band, envelope loss and IRAM 11605 levels
+      const [dLo, dMid, dHi] = state.dayKwh, f0 = v => v.toFixed(0);
       $('hvacDay').innerHTML = `~${f0(dMid)} kWh<em>${f0(dLo)}–${f0(dHi)}</em>`;
-      $('hvacCost').innerHTML = solarPlan.cost ? `~${pesos(solarPlan.cost(30 * dMid))}<em>${pesos(solarPlan.cost(30 * dLo))}–${pesos(solarPlan.cost(30 * dHi)).slice(2)}</em>` : '—';
       $('hvacUa').innerHTML = `${f0(radDesign(22).ua)} W/K<em>${f0(radDesign(22, 'lo').ua)}–${f0(radDesign(22, 'hi').ua)}</em>`;
       $('hvacNorm').textContent = cool
         ? `Verano · muro U ${U_WALL.toFixed(2).replace('.', ',')}: nivel B (A pide ≤ 0,50) · techo U ${U_ROOF.cool.toFixed(2).replace('.', ',')} bajo chapa negra (α ${ALPHA_ROOF.toFixed(2).replace('.', ',')}): no alcanza ningún nivel (C corregido por color pide ≤ 0,58–0,61; sin corregir, ≤ 0,76).`
@@ -1796,9 +1883,40 @@
       state.rad.ins = true;
       const [lo, d, hi] = ['lo', 'mid', 'hi'].map(sk => radDesign(22, sk));
       state.rad.ins = ins;
+      // hvacDesignKwhDay: the whole design demand met by the boiler for 24 h (the part the floor cannot give included)
       return { hvacDesignKw: d.house, hvacDesignKwLow: lo.house, hvacDesignKwHigh: hi.house, hvacUaWK: d.ua, hvacBoilerKw: d.boiler,
+        hvacBoilerPhaseA: boilerAmps(EQUIP.boiler), dhwHeaterW: EQUIP.dhw.watts, dhwUsefulL: EQUIP.dhw.usefulL, dhwHeatMin: dhwHeatMin(EQUIP.dhw),
         hvacDesignKwhDay: (d.house / BOILER_EFF + PUMP_W / 1000) * 24, hvacSupplyC: d.supply };
     };
-    return { setActive, isActive: () => state.active, recompute, setMode, radDesign, summary, extTemp: () => state.extTemp };
+    // ---- Design checks read by the "Recomendaciones" panel (33g-recs.js): values only, the rules live there ----
+    // Summer: the hottest hour of the design day with every split on at 23 °C, fan Med (the "Todos" preset). The panel's
+    // own state is put back and solved again, so what the HUD shows does not change.
+    function designCool() {
+      const keep = { mode: state.mode, set: state.setpoint, hour: sunHour, units: AC_UNITS.map(u => [u.on, u.targetTemp, u.fan]) };
+      state.mode = 'cool'; state.setpoint = 23; sunHour = 15.5;
+      for (const u of AC_UNITS) { u.on = true; u.targetTemp = 23; u.fan = 'med'; }
+      solveThermalField();
+      const rooms = INT_ROOMS.map((rm, r) => {
+        const un = state.unitLoad.find(x => x.room === rm.key);
+        return { key: rm.key, name: rm.name, temp: state.roomTemps[rm.key], set: 23, served: state.acShare[r] > 0,
+          unit: un ? { label: un.label, fg: un.fg, full: un.q >= 0.98 * un.cap } : null };
+      });
+      const ext = state.extTemp;
+      state.mode = keep.mode; state.setpoint = keep.set; sunHour = keep.hour;
+      AC_UNITS.forEach((u, i) => { [u.on, u.targetTemp, u.fan] = keep.units[i]; });
+      solveThermalField();
+      return { ext, rooms };
+    }
+    // IRAM 11605 limits already quoted in this file's envelope notes (summer, zones III–IV): wall level A, roof level C
+    // and roof level C once corrected for a dark sheet (§5.3.3, upper end of the 0,58–0,61 band)
+    const facts = () => {
+      const d = radDesign(22);
+      return { cool: designCool(), design: d, roomName: Object.fromEntries(INT_ROOMS.map(r => [r.key, r.name])), equip: EQUIP,
+        both: d.quincho ? d.margin + (d.quincho.up + d.quincho.down) / 1000 : d.margin,
+        envelope: { uWall: U_WALL, uRoofSummer: U_ROOF.cool, uRoofWinter: U_ROOF.heat, alphaRoof: ALPHA_ROOF,
+          wallASummer: 0.50, roofCSummer: 0.76, roofCSummerDark: 0.61, wallBWinter: 0.81, roofCWinter: 1.00 } };
+    };
+    return { setActive, isActive: () => state.active, recompute, setMode, radDesign, summary, extTemp: () => state.extTemp,
+      kw2, designParts, boilerFit, quinchoFit, facts, dhwTxt };
   })();
 

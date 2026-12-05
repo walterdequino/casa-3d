@@ -3,7 +3,7 @@
 Video mudo grabado del visor con `python -I tools/tour.py --format all` (modo tour sobre `demo.html`).
 Textos, tiempos y fotos: objeto `TOUR` al principio de `tools/src/js/35-tour.js`. El video no lleva marca ni datos de
 contacto: cierra con "Tu casa, antes de construirla" y "Probá la demo". Las imágenes realistas (renders de la galería)
-ocupan más de un tercio del video y entran a los 2 segundos.
+ocupan más de un tercio del video y lo abren: el primer cuadro ya es una imagen realista, con el primer texto encima.
 
 ## 1. Captions (texto en pantalla, ~40 s: vertical 9:16 y feed 4:5)
 
@@ -11,9 +11,9 @@ En vertical y feed las imágenes van de a dos, una arriba de la otra; en horizon
 
 | Tramo | Toma | Texto |
 |---|---|---|
-| 0–2 s | Vuelo corto sobre la casa al atardecer | Tu casa, antes de construirla |
-| 2–10 s | Imágenes realistas: estar + comedor, cocina + dormitorio | Imágenes realistas de cada ambiente |
-| 10–16 s | Imágenes realistas: quincho + comedor de noche, quincho + dormitorio de noche | De día y de noche |
+| 0–2 s | Imágenes realistas: estar + comedor | Tu casa, antes de construirla |
+| 2–8 s | Imágenes realistas: estar + comedor, cocina + dormitorio | Imágenes realistas de cada ambiente |
+| 8–16 s | Imágenes realistas: quincho + comedor de noche, quincho + dormitorio de noche | De día y de noche |
 | 16–21 s | Primera persona: entrada, living, cocina | Entrá y caminá cada ambiente |
 | 21–24,5 s | Sol del día a la noche | Sol real según fecha y hora |
 | 24,5–29,5 s | Plano eléctrico y sanitario | Eléctrica, sanitaria y losa radiante |
@@ -31,8 +31,8 @@ Ganchos alternativos para testear (0–2 s):
 ## 2. Locución (~40 s)
 
 - 0–2 s: Tu casa, antes de construirla.
-- 2–10 s: Mirá cada ambiente en imágenes realistas: estar, comedor, cocina, dormitorio.
-- 10–16 s: De día y de noche, con la luz encendida.
+- 2–8 s: Mirá cada ambiente en imágenes realistas: estar, comedor, cocina, dormitorio.
+- 8–16 s: De día y de noche, con la luz encendida.
 - 16–21 s: Y recorrela en 3D, en primera persona, desde el navegador o el celular.
 - 21–24,5 s: Probás el sol real según fecha y hora.
 - 24,5–29,5 s: Ves la propuesta eléctrica y sanitaria, con losa radiante.
@@ -47,16 +47,16 @@ Ganchos alternativos para testear (0–2 s):
 Tu casa, antes de construirla.
 
 2
-00:00:02,300 --> 00:00:06,000
+00:00:02,300 --> 00:00:05,000
 Mirá cada ambiente
 en imágenes realistas:
 
 3
-00:00:06,000 --> 00:00:09,600
+00:00:05,000 --> 00:00:07,900
 estar, comedor, cocina, dormitorio.
 
 4
-00:00:09,700 --> 00:00:15,800
+00:00:08,000 --> 00:00:15,800
 De día y de noche,
 con la luz encendida.
 
@@ -90,9 +90,9 @@ con tus profesionales. Probá la demo.
 
 | Tramo | Toma | Texto |
 |---|---|---|
-| 0–3 s | Vuelo corto sobre la casa al atardecer | Tu casa, antes de construirla |
-| 3–13 s | Imágenes realistas: estar, comedor, cocina, dormitorio, quincho | Imágenes realistas de cada ambiente |
-| 13–24 s | Imágenes realistas, otra opción de estilo: estar, comedor, cocina; vestidor y baño | Compará estilos y materiales |
+| 0–3 s | Imágenes realistas: estar, comedor | Tu casa, antes de construirla |
+| 3–12 s | Imágenes realistas: cocina, dormitorio, quincho | Imágenes realistas de cada ambiente |
+| 12–24 s | Imágenes realistas, otra opción de estilo: estar, comedor, cocina; vestidor y baño | Compará estilos y materiales |
 | 24–27,5 s | Plano 2D que se levanta a 3D | A partir de tus planos y tu terreno |
 | 27,5–30,5 s | Llegada a la puerta | Desde el celu, sin instalar nada |
 | 30,5–38 s | Primera persona: entrada, living, cocina | Recorrela en primera persona |
@@ -108,13 +108,13 @@ con tus profesionales. Probá la demo.
 
 Locución:
 - 0–3 s: Tu casa, antes de construirla.
-- 3–13 s: Mirá cada ambiente en imágenes realistas: estar, comedor, cocina, dormitorio, quincho.
-- 13–24 s: Compará opciones de estilo y materiales antes de decidir.
+- 3–12 s: Mirá cada ambiente en imágenes realistas: estar, comedor, cocina, dormitorio, quincho.
+- 12–24 s: Compará opciones de estilo y materiales antes de decidir.
 - 24–30,5 s: Se arma a partir de tus planos y tu terreno, y se abre en el navegador o el celular, sin instalar nada.
 - 30,5–38 s: La recorrés en primera persona: entrada, living, cocina.
 - 38–45,5 s: Probás el sol real según fecha y hora, para ver cómo entra la luz todo el año.
 - 45,5–52,5 s: Ves la propuesta eléctrica, con bocas y circuitos, y la sanitaria: agua, cloaca, pluvial y losa radiante.
-- 52,5–64 s: Y estimaciones de confort térmico, ventilación y energía solar. Son orientativas: no reemplazan a tus profesionales.
+- 52,5–64 s: Y estimaciones de confort térmico, con aires acondicionados y ventiladores, y de energía solar. Son orientativas: no reemplazan a tus profesionales.
 - 64–75 s: De noche, con cada luz encendida. Tu casa, antes de construirla. Probá la demo.
 
 ## 5. Música
@@ -126,7 +126,7 @@ Estilos:
 
 Fuentes libres para uso comercial (revisar la licencia de cada pista): YouTube Audio Library, Pixabay Music, Mixkit.
 
-Momentos: 0:02 se abre el instrumento principal (entran las imágenes realistas); 0:16 entra la base rítmica suave (empieza la caminata); 0:36 sale la percusión y queda el acorde sobre la placa final.
+Momentos: 0:00 arranca el instrumento principal (el video abre con las imágenes realistas); 0:16 entra la base rítmica suave (empieza la caminata); 0:36 sale la percusión y queda el acorde sobre la placa final.
 
 ## 6. Textos para publicar
 

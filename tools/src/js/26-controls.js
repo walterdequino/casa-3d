@@ -103,6 +103,7 @@
       render();
     }
     syncModUI();
+    syncBack();                                  // 1ª Persona is one of the things the Back button leaves (30)
     if (persist) save();
   }
 
@@ -363,29 +364,55 @@
   }, { passive: false, capture: true });
 
   const span = Math.max(X1 - X0, Z1 - Z0);
-  // Portrait screens: the vertical field of view is fixed, so a narrow viewport crops the sides. The opening views step
-  // back by this factor (1 on landscape) to keep the same width in frame.
-  const portraitFit = (wide = 1) => Math.max(1, wide / camera.aspect);
+  // The opening views frame the house in the free part of the screen: what the open menu (a left column on wide
+  // screens; on a phone it covers the whole width and is folded at start) leaves. Portrait screens: the vertical field
+  // of view is fixed, so a narrow free area crops the sides: the camera steps back until the house fits.
+  function freeView() {
+    const w = canvas.clientWidth, h = canvas.clientHeight, p = $('panel');
+    const r = p.classList.contains('collapsed') || !p.offsetWidth ? null : p.getBoundingClientRect();
+    const left = r && r.left < 40 && r.width < w * 0.5 ? r.right + 12 : 0;
+    return { left, w, aspect: (w - left) / h };
+  }
+  // Camera on the line `dir` from the plan's centre, as near as shows the whole house (plan bbox, floor to roof) inside
+  // the free area; then camera and target slide sideways so the house sits in the middle of that area.
+  function frameHouse(dir) {
+    const f = freeView(), tanV = Math.tan(camera.fov * Math.PI / 360), tanH = tanV * f.aspect, v = new THREE.Vector3();
+    const ox = world.position.x, oz = world.position.z;
+    controls.target.set(0, 0, 0);
+    let dist = span, midX = 0;
+    for (let pass = 0; pass < 4; pass++) {       // perspective: each pass corrects the distance of the one before
+      camera.position.copy(dir).setLength(dist);
+      camera.lookAt(controls.target);
+      camera.updateMatrixWorld();
+      let need = 0, lo = Infinity, hi = -Infinity;
+      for (const x of [X0 + ox, X1 + ox]) for (const z of [Z0 + oz, Z1 + oz]) for (const y of [0, 3.4]) {
+        v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+        need = Math.max(need, Math.abs(v.y / v.z) / tanV);
+        lo = Math.min(lo, v.x / -v.z); hi = Math.max(hi, v.x / -v.z);
+      }
+      midX = (lo + hi) / 2;
+      dist *= Math.max(need, (hi - lo) / 2 / tanH) * 1.12;   // 12 % of air around it
+    }
+    camera.position.copy(dir).setLength(dist);
+    // the bbox's middle (seen at an angle it is not the target) goes to the centre of the free area
+    const side = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar((midX - f.left / f.w * tanV * camera.aspect) * dist);
+    camera.position.add(side);
+    controls.target.add(side);
+    controls.update();
+  }
   function view(kind) {
     cancelFocusAnim();
-    controls.target.set(0, 0, 0);
-    if (kind === 'top') {
-      setNavMode('orbit', false);
-      camera.position.set(0, span * 1.5 * portraitFit((X1 - X0) / span), 0.01);
-      controls.update();
+    if (kind !== 'eye') {
+      setNavMode('orbit', false);               // first: leaving 1ª Persona re-aims the target 2.5 m ahead of the walker
+      frameHouse(kind === 'top' ? new THREE.Vector3(0, 1, 0.0003) : new THREE.Vector3(-0.6, 0.55, 0.72));
       render();
-    } else if (kind === 'eye') {                // standing on the entrance street at the driveway, eye height 1.65 m in 1ª Persona
+    } else {                // standing on the entrance street at the driveway, eye height 1.65 m in 1ª Persona
       const x = (DRIVE.x0 + DRIVE.x1) / 2, z = DRIVE.kerb(x) + 5;
       controls.target.set(x + world.position.x, 1.2, DRIVE.z0 + world.position.z);
       camera.position.set(x + world.position.x, groundAt(x, z) + 1.65, z + world.position.z);
       setNavMode('fp', false);
       syncFpAnglesFromLook();
       applyFpCamera();
-    } else {
-      setNavMode('orbit', false);
-      camera.position.set(-span * 0.6, span * 0.55, span * 0.72).multiplyScalar(portraitFit());
-      controls.update();
-      render();
     }
     save();
   }

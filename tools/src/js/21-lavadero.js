@@ -2,7 +2,7 @@
     // 4J. LAVADERO — DISEÑO INTEGRAL DE GUARDADO, PARED HÚMEDA Y ZONA TENDER DOBLE (3,80 × 2,48 m · 9,4 m² · h = 2,60 m)
     // Puerta P2 Este (z 19.608..20.308, abre adentro contra muro Sur hasta x 11.58) · Ventana V2 Norte (x 8.733..9.983, y 1.25..2.05)
     // Pared Sur (compartida con Cocina) = pared húmeda continua 2,96 m (pileta + cajonera + lavarropas Inverter 10 kg + canastos + alacenas + barral)
-    // Pared Norte (tramo Este libre de V2) = placard piso-techo 2,14 × 0,55 × 2,60 m (módulo técnico de la caldera dual 1,52 m + escobero/blancos varillado)
+    // Pared Norte (tramo Este libre de V2) = placard piso-techo 2,14 × 0,55 × 2,60 m (módulo técnico de la caldera y el termotanque 1,52 m + escobero/blancos varillado)
     // Sector Noroeste bajo V2 = zona dedicada de tender doble (techo retráctil con poleas + pie plegable de diseño) + radiador secarropa pared Oeste
     {
       const Z = ZONES.lavadero;
@@ -245,25 +245,28 @@
         w: 2.14, h: H, d: 0.55, y0: 0.01, y1: H,
         notes: [
           'Módulo Derecho (62 cm): puerta piso-techo en nogal varillado (continuidad con Dormitorio/Oficina): escobero, tender plegado, blancos y stock',
-          'Los módulos Izquierdo y Central (1,52 m) pasan a ser el módulo técnico de la caldera eléctrica dual (ver su ficha)',
+          'Los módulos Izquierdo y Central (1,52 m) pasan a ser el módulo técnico de la caldera eléctrica y el termotanque (ver su ficha)',
           'Profundidad 55 cm: deja 1,25 m de pasillo libre frente a la mesada Sur y 1,21 m libres de ingreso desde puerta P2'
         ]
       });
       // Matte-black recessed plinth
       block(northWardG, lvBlackMat, [10.10, 17.846, 2.14, 0.51, 0.012, 0.080], 0.5);
-      // Left + center bays (x 10.10..11.62) = TECHNICAL MODULE of the dual electric boiler (radiant floor + ACS) behind louvered
-      // walnut doors. No combustion: the louvers only vent the standby heat of the tank, boiler and controls. The equipment itself
-      // is drawn in the water plan (Losa radiante / Agua caliente layers): 150 L indirect tank on the floor of the left bay,
-      // wall-hung boiler at the top of the center bay over the three radiant manifolds.
-      const techG = new THREE.Group();
+      // Left + center bays (x 10.10..11.62) = TECHNICAL MODULE of the quoted electric boiler (radiant floor) and electric water
+      // heater behind louvered walnut doors. No combustion: the louvers only vent the standby heat of the heater, boiler and
+      // controls. The equipment itself is drawn in the water plan (Losa radiante / Agua caliente layers) with the makers'
+      // sizes from heatEquip() (32-hvac.js): water heater hung in the left bay, boiler at the top of the center bay over
+      // the three radiant manifolds.
+      const techG = new THREE.Group(), eq = heatEquip();
+      const m2 = v => v.toFixed(2).replace('.', ',');
       tagInfo(techG, {
-        name: 'Módulo Técnico de Caldera Eléctrica Dual + Interacumulador 150 L + Colectores (1,52 m)', cat: 'Climatización · Lavadero',
+        name: `Módulo Técnico: Caldera Eléctrica ${eq.boiler.kw} kW + Termotanque ${eq.dhw.nominalL} L + Colectores (1,52 m)`, cat: 'Climatización · Lavadero',
         w: 1.52, h: H, d: 0.55, y0: 0.08, y1: H,
         notes: [
           'Reemplaza el escobero y el nicho LED del placard: es el único tramo de pared del Lavadero sin aberturas ni muebles fijos (Oeste: tender + secarropa · Sur: mesada + lavarropas · Este: TP + puerta P2)',
-          'Módulo Izquierdo (62 cm): interacumulador de ACS 150 L de pie (Ø ≈ 0,52 m), vasos de expansión de calefacción 12 L y de ACS 8 L arriba',
-          'Módulo Central (90 cm): caldera eléctrica colgada arriba (≈ +1,40 a +2,10 m) y los 3 colectores de la losa radiante abajo (M1 +1,20 · M2 +0,80 · M3 quincho +0,40 m) con sus cabezales termoeléctricos',
-          'Puertas de celosía en nogal: ventilan y se abren enteras (frente libre 1,25 m hasta la mesada) para el service · 22 cm a cada lado de la caldera dentro del módulo, verificar con el manual del modelo elegido'
+          'Equipos del presupuesto del instalador (nada comprado todavía, a confirmar): se ven con sus medidas en el plano sanitario, capas «Agua caliente» y «Losa radiante»',
+          `Módulo Izquierdo (62 cm): termotanque eléctrico ${eq.dhw.name} colgado en vertical (${m2(eq.dhw.w)} × ${m2(eq.dhw.d)} × ${m2(eq.dhw.h)} m, ${eq.dhw.nominalL} L nominales): entra con ${Math.round((0.62 - 0.036 - eq.dhw.w) / 2 * 100)} cm de cada lado, justo · arriba queda lugar para un vaso de expansión adicional si el instalador lo pide`,
+          `Módulo Central (90 cm): caldera eléctrica ${eq.boiler.name} colgada arriba (${m2(eq.boiler.w)} × ${m2(eq.boiler.d)} × ${m2(eq.boiler.h)} m, de +1,40 a +${m2(1.40 + eq.boiler.h)} m) y los 3 colectores de la losa radiante abajo (M1 +1,20 · M2 +0,80 · M3 quincho +0,40 m) con sus cabezales termoeléctricos`,
+          `Puertas de celosía en nogal: ventilan y se abren enteras (frente libre 1,25 m hasta la mesada) para el service · ${Math.round((0.90 - 0.018 - eq.boiler.w) / 2 * 100)} cm a cada lado de la caldera dentro del módulo, verificar con el manual`
         ]
       });
       block(techG, lvWalnutDkMat, [10.10, 17.846, 1.52, 0.500, 0.080, H - 0.004], 0.8);   // carcass

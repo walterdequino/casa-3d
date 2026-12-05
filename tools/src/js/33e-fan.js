@@ -16,12 +16,12 @@
         'Luz Desing LDV34400-N «Alisio» negro: Ø 132 cm (52") · motor DC 40 W · 220–240 V · 6 kg · apto galería semicubierta',
         '6 velocidades (≈ 240 rpm máx.) · control remoto con soporte amurado junto a la llave del Quincho · temporizador 1/2/4 h · ≈ 50 dB',
         'Instalación: boca de techo con caja octogonal reforzada y gancho (circuito C3) · corte de fase en el 4º módulo de la llave IP55 del Quincho (junto a PV1)',
-        'Caudal ≈ 7.000–9.000 m³/h en velocidad máxima (respuesta de Luz Desing en su tienda)',
+        'Caudal ≈ 7.000–9.000 m³/h en velocidad máxima (dato del vendedor, respuesta de Luz Desing en su tienda: sin ensayo, tomado como supuesto)',
         'Modo invierno: invierte el giro a baja velocidad y baja el aire tibio del cielorraso sin corriente directa',
         'Aspas a +2,31 m (25 cm bajo el cielorraso) · centrado entre isla y mesa (x 15,55 · z 23,66) · libre de colgantes, spots y faja de madera',
-        'No enfría el aire: baja la temperatura que se siente. Con 31 °C y 45 % HR, sentado y con ropa de verano (ASHRAE 55, SET): −3,4 °C a 0,8 m/s · −3,7 °C a 1,0 m/s · −4,0 °C a 1,2 m/s · cerca de 35 °C el efecto cae: el aire ya casi no le saca calor a la piel',
+        'No enfría el aire: baja la temperatura que se siente. Con 31 °C y 45 % HR, sentado y con ropa de verano (estimación con el método SET de ASHRAE 55, sacada de la herramienta CBE y no recalculada en el visor): −3,4 °C a 0,8 m/s · −3,7 °C a 1,0 m/s · −4,0 °C a 1,2 m/s · cerca de 35 °C el efecto cae: el aire ya casi no le saca calor a la piel',
         'Más de 0,8 m/s pide control a mano de los ocupantes (ASHRAE 55): el remoto lo cumple',
-        'Flujo 3D: columna que baja y se abre a ras del piso; color según velocidad (verde agua < 0,5 m/s · celeste ≈ 1 m/s · azul/violeta > 1,5 m/s)',
+        'Flujo 3D (ilustrativo, velocidades supuestas): columna que baja y se abre a ras del piso; color según velocidad (verde agua < 0,5 m/s · celeste ≈ 1 m/s · azul/violeta > 1,5 m/s)',
         'Fuentes: luzdesing.com.ar (LDV34400-N) · ASHRAE 55-2020 §5.3.3 · CBE Thermal Comfort Tool (comfort.cbe.berkeley.edu)'
       ]
     });

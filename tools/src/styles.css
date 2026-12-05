@@ -169,13 +169,14 @@
   .hint { margin: 12px 0 0; font-size: 12px; color: #55606a; }
   #error { position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content; max-width: 80vw; padding: 16px 20px; background: #fff; border-radius: 10px; color: #8a1f11; }
   /* No WebGL: the controls would not answer, so only the message stays, with the renders that need no 3D */
-  body.no-gl :is(#view, #panel, #panelToggle, #actionDock, #compass) { display: none; }
+  body.no-gl :is(#view, #panel, #panelToggle, #actionDock, #compass, #demoCta, #demoTag) { display: none; }
   #error p { margin: 0 0 8px; }
   #error p:last-child { margin-bottom: 0; }
   #error p + p { color: #2d3840; }
   #error a { color: #1e4d68; font-weight: 650; }
-  .err-renders { display: flex; gap: 8px; max-width: min(80vw, 720px); margin-bottom: 8px; overflow-x: auto; }
-  .err-renders img { display: block; height: 110px; border-radius: 8px; }
+  #error { max-height: 90dvh; overflow-y: auto; box-sizing: border-box; }
+  .err-renders { display: flex; flex-wrap: wrap; gap: 8px; max-width: min(80vw, 720px); margin-bottom: 8px; }   /* whole pictures, never one cut at the edge */
+  .err-renders img { display: block; height: 96px; border-radius: 8px; }
 
 /* ---- Live HVAC Airflow & Thermal Heatmap Simulation UI ---- */
 #hvacHud {
@@ -392,7 +393,8 @@
 
 .hv-kpis {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: 5px;
   margin-top: 8px;
 }
@@ -446,14 +448,14 @@
 .hv-dot.cold { background: #2563eb; }
 
   /* ---- Plan HUD cards: electrical, network / Wi-Fi, sanitary and solar share one look ---- */
-  #elecHud, #redHud, #aguaHud, #solarHud {
+  #elecHud, #redHud, #aguaHud, #solarHud, #recsHud {
     position: fixed; top: 90px; right: 12px; width: 282px; max-width: calc(100vw - 24px);
     max-height: calc(100dvh - 156px); overflow: auto; box-sizing: border-box; z-index: 22;   /* bottom clear of the dock, like #hvacHud */
     background: rgb(255 255 255 / .94); color: #1d2327; border: 1px solid #b8c6d0; border-radius: 10px;
     padding: 10px 12px; box-shadow: 0 8px 26px rgb(15 28 38 / .18); backdrop-filter: blur(8px);
     font-size: 12px; line-height: 1.38;
   }
-  :is(#elecHud, #redHud, #aguaHud, #solarHud)[hidden] { display: none; }
+  :is(#elecHud, #redHud, #aguaHud, #solarHud, #recsHud)[hidden] { display: none; }
 
   .eh-head {
     display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
@@ -871,7 +873,7 @@
   }
   .hv-vane:hover { background: #e8f1f7; }
 
-  @media (max-width: 900px) {                    /* the eight buttons need about 880 px: a portrait tablet scrolls too */
+  @media (max-width: 1060px) {                   /* the nine buttons need about 1040 px: a portrait tablet scrolls too */
     #actionDock { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
     #actionDock::-webkit-scrollbar { display: none; }
   }
@@ -881,7 +883,8 @@
     #actionDock { bottom: 10px; padding: 5px 6px; gap: 4px; }
     #actionDock button { padding: 6px 9px; font-size: 11px; }
     #navBadge { bottom: 58px; font-size: 11px; left: 0; right: 0; margin-inline: auto; width: fit-content; transform: none; white-space: normal; text-align: center; border-radius: 14px; }
-    :is(#hvacHud, #elecHud, #redHud, #aguaHud, #solarHud) { top: auto; bottom: 62px; width: calc(100vw - 24px); max-height: 48dvh; }
+    :is(#hvacHud, #elecHud, #redHud, #aguaHud, #solarHud, #recsHud) { top: auto; bottom: 62px; width: calc(100vw - 24px); max-height: 48dvh; }
+    #recsHud { max-height: 62dvh; }                /* a list to read, with no plan behind it to keep in view */
     #inspector { bottom: 62px; max-height: calc(100dvh - 76px); }
     /* HUD bottom sheet open: the card takes the band above it (sheet top = 52dvh - 62px, 8 px gap) */
     body:has(#hvacHud:not([hidden]), #elecHud:not([hidden]), #redHud:not([hidden]), #aguaHud:not([hidden]), #solarHud:not([hidden])) #inspector { top: 88px; bottom: auto; max-height: calc(52dvh - 158px); }
@@ -956,6 +959,31 @@
   .sl-chart rect:hover { opacity: .8; }
   .sl-notes { margin: 6px 0 0; padding-left: 16px; font-size: 10.5px; color: #33454f; display: grid; gap: 4px; }
 
+  /* ---- "Recomendaciones" panel (33g-recs.js): a wider plan-HUD card with the list grouped by area ---- */
+  @media (min-width: 721px) { #recsHud { width: 348px; } }
+  #recsHud h3:focus-visible { outline: 2px solid #1e5c7a; outline-offset: 2px; border-radius: 3px; }
+  .rc-area h4 { margin: 10px 0 4px; font-size: 10.5px; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; color: #3d5262; }
+  .rc-area ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .rc-item { padding: 7px 8px 8px; border-radius: 8px; background: #f6f9fb; border: 1px solid #dbe5ec; border-left: 4px solid #8fa3b1; }
+  .rc-item p { margin: 4px 0 0; font-size: 11px; line-height: 1.4; color: #33454f; }
+  .rc-item .rc-what { font-size: 12px; font-weight: 600; color: #14242e; }
+  .rc-sev { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 9.8px; font-weight: 750; letter-spacing: .03em; text-transform: uppercase; background: #e3eaef; color: #33454f; }
+  .rc-ya { border-left-color: #c62828; background: #fdf3f2; border-color: #f0cfcb #f0cfcb #f0cfcb #c62828; }
+  .rc-ya .rc-sev { background: #c62828; color: #fff; }
+  .rc-rev { border-left-color: #c77700; }
+  .rc-rev .rc-sev { background: #fbe7c2; color: #6a4100; }
+  .rc-item button {
+    margin-top: 6px; padding: 5px 10px; min-height: 28px; font: inherit; font-size: 11px; font-weight: 650; border-radius: 6px;
+    border: 1px solid #b9cbd8; background: #fff; color: #17384d; cursor: pointer;
+  }
+  .rc-item button:hover { background: #e2eef5; }
+  #actionDock #btnRecs:hover { background: rgb(196 140 20 / .42); border-color: rgb(245 200 100 / .45); }
+  #actionDock #btnRecs.on { background: linear-gradient(135deg, #b7791f, #8f5d14); border-color: #f2c66d; box-shadow: 0 0 14px rgb(183 121 31 / .45); }
+  .rc-count { min-width: 18px; padding: 0 5px; border-radius: 999px; background: rgb(255 255 255 / .22); font-size: 10.5px; font-weight: 750; text-align: center; font-variant-numeric: tabular-nums; }
+  .rc-count.ya { background: #d43b30; color: #fff; }
+  .rc-count:empty { display: none; }
+  @media (max-width: 720px) { .rc-item button { min-height: 36px; } }
+
   /* ---- "¿Qué incluye?": link row under the menu header to the service page (servicio.html) ---- */
   .st-about {
     flex: none; display: flex; align-items: center; gap: 6px; width: 100%; margin: 0; padding: 7px 12px; box-sizing: border-box;
@@ -1023,4 +1051,75 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
     .load-spinner { display: none; }           /* the bar under it still shows the progress */
+  }
+
+  /* ---- A door's part of the inspector card (29b-doors.js): open / close, hinge side, clashes ---- */
+  .ins-door { margin-top: 8px; padding: 8px 9px; border: 1px solid #cfe0ea; border-radius: 7px; background: #f3f8fb; font-size: 12px; line-height: 1.4; color: #22313b; }
+  .ins-door[hidden] { display: none; }
+  .ins-door p { margin: 5px 0 0; }
+  .ins-door .ins-door-name { margin: 0; font-weight: 700; color: #14222c; }
+  .ins-door-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .ins-door-row button { flex: 1 1 auto; min-height: 30px; padding: 5px 9px; border-radius: 7px; border: 1px solid #c2d2dd; background: #fff; color: #1d3443; font-size: 11.5px; font-weight: 600; }
+  .ins-door-row button:hover { background: #e8f1f7; }
+  .ins-door-row button.primary { background: #2f6f8f; border-color: #255b76; color: #fff; font-size: 12.5px; }
+  .ins-door-row button.primary:hover { background: #3a7fa1; }
+  .ins-door .ins-door-warn { color: #7a4a05; }
+  .ins-door .ins-door-ok { color: #17603a; font-weight: 600; }
+  .ins-door .ins-door-clash { padding: 4px 7px; border-radius: 6px; background: #fdecea; border: 1px solid #f2b8b1; color: #8a1f11; font-weight: 600; }
+  .ins-door .ins-door-foot { font-size: 10.5px; color: #5b6a76; }
+
+  /* ---- Each device reads its own gestures (Guía tab, 1ª Persona badge) ---- */
+  @media (pointer: coarse) { .kbd-only { display: none !important; } }
+  @media not (pointer: coarse) { .touch-only { display: none !important; } }
+
+  /* ---- Demo: "Casa de ejemplo" under the menu button while the menu is folded (open, its subtitle says it) ---- */
+  #demoTag {
+    position: fixed; top: 50px; left: 16px; z-index: 19; pointer-events: none; padding: 2px 9px; border-radius: 999px;
+    background: rgb(18 28 36 / .72); color: #e8f0f5; font-size: 11px; font-weight: 650; letter-spacing: .01em;
+  }
+  #panel:not(.collapsed) ~ #demoTag { display: none; }
+
+  /* ---- Phones ---- */
+  #actionDock.more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
+  @media (max-width: 720px) {
+    .pt-name { display: none; }                  /* "☰ Menú": room for the demo's button beside it */
+  }
+  @media (max-width: 360px) {
+    #demoCta { right: 78px; padding: 6px 9px; font-size: 11px; }
+  }
+  /* Gallery: the picture is what matters. Portrait: full screen, rooms in one row that scrolls, picture at full width.
+     Landscape phone: picture at full height, controls in a column beside it. Touching the picture (.full) leaves it alone. */
+  .rm-stage img { cursor: zoom-in; }
+  .rm-box.full { position: fixed; inset: 0; width: auto; max-height: none; border-radius: 0; border: 0; }
+  .rm-box.full :is(.rm-top, .rm-foot, .rm-nav) { display: none; }
+  .rm-box.full .rm-stage { overflow: auto; justify-content: safe center; }
+  .rm-box.full .rm-stage img { width: auto; height: 100dvh; max-height: none; max-width: none; flex: none; object-fit: cover; cursor: zoom-out; }
+  @media (max-width: 720px), (max-height: 480px) {
+    #renderModal { padding: 0; }
+    .rm-box { width: 100%; height: 100dvh; max-height: none; border-radius: 0; border: 0; }
+    .rm-top { flex-wrap: nowrap; padding: 6px 8px; gap: 6px; }
+    .rm-tabs, .rm-variants { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .rm-tabs { flex: 1; min-width: 0; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding-right: 22px; }
+    .rm-tabs button, .rm-variants button { flex: none; white-space: nowrap; }
+    .rm-stage img { width: 100%; max-height: 100%; }
+    .rm-nav { top: auto; bottom: 10px; transform: none; }
+    .rm-foot { padding: 8px 10px; }
+  }
+  @media (max-width: 720px) and (orientation: portrait) {
+    .rm-top { flex-wrap: wrap; }
+    .rm-tabs { flex: 1 1 100%; order: 1; }
+    .rm-variants { order: 2; flex: 1; min-width: 0; }
+    .rm-actions { order: 3; }
+    .rm-jump { font-size: 11.5px; padding: 6px 9px; }
+  }
+  @media (max-height: 480px) and (orientation: landscape) {
+    .rm-box { display: grid; grid-template-columns: minmax(0, 1fr) 190px; grid-template-rows: minmax(0, 1fr) auto; }
+    .rm-stage { grid-row: 1 / 3; }
+    .rm-stage img { width: auto; max-width: 100%; height: 100%; max-height: 100dvh; }
+    .rm-top { flex-direction: column; align-items: stretch; overflow-y: auto; border-bottom: 0; border-left: 1px solid rgb(255 255 255 / .10); }
+    .rm-tabs { flex: none; flex-wrap: wrap; -webkit-mask-image: none; mask-image: none; padding-right: 0; }
+    .rm-variants { flex-wrap: wrap; }
+    .rm-actions { justify-content: space-between; order: -1; }
+    .rm-foot { border-left: 1px solid rgb(255 255 255 / .10); flex-direction: column; gap: 2px; }
+    .rm-foot span { display: none; }             /* the title stays; the description needs the width the picture has */
   }
