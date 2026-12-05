@@ -6,7 +6,6 @@
   // badges are invisible boxes (material.visible = false: raycast, no draw call). Room filter / cistern option rebuild it.
   const aguaPlan = (() => {
     const btn = $('btnAguaPlan'), hud = $('aguaHud');
-    if (!btn || !hud) return { setActive() {}, isActive: () => false };
     const ox = world.position.x, oz = world.position.z;
     const NPT = S.floor;                                  // m a.s.l. of the floor: model.py derives it from corte a-a (estimate)
     const g = (x, z) => groundAt(x, z);
@@ -428,10 +427,20 @@
         sym('plu', 'BP', room, x, z, gr, bp.y, card(`Bajada pluvial ${bp.id.toUpperCase()} · ${bp.roof}`, 0.11, 0.11, gr, bp.y, [
           `Caño PVC Ø 110 (Ø interior ≥ 0,10 m) desde la canaleta (${sg(bp.y)} m) hasta una boca de desagüe al pie (${sg(gr)} m)`,
           `Cubierta servida ≈ ${bp.area} m² de chapa con caída de 3° al Este (modelo del constructor) · el Código pide una bajada cada 80 m²` + (bp.id === 'bp4' ? ' · canaleta de valle tipo cajón donde la chapa del ala social muere contra la del ala Norte' : ''),
-          'PENDIENTE: la canaleta cajón queda detrás de la carga; si la bajada se tapa con hojas, el agua entra a la casa → desborde de emergencia (gárgola a través de la carga, más baja que el borde interior de la canaleta) y verificación con la lluvia de diseño de Córdoba',
+          'La canaleta cajón queda detrás de la carga; si la bajada se tapa con hojas, el agua entra a la casa → desborde de emergencia al lado (símbolo DE, propuesta) · PENDIENTE: verificación de canaleta, bajada y desborde con la lluvia de diseño de Córdoba',
           'Nunca se conecta a la cloaca (Código de Edificación 18.5.1.4): va por cañería pluvial enterrada al cordón cuneta de la calle Norte (la de frente está ~2,9 m más alta)',
           ...(bp.note ? [bp.note] : [])]),
           b => solid(b, unitBox, x, gr + 0.10, z, 0.25, 0.2, 0.25, 0x15803d, 1));
+        // Emergency overflow (PROPOSAL): a spout through the parapet at the gutter's outlet end, 0,30 m past the downpipe
+        // along the gutter's last stretch. Symbol only: no run, so the pipe totals do not change. Its section is not sized.
+        const gv = GUTTERS.flatMap(gt => gt.pts).filter(q => Math.hypot(q[0] - x, q[1] - z) > 0.01)
+          .reduce((a, q) => (Math.hypot(q[0] - x, q[1] - z) < Math.hypot(a[0] - x, a[1] - z) ? q : a));
+        const gl = Math.hypot(x - gv[0], z - gv[1]), ex = x + 0.30 * (x - gv[0]) / gl, ez = z + 0.30 * (z - gv[1]) / gl;
+        sym('plu', 'DE', room, ex, ez, bp.y - 0.05, bp.y + 0.05, card(`Desborde de emergencia ${bp.id.toUpperCase()} (propuesta) · ${bp.roof}`, 0.10, 0.30, bp.y - 0.05, bp.y + 0.05, [
+          'Gárgola o caño corto que atraviesa la carga en el extremo de la canaleta cajón, con su boca más baja que el borde interior de la canaleta: si la bajada se tapa con hojas, el agua sale a la vista por la fachada en vez de entrar a la casa',
+          'PROPUESTA sin dimensionar: la sección y la altura exacta salen del cálculo con la lluvia de diseño de Córdoba, todavía pendiente · ubicación a ajustar en obra con el zinguero',
+          'Que descargue lejos de aberturas y de la vereda perimetral; que se vea desde abajo es a propósito: avisa que la bajada está tapada']),
+          b => solid(b, unitBox, ex, bp.y, ez, 0.12, 0.10, 0.12, 0xf59e0b, 1));
       }
       run('plu', 110, 'cochera', [[13.66, 31.92, -0.15], [19.55, 31.92, -0.25], [19.80, 31.92, g(19.80, 31.92) - 0.40]], { name: 'Rejilla lineal' });
       sym('plu', 'RL', 'cochera', 16.6, 31.92, -0.15, 0, card('Rejilla lineal de la Cochera (agua de la rampa)', 5.9, 0.12, -0.15, 0, [
@@ -770,9 +779,9 @@
         ['Agua fría / caliente', `${Math.round(m('fria'))} m / ${Math.round(m('cal'))} m (incl. bajadas en muros) · acometida ${num(net.acomLen)} m`],
         ['Cloaca', `${Math.round(m('clo'))} m: Ø110 ${cloD(110)} m · Ø63 ${cloD(63)} m · Ø50 ${cloD(50)} m · Ø40 ${cloD(40)} m · pendiente interior 2 %`],
         ['Cámaras y piletas', `${nCI} CI · ${nRecv('PPC')} PPC · ${nRecv('PPA')} PPA · ${nRecv('BA')} BA · ${nRecv('CC')} caño cámara · ${cnt('ven')} ventilaciones`],
-        ['Pluvial', `${cnt('plu', 'BP')} bajadas Ø110 · canaletas ${Math.round(runs.filter(r => r.gutter).reduce((s, r) => s + runLen(r.p), 0))} m · ${Math.round(m('plu'))} m de caños a cordón Norte · PENDIENTE: dimensionado solo con la regla de una bajada cada 80 m²; falta el cálculo con la lluvia de diseño de Córdoba y un desborde de emergencia (gárgola a través de la carga) en cada canaleta cajón`],
+        ['Pluvial', `${cnt('plu', 'BP')} bajadas Ø110 · canaletas ${Math.round(runs.filter(r => r.gutter).reduce((s, r) => s + runLen(r.p), 0))} m · ${Math.round(m('plu'))} m de caños a cordón Norte · ${cnt('plu', 'DE')} desbordes de emergencia propuestos (DE: gárgola a través de la carga junto a cada bajada) · PENDIENTE: dimensionado solo con la regla de una bajada cada 80 m²; falta el cálculo de canaletas, bajadas y desbordes con la lluvia de diseño de Córdoba`],
         ['Gravedad cloaca', `Calle de frente: NO (el colector necesitaría ${num(needDepth)} m de tapada; lo usual es 1,2–2,5 m) → cámara de bombeo · Calle Norte (fondo): SÍ, salida ${sg(net.yE)} m vs cordón ≈ ${sg(gN)} m, si hay colector ahí`],
-        ...(net.rad ? [['Losa radiante', `${net.rad.circ.length} circuitos · ${Math.round(net.rad.pipe)} m de PE-RT 16×2 · colectores M1 (${net.rad.M1.length} vías)${net.rad.M3.length ? `, M2 (${net.rad.M2.length}) y M3 quincho (${net.rad.M3.length})` : ` y M2 (${net.rad.M2.length})`} en el placard técnico del Lavadero · circuito más largo ${Math.round(net.rad.maxL)} m · máx. ${net.rad.maxDp.toFixed(1).replace('.', ',')} kPa${net.rad.maxDp > 25 ? ' (revisar: > 25 kPa)' : ''} · ${rd.ins ? 'EPS 50 mm' : 'sin EPS (no cumple EN 1264-4)'} + film + contrapiso ≥ 45 mm sobre caño`],
+        ...(net.rad ? [['Losa radiante', `${net.rad.circ.length} circuitos · ${Math.round(net.rad.pipe).toLocaleString('es-AR')} m de PE-RT 16×2 · colectores M1 (${net.rad.M1.length} vías)${net.rad.M3.length ? `, M2 (${net.rad.M2.length}) y M3 quincho (${net.rad.M3.length})` : ` y M2 (${net.rad.M2.length})`} en el placard técnico del Lavadero · circuito más largo ${Math.round(net.rad.maxL)} m · máx. ${net.rad.maxDp.toFixed(1).replace('.', ',')} kPa${net.rad.maxDp > 25 ? ' (revisar: > 25 kPa)' : ''} · ${rd.ins ? 'EPS 50 mm' : 'sin EPS (no cumple EN 1264-4)'} + film + contrapiso ≥ 45 mm sobre caño`],
           ['Caldera dual', `Eléctrica ${rd.boiler} kW trifásica + interacumulador 150 L en el Lavadero · la casa pide ${num(rd.house)} kW a −5,5 °C (el quincho solo con la casa satisfecha) · ida ${rd.supply} °C · PENDIENTE: verificar la bomba circuladora con la ficha de la caldera elegida (circuito más exigente ${net.rad.maxDp.toFixed(1).replace('.', ',')} kPa + colector y válvulas)`]] : []),
         ['Supuestos', 'Medidor: caja municipal junto al pilar de luz (fotos) · chapa 3° al Este (modelo del constructor) · caldera eléctrica dual + interacumulador 150 L · colector cloacal en la calle Norte, a confirmar con la Municipalidad · NPT = ' + abs(0) + ' m s.n.m. (estimado del corte a-a)'],
         ['Normas', 'Guía de Instalaciones Sanitarias 2023 (actualiza OSN) · Código de Edificación VCP cap. 18 · IRAM 13470/71/72 (PP-R) · IRAM 13476 (PP cloacal)'],

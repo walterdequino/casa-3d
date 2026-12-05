@@ -182,8 +182,12 @@
     labelKey = key;
     _lr.setFromMatrixColumn(camera.matrixWorld, 0); _lu.setFromMatrixColumn(camera.matrixWorld, 1);
     live.sort((a, b) => b.prio - a.prio);                // stable: same priority keeps the source order
+    // 1ª Persona inside a room: the room tags are drawn over everything, so the other rooms' names would float on the
+    // walls in front of the visitor. They come back in the open and in orbit. cameraRoom(): 27-lighting-apply.js.
+    const indoors = navMode === 'fp' && !!cameraRoom();
     const placed = [];
     for (const it of live) {
+      if (it.roomTag && indoors) { if (!it.hidden) { it.hidden = true; it.show(false); } continue; }
       if (it.fit) it.fit();
       it.corners(_lq, _lr, _lu);
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, front = true;
@@ -202,7 +206,7 @@
     }
   }
   {
-    const rooms = roomTags.children.map(sp => spriteLabel(sp)), openings = tags.children.map(sp => spriteLabel(sp));
+    const rooms = roomTags.children.map(sp => Object.assign(spriteLabel(sp), { roomTag: true })), openings = tags.children.map(sp => spriteLabel(sp));
     labelSources.push(() => rooms, () => openings);
   }
   // Badges that share one plan height are spread apart in plan once, when they are built: the projection of coplanar

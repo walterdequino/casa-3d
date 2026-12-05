@@ -6,9 +6,6 @@
   const hvacSim = (() => {
     const btnToggle = $('btnHvacSim');
     const hud = $('hvacHud');
-    if (!btnToggle || !hud) {
-      return { setActive() {}, isActive: () => false, recompute() {}, setMode() {} };
-    }
 
     // ---- 1. Exact 4 Split Inverter Wall Units & Interior Room Metadata ----
     const INT_ROOMS = ROOM_BOUNDS.filter(r => r.sec === 'Interior');
@@ -1127,7 +1124,17 @@
       badgeGroup.add(sp);
       roomBadges[rm.key] = { sp, c: bc, g: bg, tex: bTex, lastTxt: '' };
     }
-    { const items = BADGE_ROOMS.map(rm => spriteLabel(roomBadges[rm.key].sp)); labelSources.push(() => items); }
+    // Readable from the opening distance: never under BADGE_PX tall on screen (name of about 8 px). The declutter pass
+    // (05-rooms-tags.js) sizes each badge for the camera and then hides the ones that would overlap.
+    const BADGE_PX = 30, _bp = new THREE.Vector3();
+    const fitBadge = sp => {
+      const depth = -_bp.setFromMatrixPosition(sp.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z;
+      if (depth <= camera.near) return;
+      const h = Math.max(0.50, BADGE_PX * 2 * Math.tan(camera.fov * Math.PI / 360) * depth / canvas.clientHeight);
+      sp.scale.set(h * 3.04, h, 1);
+      sp.updateMatrixWorld();
+    };
+    { const items = BADGE_ROOMS.map(rm => Object.assign(spriteLabel(roomBadges[rm.key].sp), { fit: () => fitBadge(roomBadges[rm.key].sp) })); labelSources.push(() => items); }
 
     function updateRoomBadges() {
       const roofOn = $('roof') && $('roof').checked;

@@ -41,7 +41,41 @@
     if (box.isEmpty()) box.setFromObject(root);
     return box;
   }
-  function showInspector(targetObj, info, forceOpen = false) {
+  // ---- A room's card lists what stands in it: every tagged element drawn right now whose centre falls inside the room.
+  // Buttons, so the cards of furniture, openings and plan symbols can be reached without clicking on the 3D view. ----
+  const itemCentre = new WeakMap();              // the scene is static: one box per element, on first use
+  function roomItems(r) {
+    const out = [], ox = world.position.x, oz = world.position.z;
+    (function walk(o) {
+      if (!o.visible || o.userData.noPick) return;
+      const info = o.userData.info;
+      if (info && !info.isRoom && info.name) {
+        let c = itemCentre.get(o);
+        if (!c) itemCentre.set(o, c = computeWorldBox(o).getCenter(new THREE.Vector3()));
+        if (c.x - ox > r.x0 && c.x - ox < r.x1 && c.z - oz > r.z0 && c.z - oz < r.z1 && c.y > -0.5 && c.y < r.h + 0.6) out.push(o);
+        return;                                  // an element's parts are not listed apart
+      }
+      for (const ch of o.children) walk(ch);
+    })(world);
+    return out.sort((a, b) => a.userData.info.name.localeCompare(b.userData.info.name, 'es'));
+  }
+  function listRoomItems(r) {
+    const host = $('insItemList'), items = r ? roomItems(r) : [];
+    host.textContent = '';
+    $('insItems').hidden = !items.length;
+    $('insItemsCnt').textContent = `Elementos de este ambiente (${items.length})`;
+    for (const o of items) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = b.title = o.userData.info.name;
+      b.addEventListener('click', () => {
+        showInspector(o, o.userData.info, true, true);
+        for (const x of host.children) x.classList.toggle('on', x === b);
+      });
+      host.appendChild(b);
+    }
+  }
+  function showInspector(targetObj, info, forceOpen = false, fromList = false) {
     if (!forceOpen && selTarget === targetObj) { clearSelection(); return; }
     if (selHelper) { scene.remove(selHelper); selHelper.geometry.dispose(); selHelper.material.dispose(); selHelper = null; }
     selTarget = targetObj;
@@ -88,6 +122,7 @@
       $('insExtra').textContent = area >= 0.05 ? `Sup. frontal: ${area.toFixed(2).replace('.', ',')} m²` : '';
     }
     syncMeasActive(isRoom ? (info.roomKey || '') : '');
+    if (!fromList) listRoomItems(isRoom && ROOM_BOUNDS.find(r => r.key === info.roomKey));   // picked from the list: the list stays
     const notes = (info && info.notes && info.notes.length) ? info.notes : [`Volumen envolvente: ${(w * h * d).toFixed(3).replace('.', ',')} m³`];
     const meta = $('insMeta');
     meta.innerHTML = '';
@@ -95,6 +130,9 @@
       const div = document.createElement('div');
       div.textContent = '• ' + line;
       meta.appendChild(div);
+    }
+    if (document.querySelector('aside[data-aviso]:not([hidden])')) {   // a card opened over a plan: the shared disclaimer (01-core.js)
+      meta.appendChild(Object.assign(document.createElement('div'), { className: 'ins-aviso', textContent: AVISO.short }));
     }
     $('inspector').hidden = false;
     raisePanel($('inspector'));                // a fresh card opens on top of the menu and the HUDs
@@ -134,6 +172,9 @@
         const pm = roomPickMeshes[r.key];
         if (pm) showInspector(pm, pm.userData.info, true);
       });
+      row.tabIndex = 0;                          // keyboard: Tab reaches the row, Enter or Space opens its card
+      row.setAttribute('role', 'button');
+      row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); row.click(); } });
       row.addEventListener('dblclick', () => {
         activeRoomKey = r.key;
         $('roomJump').value = r.key;

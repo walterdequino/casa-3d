@@ -16,7 +16,9 @@
   };
   const PLAN_ROOM_NAMES = { ...Object.fromEntries(ROOM_BOUNDS.map(r => [r.key, r.name])), oficina1: 'Oficina 1 (Daniela)', exterior: 'Exterior' };
 
-  // One plan overlay at a time: opening one closes the others (each puts back the view it saved)
+  // One plan overlay at a time: opening one closes the others (each puts back the view it saved).
+  // redPlan, aguaPlan and solarPlan are declared in the files after this one (33b-33d): this only runs from a click,
+  // once the whole bundle has been evaluated. Never call it while the modules are still being built.
   function closeOverlays(keep) {
     for (const p of [hvacSim, elecPlan, redPlan, aguaPlan, solarPlan]) if (p !== keep && p.isActive()) p.setActive(false);
   }
@@ -369,11 +371,10 @@
   }
 
   // ============================================================================
-  // ELECTRICAL PLAN (power only): TP, TS, pilar, circuits C1-C16 + CFV, outlets, split feeds, switches, ceiling boxes
+  // ELECTRICAL PLAN (power only): TP, TS, TCC (proposal), pilar, circuits C1-C16 + CFV, outlets, split feeds, switches, ceiling boxes
   // ============================================================================
   const elecPlan = (() => {
     const btn = $('btnElecPlan'), hud = $('elecHud');
-    if (!btn || !hud) return { setActive() {}, isActive: () => false };
 
     // Circuit directory for the TP panelboard summary table. ph: phase, assigned to balance the three and to keep the
     // daytime loads on L1, the single-phase solar inverter's phase. va: design demand. General circuits (gen) by
@@ -433,6 +434,18 @@
         title: `Tablero Principal (TP) · ${TP_MODS} Módulos DIN`,
         spec: `IGA 4P 40A (trifásico 3×380/220 V) · 3× ID 2P 40A/30mA Clase A (uno por fase) + ID 4P 25A/30mA caldera + ID 4P 25A/30mA anafe + ID 2P 25A/30mA bomba + ID 2P 40A/30mA solar · SPD Tipo 2 · ${CIRCUITS.length} circuitos (térmicas bipolares; tetrapolares en caldera y anafe) · relé de prioridad caldera/anafe (propuesta) · ${TP_USED} módulos ocupados + 20 % de reserva · Acometida 4×10 mm² + PAT < 5 Ω`,
         use: 'Centro de distribución en muro Este de Lavadero (eje geométrico de cargas: Cocina, Oficinas, Dormitorio, Living y Cochera, oculto de zona social).'
+      },
+
+      // === TABLERO DE CARGAS CRÍTICAS (TCC): PROPOSAL only. Fed from the inverter's backup output (LOAD); no circuit is
+      // moved to it yet, so CIRCUITS, the phase demand and TP_USED stay as they are. Free stretch of the Lavadero's east
+      // wall between the north cupboard (z 18,40) and the TP (z 18,745). ===
+      {
+        id: 'tcc', room: 'lavadero', cat: 'tablero', code: 'TCC', circ: 'TCC',
+        x: 12.26, z: 18.57, y: 1.55, face: 'west', dx: -0.22, dz: -0.50, size: 0.50,
+        box: [0.25, 0.35, 0.12],
+        title: 'Tablero de Cargas Críticas (TCC) · PROPUESTA sin definir',
+        spec: 'Se alimenta de la salida de respaldo (LOAD) del inversor híbrido · candidatos a pasar del TP al TCC: C6 heladera, C16 tomas de oficinas (rack y router), un circuito de iluminación y C15 bomba de agua · el inversor es monofásico de 5 kW: lo que se conecte no puede superarlo, y ni la caldera trifásica ni el anafe pueden ir acá · cable, térmicas, diferencial y by-pass para mantenimiento del inversor: los define el instalador',
+        use: 'Hoy no existe: todos los circuitos cuelgan del TP y en un corte de luz la casa queda sin energía aunque haya sol y batería · ubicación sugerida junto al TP, en el tramo libre del muro Este del Lavadero · el cuadro de circuitos, la demanda por fase y los módulos del TP no cambian hasta que se decida: esta ficha solo reserva el lugar.'
       },
 
       // === CALDERA ELÉCTRICA DUAL (losa radiante + ACS) — módulo técnico del placard Norte del Lavadero ===

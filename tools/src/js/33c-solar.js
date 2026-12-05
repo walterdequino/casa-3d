@@ -9,7 +9,6 @@
   // (34-startup.js) leaves instanced meshes alone, so the "Paneles solares" switch really hides all of it.
   const solarPlan = (() => {
     const btn = $('btnSolar'), hud = $('solarHud'), show = $('pvShow');
-    if (!btn || !hud || !show) return { setActive() {}, isActive: () => false };
     const ox = world.position.x, oz = world.position.z;
     const fmt = (v, d = 0) => v.toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
     const MES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
@@ -279,7 +278,7 @@
         'Monofásico 5 kW (5,5 kVA) · FV máx. 8 kW · 2 MPPT 150–425 V · eficiencia 97,6 % · IP65 · 26,8 kg',
         'Inyección cero (sin trámite EPEC ni medidor bidireccional): modo «Zero Export To CT» con la pinza CT en la fase de la acometida, en el TP, flecha hacia el inversor · «Solar Sell» apagado · «Zero-export Power» 20–100 W (manual Deye SUN-3.6~10K-SG05LP1-EU, §3.7 y §5.7)',
         'Por qué: sin medidor bidireccional, muchos medidores electrónicos suman como consumo la energía que sale a la red (se cobraría) · con la pinza la casa no exporta y el sobrante con batería llena se pierde (o va al tanque de ACS)',
-        'La protección anti-isla (IEC 62116) sigue activa en cualquier modo: si se corta la red, se separa de ella y solo alimenta su salida de respaldo (LOAD) · en este plano esa salida no tiene nada conectado: todos los circuitos cuelgan del TP, así que en un corte la casa queda sin energía aunque haya sol y batería · para tener respaldo (heladera, router, luces, bomba de agua) falta un tablero de cargas críticas en esa salida: pendiente de definir',
+        'La protección anti-isla (IEC 62116) sigue activa en cualquier modo: si se corta la red, se separa de ella y solo alimenta su salida de respaldo (LOAD) · en este plano esa salida no tiene nada conectado: todos los circuitos cuelgan del TP, así que en un corte la casa queda sin energía aunque haya sol y batería · para tener respaldo (heladera, router, luces, bomba de agua) hace falta un tablero de cargas críticas en esa salida: el plano eléctrico lo dibuja como propuesta (TCC, junto al TP), todavía sin circuitos asignados',
         'Puerto GEN como «Smart Load» (manual §5.10): con la batería llena y sobrante de sol enciende la resistencia de 2 kW del interacumulador de ACS (on/off); un derivador proporcional aprovecha algo más',
         'Suministro trifásico (por la caldera): este Deye es monofásico y compensa solo su fase; para cero inyección en las 3 fases, medidor trifásico CHNT/Eastron por RS485 o un híbrido trifásico (Deye SG04LP3)',
         'Certificado IEC 62109-1/2, IEC 61727, IEC 62116 y VDE-AR-N 4105: si más adelante se tramita Usuario-Generador (Ley 27.424 / Ley 10.604) solo hay que habilitar la venta',
@@ -293,7 +292,7 @@
         'El módulo es IP20 y el manual Deye pide interior, sin sol directo, lejos del calor y ventilado: va en un gabinete metálico con rejillas antilluvia, sobre zócalo, dentro de la casilla · carga 0–55 °C, descarga −20–55 °C',
         'Temperatura: la casilla mira al NO (sol de tarde), pero los listones le dan sombra y el aire circula de abajo hacia arriba: en los picos de verano queda unos grados sobre la sombra (~40 °C, estimado) · en invierno el BMS no carga bajo 0 °C',
         'Seguridad del litio (IRC R328.4 / NFPA 855; AS/NZS 5139): fuera de dormitorios y ambientes habitables, contra un muro incombustible y a ≥ 0,9 m de puertas y ventanas (la V2 del Lavadero queda a ~1,4 m) · nunca en el entretecho, que la chapa negra recalienta',
-        'Uso: carga con el excedente del mediodía y lo devuelve a la noche; reserva 10 % (en un corte solo sirve si se agrega el tablero de cargas críticas)',
+        'Uso: carga con el excedente del mediodía y lo devuelve a la noche; reserva 10 % (en un corte solo sirve si se concreta el tablero de cargas críticas, TCC del plano eléctrico)',
         'Se puede sumar un 2º módulo más adelante (apilable)',
       ],
     });
@@ -442,7 +441,7 @@
       'Fases: el suministro es trifásico (por la caldera) y el inversor monofásico con inyección cero solo compensa el consumo de su fase. No consta que el modelo precalculado separe fases: con la caldera repartida en las tres, el autoconsumo, el ahorro y el repago reales pueden ser menores.',
       'Generación: PVGIS (Centro Común de Investigación de la UE), datos horarios 2016–2023, coordenadas de la ciudad, 15° mirando al frente de la casa (NE), 14 % de pérdidas del sistema, −2,6 % por sombras entre filas y cargas.',
       'Consumo: 2 personas con teletrabajo, cocina de inducción (como el plano eléctrico), splits inverter para refrescar calibrados con la simulación de Aires, heladera inverter, red, bomba ½ HP, luces LED.',
-      'Caldera dual: losa radiante en toda la casa a 22 °C todo el día (con el contrapiso no conviene cortar de noche), modelo horario con las pérdidas de la simulación de Aires (303 W/K), ganancias de sol e internas (ISO 13790), EPS 50 mm bajo los caños con su pérdida a tierra, rendimiento 99 % + bomba 45 W; quincho abierto sábados y domingos de 8 a 16 h de abril a octubre; ACS 50 L por persona a 45 °C en un interacumulador de 150 L (1,3 kWh/día de pérdidas).',
+      'Caldera dual: losa radiante en toda la casa a 22 °C todo el día (con el contrapiso no conviene cortar de noche), modelo horario con las pérdidas de la simulación de Aires (≈ 300 W/K), ganancias de sol e internas (ISO 13790), EPS 50 mm bajo los caños con su pérdida a tierra, rendimiento 99 % + bomba 45 W; quincho abierto sábados y domingos de 8 a 16 h de abril a octubre; ACS 50 L por persona a 45 °C en un interacumulador de 150 L (1,3 kWh/día de pérdidas).',
       'Splits + termotanque: calefacción con los splits a 22 °C solo en ambientes en uso; termotanque eléctrico con timer de 11 a 16 h. La comparación con la caldera no es pareja: la losa mantiene toda la casa a 22 °C todo el día, así que la diferencia de consumo mezcla el equipo con el hábito.',
       'Inyección cero (por defecto): el inversor limita la generación con la pinza CT del tablero; lo que sobra con la batería llena se pierde y no se acredita. Derivador: resistencia de 2 kW en el tanque de ACS hasta 65 °C con el sobrante (supuesto: control proporcional; con el «smart load» on/off del Deye rinde algo menos).',
       'Tarifa EPEC residencial sin subsidio (SEF) vigente desde el 01/12/2026, impuestos estimados en ×1,40. Solo con inyección (trámite Usuario-Generador y medidor bidireccional) lo inyectado se acredita a $ 114,53/kWh sin impuestos (se descuenta del total de la factura) y el saldo a favor pasa al mes siguiente.',

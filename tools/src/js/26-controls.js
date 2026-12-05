@@ -65,7 +65,9 @@
       fpBtn.textContent = navMode === 'fp' ? '🧭 Salir 1ª Persona' : '🚶 1ª Persona';
     }
     if (navMode === 'fp') {
-      navBadge.textContent = '1ª Persona · Arrastrá para girar 360° en el lugar · Rueda / WASD / Flechas para caminar · Doble clic: ir ahí · F: Orbital';
+      navBadge.textContent = matchMedia('(pointer: coarse)').matches       // touch screen: its own gestures, no keys
+        ? '1ª Persona · Un dedo: mirar · Dos dedos: caminar · Doble toque: ir ahí'
+        : '1ª Persona · Arrastrá para girar 360° en el lugar · Rueda / WASD / Flechas para caminar · Doble clic: ir ahí · F: Orbital';
       navBadge.hidden = false;
     } else if (modCtrl) {
       navBadge.textContent = 'Modo desplazamiento libre (Ctrl) · Arrastrá para moverte · Rueda para avanzar/retroceder';
@@ -361,12 +363,15 @@
   }, { passive: false, capture: true });
 
   const span = Math.max(X1 - X0, Z1 - Z0);
+  // Portrait screens: the vertical field of view is fixed, so a narrow viewport crops the sides. The opening views step
+  // back by this factor (1 on landscape) to keep the same width in frame.
+  const portraitFit = (wide = 1) => Math.max(1, wide / camera.aspect);
   function view(kind) {
     cancelFocusAnim();
     controls.target.set(0, 0, 0);
     if (kind === 'top') {
       setNavMode('orbit', false);
-      camera.position.set(0, span * 1.5, 0.01);
+      camera.position.set(0, span * 1.5 * portraitFit((X1 - X0) / span), 0.01);
       controls.update();
       render();
     } else if (kind === 'eye') {                // standing on the entrance street at the driveway, eye height 1.65 m in 1ª Persona
@@ -378,7 +383,7 @@
       applyFpCamera();
     } else {
       setNavMode('orbit', false);
-      camera.position.set(-span * 0.6, span * 0.55, span * 0.72);
+      camera.position.set(-span * 0.6, span * 0.55, span * 0.72).multiplyScalar(portraitFit());
       controls.update();
       render();
     }

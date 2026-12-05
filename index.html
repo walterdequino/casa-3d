@@ -46,7 +46,7 @@
   #rmImg[hidden] { display: none; }
   .rm-offline { margin: 0; padding: 90px 24px; text-align: center; font-size: 14px; font-weight: 600; color: #f3c58a; }
   #netBanner {
-    position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 40; pointer-events: none;
+    position: fixed; top: 12px; left: 0; right: 0; margin-inline: auto; width: fit-content; box-sizing: border-box; z-index: 40; pointer-events: none;
     background: rgb(120 53 15 / .92); color: #fff7ed; border: 1px solid rgb(255 255 255 / .2); border-radius: 999px;
     padding: 5px 13px; font-size: 12px; font-weight: 600; box-shadow: 0 4px 14px rgb(0 0 0 / .25);
     max-width: calc(100vw - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -175,6 +175,12 @@
   .ins-dim em { display: block; font-style: normal; font-size: 10.5px; color: #556674; font-variant-numeric: tabular-nums; }
   .ins-meta { margin: 8px 0 0; padding: 7px 9px; background: #f8fafb; border-radius: 7px; border: 1px solid #e3eaef; font-size: 12px; color: #2d3942; line-height: 1.45; }
   .ins-meta div + div { margin-top: 3px; }
+  .ins-items { margin-top: 8px; font-size: 12px; }
+  .ins-items summary { cursor: pointer; font-size: 12px; font-weight: 650; color: #244052; padding: 4px 2px; }
+  #insItemList { display: flex; flex-direction: column; gap: 3px; max-height: 168px; overflow-y: auto; margin-top: 4px; padding: 2px; }
+  #insItemList button { flex: none; min-height: 28px; padding: 4px 8px; text-align: left; font-size: 11.5px; border-radius: 6px; border: 1px solid #dce5ec; background: #f6f9fb; color: #1d2b36; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #insItemList button:hover { background: #e3edf3; }
+  #insItemList button.on { background: #d5e9f4; border-color: #8fbdd6; font-weight: 600; }
   .ins-elev { margin-top: 7px; font-size: 11.5px; color: #4b5b67; display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
   :focus-visible { outline: 2px solid #2f6f8f; outline-offset: 2px; }
   .hint { margin: 12px 0 0; font-size: 12px; color: #55606a; }
@@ -459,7 +465,7 @@
   /* ---- Plan HUD cards: electrical, network / Wi-Fi, sanitary and solar share one look ---- */
   #elecHud, #redHud, #aguaHud, #solarHud {
     position: fixed; top: 90px; right: 12px; width: 282px; max-width: calc(100vw - 24px);
-    max-height: calc(100dvh - 110px); overflow: auto; box-sizing: border-box; z-index: 22;
+    max-height: calc(100dvh - 156px); overflow: auto; box-sizing: border-box; z-index: 22;   /* bottom clear of the dock, like #hvacHud */
     background: rgb(255 255 255 / .94); color: #1d2327; border: 1px solid #b8c6d0; border-radius: 10px;
     padding: 10px 12px; box-shadow: 0 8px 26px rgb(15 28 38 / .18); backdrop-filter: blur(8px);
     font-size: 12px; line-height: 1.38;
@@ -566,11 +572,16 @@
   .eh-foot {
     margin-top: 7px; font-size: 10.5px; color: #4d606e; line-height: 1.38;
   }
-  /* Notice in a plan HUD: what is an estimate or a proposal (climate, electrical, solar) */
+  /* Notice in a plan HUD: what is an estimate or a proposal. .aviso is the shared disclaimer (01-core.js AVISO) */
   .hud-note {
     margin: 7px 0 0; padding: 5px 7px; border-radius: 6px; background: #fff7e6; border: 1px solid #ecd6a4;
     font-size: 10.5px; line-height: 1.38; color: #5b4310;
   }
+  .hud-note.aviso summary { cursor: pointer; font-size: 10.5px; font-weight: 650; padding: 0; }
+  .aviso summary u { white-space: nowrap; font-weight: 500; }
+  .aviso[open] summary u { display: none; }
+  .aviso p { margin: 5px 0 0; }
+  .ins-aviso { margin-top: 6px !important; padding-top: 5px; border-top: 1px dashed #d9c48f; font-size: 10.5px; line-height: 1.38; color: #5b4310; }
   .hv-kpi em { display: block; font-style: normal; font-size: 9.5px; color: #5b6a76; font-variant-numeric: tabular-nums; }
 
   /* ============================================================================
@@ -877,13 +888,16 @@
   }
   .hv-vane:hover { background: #e8f1f7; }
 
+  @media (max-width: 900px) {                    /* the eight buttons need about 880 px: a portrait tablet scrolls too */
+    #actionDock { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+    #actionDock::-webkit-scrollbar { display: none; }
+  }
   @media (max-width: 720px) {
     #panel { width: calc(100vw - 24px); max-height: 62dvh; }
     /* the buttons outgrow a phone: the dock scrolls sideways (no bar; swipe, or Tab brings a button into view) */
-    #actionDock { bottom: 10px; padding: 5px 6px; gap: 4px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
-    #actionDock::-webkit-scrollbar { display: none; }
+    #actionDock { bottom: 10px; padding: 5px 6px; gap: 4px; }
     #actionDock button { padding: 6px 9px; font-size: 11px; }
-    #navBadge { bottom: 58px; font-size: 11px; }
+    #navBadge { bottom: 58px; font-size: 11px; left: 0; right: 0; margin-inline: auto; width: fit-content; transform: none; white-space: normal; text-align: center; border-radius: 14px; }
     :is(#hvacHud, #elecHud, #redHud, #aguaHud, #solarHud) { top: auto; bottom: 62px; width: calc(100vw - 24px); max-height: 48dvh; }
     #inspector { bottom: 62px; max-height: calc(100dvh - 76px); }
     /* HUD bottom sheet open: the card takes the band above it (sheet top = 52dvh - 62px, 8 px gap) */
@@ -999,9 +1013,10 @@
   .fh-row #fhNext:hover { background: #3a7fa1; }
   #firstHint :focus-visible { outline-color: #9fd6f2; }
   #casaNotice {
-    position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 61;
+    /* centred with auto margins: left 50% + translate would cap its width at half the screen and wrap it on a phone */
+    position: fixed; top: 52px; left: 0; right: 0; margin-inline: auto; width: fit-content; z-index: 61;
     display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); box-sizing: border-box;
-    padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; line-height: 1.3;
+    padding: 7px 14px; border-radius: 18px; font-size: 12.5px; font-weight: 600; line-height: 1.3;
     color: #fff7e6; background: rgb(32 36 44 / .94); box-shadow: 0 4px 16px rgb(0 0 0 / .28);
   }
   #casaNotice[hidden] { display: none; }
@@ -1029,8 +1044,8 @@
 </style>
 <style id="fx-styles">
 #fxNotice {
-  position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 60;
-  padding: 7px 14px; border-radius: 999px; font: 600 12.5px/1.3 system-ui, sans-serif;
+  position: fixed; top: 14px; left: 0; right: 0; margin-inline: auto; width: fit-content; max-width: calc(100vw - 24px); box-sizing: border-box; z-index: 60;
+  padding: 7px 14px; border-radius: 18px; font: 600 12.5px/1.3 system-ui, sans-serif;
   color: #fff7e6; background: rgba(32, 36, 44, .88); box-shadow: 0 4px 16px rgba(0, 0, 0, .28);
   pointer-events: none;
 }
@@ -1040,7 +1055,7 @@
 <h1 id="pageH1" class="st-sr-only">Casa 3D · Visor 3D interactivo</h1>
 <canvas id="view" role="img" aria-label="Vista 3D interactiva de la casa y el terreno"></canvas>
 
-<a id="demoCta" class="demo-only" href="servicio.html#contacto" target="_blank" rel="noopener" hidden>Quiero el de mi casa<span class="st-sr-only"> (se abre en otra pestaña)</span></a>
+<a id="demoCta" class="demo-only" href="servicio.html" target="_blank" rel="noopener" hidden>Quiero el de mi casa<span class="st-sr-only"> (se abre en otra pestaña)</span></a>
 
 <div id="firstHint" role="dialog" aria-labelledby="fhTitle" hidden>
   <div class="fh-head"><strong id="fhTitle">Cómo usar el visor</strong><span id="fhStep"></span></div>
@@ -1218,6 +1233,10 @@
         <button id="btnLite" class="st-lite" type="button" title="Recarga el visor con menos resolución, texturas más chicas y sin sombras de lámparas">🪶 Modo liviano</button>
       </div>
       <div class="st-card">
+        <div class="st-card-hd"><span>Aviso legal</span></div>
+        <p class="hint" id="avisoFull" style="margin:0;line-height:1.45"></p>
+      </div>
+      <div class="st-card">
         <div class="st-card-hd"><span>Datos del Proyecto</span></div>
         <p class="hint" style="margin:0;line-height:1.45">Vivienda unifamiliar según expediente municipal aprobado (planta 1:100, planilla de aberturas, cortes y planta de techos). Lote 1.949,11 m² con relieve topográfico real del agrimensor y mosaico satelital calzado. Mobiliario, revestimientos, iluminación arquitectónica y paisajismo son propuesta de diseño.</p>
       </div>
@@ -1256,7 +1275,7 @@
   </div>
 </div>
 
-<aside id="inspector" hidden aria-live="polite">
+<aside id="inspector" hidden aria-live="polite" aria-label="Ficha del elemento seleccionado">
   <div class="ins-head">
     <div>
       <span class="ins-cat" id="insCat">Elemento</span>
@@ -1273,9 +1292,13 @@
   </div>
   <div class="ins-elev"><span id="insElev">Nivel: —</span><span id="insExtra"></span></div>
   <div class="ins-meta" id="insMeta"></div>
+  <details class="ins-items" id="insItems" hidden>
+    <summary id="insItemsCnt">Elementos de este ambiente</summary>
+    <div id="insItemList" role="group" aria-labelledby="insItemsCnt"></div>
+  </details>
 </aside>
 
-<aside id="hvacHud" hidden aria-live="polite" aria-label="Control de Aires Acondicionados Inverter y Mapa Térmico">
+<aside id="hvacHud" data-aviso="Clima: no es un balance térmico firmado. Día de diseño, infiltración y sombras son supuestos (lista abajo); el número chico de cada ambiente es el rango." hidden aria-live="polite" aria-label="Control de Aires Acondicionados Inverter y Mapa Térmico">
   <div class="hv-head">
     <div>
       <h3 class="hv-title" id="hvacTitle">❄️ Control Aires Inverter</h3>
@@ -1285,7 +1308,6 @@
     <button class="pn-min" type="button" aria-expanded="true" title="Minimizar" aria-label="Minimizar panel de aires"></button>
     <button id="hvacClose" class="hv-close" type="button" aria-label="Cerrar control de aires">×</button>
   </div>
-  <p class="hud-note"><strong>Estimación con supuestos</strong>, no un balance térmico firmado: día de diseño, infiltración y sombras son supuestos (lista abajo). El número chico es el rango.</p>
 
   <div class="hv-seg" role="group" aria-label="Modo climático">
     <button type="button" data-hvmode="cool" class="cool on">❄️ Verano (Frío)</button>
@@ -1360,7 +1382,7 @@
   </details>
 </aside>
 
-<aside id="elecHud" hidden role="region" aria-label="Plano eléctrico: tableros, circuitos, tomas y llaves">
+<aside id="elecHud" data-aviso="Eléctrico: propuesta de anteproyecto. La instalación la proyecta, ejecuta y certifica un instalador electricista habilitado (Ley 10.281 de Córdoba): quedan a su cargo el unifilar, la verificación de cables, la caída de tensión y el poder de corte." hidden role="region" aria-label="Plano eléctrico: tableros, circuitos, tomas y llaves">
   <div class="eh-head">
     <div>
       <h3>⚡ Plano Eléctrico</h3>
@@ -1375,8 +1397,6 @@
     <button id="elecCenter" type="button" class="primary">📐 Centrar Vista Plano</button>
     <button id="elec3d" type="button">🧊 Ver Alturas 3D</button>
   </div>
-
-  <p class="hud-note"><strong>Propuesta de anteproyecto</strong>, no un proyecto eléctrico: la instalación la proyecta, ejecuta y certifica un instalador electricista habilitado (Ley 10.281 de Córdoba). Quedan a su cargo el unifilar, la verificación de cables, la caída de tensión y el poder de corte.</p>
 
   <select id="elecRoomFilter" class="eh-filter" aria-label="Filtrar plano por ambiente">
     <option value="">🏠 Todos los ambientes (casa completa)</option>
@@ -1400,7 +1420,7 @@
   <div class="eh-sec"><span>Capas del plano</span><span id="elecTotalBadge">— bocas</span></div>
   <div class="eh-layers" id="elecLayerList">
     <div class="eh-layer">
-      <label><input type="checkbox" data-elayer="tablero" checked><span class="eh-swatch" style="background:#e11d48"></span> Tableros (TP · TS · pilar)</label>
+      <label><input type="checkbox" data-elayer="tablero" checked><span class="eh-swatch" style="background:#e11d48"></span> Tableros (TP · TS · TCC · pilar)</label>
       <span class="eh-cnt" id="ec_tablero">0</span>
     </div>
     <div class="eh-layer">
@@ -1439,7 +1459,7 @@
   </div>
 </aside>
 
-<aside id="redHud" hidden role="region" aria-label="Plano de red: fibra, rack, Cat6A y cobertura Wi-Fi">
+<aside id="redHud" data-aviso="" hidden role="region" aria-label="Plano de red: fibra, rack, Cat6A y cobertura Wi-Fi">
   <div class="eh-head">
     <div>
       <h3>📶 Red / Wi-Fi</h3>
@@ -1508,7 +1528,7 @@
   </div>
 </aside>
 
-<aside id="aguaHud" hidden role="region" aria-label="Plano sanitario: agua fría y caliente, cisterna, cloaca, ventilaciones y pluvial">
+<aside id="aguaHud" data-aviso="" hidden role="region" aria-label="Plano sanitario: agua fría y caliente, cisterna, cloaca, ventilaciones y pluvial">
   <div class="eh-head">
     <div>
       <h3>💧 Instalación Sanitaria</h3>
@@ -1556,7 +1576,7 @@
   </div>
 </aside>
 
-<aside id="solarHud" hidden role="region" aria-label="Sistema solar fotovoltaico: generación, consumo y ahorro">
+<aside id="solarHud" data-aviso="" hidden role="region" aria-label="Sistema solar fotovoltaico: generación, consumo y ahorro">
   <div class="eh-head">
     <div>
       <h3>☀️ Energía Solar</h3>
@@ -6048,6 +6068,28 @@ void main() {
     document.title = $('pageH1').textContent = 'Demo · Visor 3D de tu casa';
     for (const el of document.querySelectorAll('.demo-only')) el.hidden = false;
   }
+  // ---- Aviso: the viewer's one disclaimer; change the wording here only --------------------------------------
+  // Every plan HUD (shell.html: <aside data-aviso="that panel's own caveat">) shows `short` under its header and, on
+  // "ver más", `full` plus its caveat. The measure tool (33f) and the inspector cards of an open plan (29) show `short`,
+  // the Guía tab `full` (#avisoFull) and the tour (35) `mini` over the technical layers.
+  const AVISO = {
+    mini: 'Estimación orientativa · no reemplaza a profesionales matriculados',
+    short: 'Estimación orientativa: puede tener errores. No es un proyecto ni reemplaza a profesionales matriculados.',
+    full: 'Todo lo que muestra este visor (planos de instalaciones, cálculos, medidas, consumos, costos y ahorros) es siempre una '
+      + 'estimación orientativa y puede contener errores u omisiones. No es un proyecto ni un cálculo certificado, y no reemplaza a '
+      + 'los profesionales matriculados (arquitecto, ingeniero, electricista matriculado, sanitarista, gasista) ni las aprobaciones '
+      + 'municipales o de las empresas de servicios. No construyas, compres ni contrates nada a partir de estos datos sin que un '
+      + 'profesional los verifique.',
+  };
+  for (const hud of document.querySelectorAll('aside[data-aviso]')) {
+    const d = document.createElement('details'), p = t => Object.assign(document.createElement('p'), { textContent: t });
+    d.className = 'hud-note aviso';
+    d.innerHTML = '<summary><span></span> <u>ver más</u></summary>';
+    d.querySelector('span').textContent = '⚠️ ' + AVISO.short;
+    d.append(p(AVISO.full), ...(hud.dataset.aviso ? [p(hud.dataset.aviso)] : []));
+    hud.firstElementChild.after(d);
+  }
+  $('avisoFull').textContent = AVISO.full;
   // One-line message at the top of the screen, with an optional action button. ms 0 keeps it until the action is taken.
   let noticeTimer = 0;
   function notice(text, action = '', onAction = null, ms = 6000) {
@@ -7379,8 +7421,12 @@ void main() {
     labelKey = key;
     _lr.setFromMatrixColumn(camera.matrixWorld, 0); _lu.setFromMatrixColumn(camera.matrixWorld, 1);
     live.sort((a, b) => b.prio - a.prio);                // stable: same priority keeps the source order
+    // 1ª Persona inside a room: the room tags are drawn over everything, so the other rooms' names would float on the
+    // walls in front of the visitor. They come back in the open and in orbit. cameraRoom(): 27-lighting-apply.js.
+    const indoors = navMode === 'fp' && !!cameraRoom();
     const placed = [];
     for (const it of live) {
+      if (it.roomTag && indoors) { if (!it.hidden) { it.hidden = true; it.show(false); } continue; }
       if (it.fit) it.fit();
       it.corners(_lq, _lr, _lu);
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, front = true;
@@ -7399,7 +7445,7 @@ void main() {
     }
   }
   {
-    const rooms = roomTags.children.map(sp => spriteLabel(sp)), openings = tags.children.map(sp => spriteLabel(sp));
+    const rooms = roomTags.children.map(sp => Object.assign(spriteLabel(sp), { roomTag: true })), openings = tags.children.map(sp => spriteLabel(sp));
     labelSources.push(() => rooms, () => openings);
   }
   // Badges that share one plan height are spread apart in plan once, when they are built: the projection of coplanar
@@ -14021,7 +14067,9 @@ void main() {
       fpBtn.textContent = navMode === 'fp' ? '🧭 Salir 1ª Persona' : '🚶 1ª Persona';
     }
     if (navMode === 'fp') {
-      navBadge.textContent = '1ª Persona · Arrastrá para girar 360° en el lugar · Rueda / WASD / Flechas para caminar · Doble clic: ir ahí · F: Orbital';
+      navBadge.textContent = matchMedia('(pointer: coarse)').matches       // touch screen: its own gestures, no keys
+        ? '1ª Persona · Un dedo: mirar · Dos dedos: caminar · Doble toque: ir ahí'
+        : '1ª Persona · Arrastrá para girar 360° en el lugar · Rueda / WASD / Flechas para caminar · Doble clic: ir ahí · F: Orbital';
       navBadge.hidden = false;
     } else if (modCtrl) {
       navBadge.textContent = 'Modo desplazamiento libre (Ctrl) · Arrastrá para moverte · Rueda para avanzar/retroceder';
@@ -14317,12 +14365,15 @@ void main() {
   }, { passive: false, capture: true });
 
   const span = Math.max(X1 - X0, Z1 - Z0);
+  // Portrait screens: the vertical field of view is fixed, so a narrow viewport crops the sides. The opening views step
+  // back by this factor (1 on landscape) to keep the same width in frame.
+  const portraitFit = (wide = 1) => Math.max(1, wide / camera.aspect);
   function view(kind) {
     cancelFocusAnim();
     controls.target.set(0, 0, 0);
     if (kind === 'top') {
       setNavMode('orbit', false);
-      camera.position.set(0, span * 1.5, 0.01);
+      camera.position.set(0, span * 1.5 * portraitFit((X1 - X0) / span), 0.01);
       controls.update();
       render();
     } else if (kind === 'eye') {                // standing on the entrance street at the driveway, eye height 1.65 m in 1ª Persona
@@ -14334,7 +14385,7 @@ void main() {
       applyFpCamera();
     } else {
       setNavMode('orbit', false);
-      camera.position.set(-span * 0.6, span * 0.55, span * 0.72);
+      camera.position.set(-span * 0.6, span * 0.55, span * 0.72).multiplyScalar(portraitFit());
       controls.update();
       render();
     }
@@ -15154,7 +15205,41 @@ void main() {
     if (box.isEmpty()) box.setFromObject(root);
     return box;
   }
-  function showInspector(targetObj, info, forceOpen = false) {
+  // ---- A room's card lists what stands in it: every tagged element drawn right now whose centre falls inside the room.
+  // Buttons, so the cards of furniture, openings and plan symbols can be reached without clicking on the 3D view. ----
+  const itemCentre = new WeakMap();              // the scene is static: one box per element, on first use
+  function roomItems(r) {
+    const out = [], ox = world.position.x, oz = world.position.z;
+    (function walk(o) {
+      if (!o.visible || o.userData.noPick) return;
+      const info = o.userData.info;
+      if (info && !info.isRoom && info.name) {
+        let c = itemCentre.get(o);
+        if (!c) itemCentre.set(o, c = computeWorldBox(o).getCenter(new THREE.Vector3()));
+        if (c.x - ox > r.x0 && c.x - ox < r.x1 && c.z - oz > r.z0 && c.z - oz < r.z1 && c.y > -0.5 && c.y < r.h + 0.6) out.push(o);
+        return;                                  // an element's parts are not listed apart
+      }
+      for (const ch of o.children) walk(ch);
+    })(world);
+    return out.sort((a, b) => a.userData.info.name.localeCompare(b.userData.info.name, 'es'));
+  }
+  function listRoomItems(r) {
+    const host = $('insItemList'), items = r ? roomItems(r) : [];
+    host.textContent = '';
+    $('insItems').hidden = !items.length;
+    $('insItemsCnt').textContent = `Elementos de este ambiente (${items.length})`;
+    for (const o of items) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = b.title = o.userData.info.name;
+      b.addEventListener('click', () => {
+        showInspector(o, o.userData.info, true, true);
+        for (const x of host.children) x.classList.toggle('on', x === b);
+      });
+      host.appendChild(b);
+    }
+  }
+  function showInspector(targetObj, info, forceOpen = false, fromList = false) {
     if (!forceOpen && selTarget === targetObj) { clearSelection(); return; }
     if (selHelper) { scene.remove(selHelper); selHelper.geometry.dispose(); selHelper.material.dispose(); selHelper = null; }
     selTarget = targetObj;
@@ -15201,6 +15286,7 @@ void main() {
       $('insExtra').textContent = area >= 0.05 ? `Sup. frontal: ${area.toFixed(2).replace('.', ',')} m²` : '';
     }
     syncMeasActive(isRoom ? (info.roomKey || '') : '');
+    if (!fromList) listRoomItems(isRoom && ROOM_BOUNDS.find(r => r.key === info.roomKey));   // picked from the list: the list stays
     const notes = (info && info.notes && info.notes.length) ? info.notes : [`Volumen envolvente: ${(w * h * d).toFixed(3).replace('.', ',')} m³`];
     const meta = $('insMeta');
     meta.innerHTML = '';
@@ -15208,6 +15294,9 @@ void main() {
       const div = document.createElement('div');
       div.textContent = '• ' + line;
       meta.appendChild(div);
+    }
+    if (document.querySelector('aside[data-aviso]:not([hidden])')) {   // a card opened over a plan: the shared disclaimer (01-core.js)
+      meta.appendChild(Object.assign(document.createElement('div'), { className: 'ins-aviso', textContent: AVISO.short }));
     }
     $('inspector').hidden = false;
     raisePanel($('inspector'));                // a fresh card opens on top of the menu and the HUDs
@@ -15247,6 +15336,9 @@ void main() {
         const pm = roomPickMeshes[r.key];
         if (pm) showInspector(pm, pm.userData.info, true);
       });
+      row.tabIndex = 0;                          // keyboard: Tab reaches the row, Enter or Space opens its card
+      row.setAttribute('role', 'button');
+      row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); row.click(); } });
       row.addEventListener('dblclick', () => {
         activeRoomKey = r.key;
         $('roomJump').value = r.key;
@@ -15417,8 +15509,8 @@ void main() {
     apply();
     view();
     if (plain !== true && CASA.start === 'real') {          // the demo opens on the street side, in Realista
-      camera.position.set(-6.5, 6, 20.5);
-      controls.target.set(0, 1.2, 9);
+      controls.target.set(2, 1, 6);              // from the SW corner, above the front trees: no canopy in the frame
+      camera.position.set(-14, 8, 9).multiplyScalar(portraitFit()).add(controls.target);   // same angle from further back on a portrait screen
       controls.update();
       transitionVisualMode(true, false);
     }
@@ -15492,6 +15584,24 @@ void main() {
     });
     new ResizeObserver(clamp).observe(el);      // folding, unfolding or new content can push it past an edge
     addEventListener('resize', clamp);
+  }
+
+  // Phones: an open plan HUD is a bottom sheet over the lower half of the screen, right where "Centrar", a room filter
+  // or 🎯 put what they focus. While one is unfolded the picture is drawn shifted up (view offset: same camera, same
+  // picking), so the screen's free upper half is centred on the target.
+  {
+    const huds = [$('hvacHud'), $('elecHud'), $('redHud'), $('aguaHud'), $('solarHud')], phone = matchMedia('(max-width: 720px)');
+    const syncSheet = () => {
+      const on = phone.matches && huds.some(el => !el.hidden && !el.classList.contains('min'));
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (on) camera.setViewOffset(w, h, 0, Math.round(h * 0.22), w, h);
+      else if (camera.view && camera.view.enabled) camera.clearViewOffset();
+      else return;
+      render();
+    };
+    const watch = new MutationObserver(syncSheet);
+    for (const el of huds) watch.observe(el, { attributes: true, attributeFilter: ['hidden', 'class'] });
+    addEventListener('resize', syncSheet);
   }
 
   for (const tabBtn of document.querySelectorAll('.st-tab')) {
@@ -15939,9 +16049,6 @@ void main() {
   const hvacSim = (() => {
     const btnToggle = $('btnHvacSim');
     const hud = $('hvacHud');
-    if (!btnToggle || !hud) {
-      return { setActive() {}, isActive: () => false, recompute() {}, setMode() {} };
-    }
 
     // ---- 1. Exact 4 Split Inverter Wall Units & Interior Room Metadata ----
     const INT_ROOMS = ROOM_BOUNDS.filter(r => r.sec === 'Interior');
@@ -17060,7 +17167,17 @@ void main() {
       badgeGroup.add(sp);
       roomBadges[rm.key] = { sp, c: bc, g: bg, tex: bTex, lastTxt: '' };
     }
-    { const items = BADGE_ROOMS.map(rm => spriteLabel(roomBadges[rm.key].sp)); labelSources.push(() => items); }
+    // Readable from the opening distance: never under BADGE_PX tall on screen (name of about 8 px). The declutter pass
+    // (05-rooms-tags.js) sizes each badge for the camera and then hides the ones that would overlap.
+    const BADGE_PX = 30, _bp = new THREE.Vector3();
+    const fitBadge = sp => {
+      const depth = -_bp.setFromMatrixPosition(sp.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z;
+      if (depth <= camera.near) return;
+      const h = Math.max(0.50, BADGE_PX * 2 * Math.tan(camera.fov * Math.PI / 360) * depth / canvas.clientHeight);
+      sp.scale.set(h * 3.04, h, 1);
+      sp.updateMatrixWorld();
+    };
+    { const items = BADGE_ROOMS.map(rm => Object.assign(spriteLabel(roomBadges[rm.key].sp), { fit: () => fitBadge(roomBadges[rm.key].sp) })); labelSources.push(() => items); }
 
     function updateRoomBadges() {
       const roofOn = $('roof') && $('roof').checked;
@@ -17746,7 +17863,9 @@ void main() {
   };
   const PLAN_ROOM_NAMES = { ...Object.fromEntries(ROOM_BOUNDS.map(r => [r.key, r.name])), oficina1: 'Oficina 1 (Daniela)', exterior: 'Exterior' };
 
-  // One plan overlay at a time: opening one closes the others (each puts back the view it saved)
+  // One plan overlay at a time: opening one closes the others (each puts back the view it saved).
+  // redPlan, aguaPlan and solarPlan are declared in the files after this one (33b-33d): this only runs from a click,
+  // once the whole bundle has been evaluated. Never call it while the modules are still being built.
   function closeOverlays(keep) {
     for (const p of [hvacSim, elecPlan, redPlan, aguaPlan, solarPlan]) if (p !== keep && p.isActive()) p.setActive(false);
   }
@@ -18099,11 +18218,10 @@ void main() {
   }
 
   // ============================================================================
-  // ELECTRICAL PLAN (power only): TP, TS, pilar, circuits C1-C16 + CFV, outlets, split feeds, switches, ceiling boxes
+  // ELECTRICAL PLAN (power only): TP, TS, TCC (proposal), pilar, circuits C1-C16 + CFV, outlets, split feeds, switches, ceiling boxes
   // ============================================================================
   const elecPlan = (() => {
     const btn = $('btnElecPlan'), hud = $('elecHud');
-    if (!btn || !hud) return { setActive() {}, isActive: () => false };
 
     // Circuit directory for the TP panelboard summary table. ph: phase, assigned to balance the three and to keep the
     // daytime loads on L1, the single-phase solar inverter's phase. va: design demand. General circuits (gen) by
@@ -18163,6 +18281,18 @@ void main() {
         title: `Tablero Principal (TP) · ${TP_MODS} Módulos DIN`,
         spec: `IGA 4P 40A (trifásico 3×380/220 V) · 3× ID 2P 40A/30mA Clase A (uno por fase) + ID 4P 25A/30mA caldera + ID 4P 25A/30mA anafe + ID 2P 25A/30mA bomba + ID 2P 40A/30mA solar · SPD Tipo 2 · ${CIRCUITS.length} circuitos (térmicas bipolares; tetrapolares en caldera y anafe) · relé de prioridad caldera/anafe (propuesta) · ${TP_USED} módulos ocupados + 20 % de reserva · Acometida 4×10 mm² + PAT < 5 Ω`,
         use: 'Centro de distribución en muro Este de Lavadero (eje geométrico de cargas: Cocina, Oficinas, Dormitorio, Living y Cochera, oculto de zona social).'
+      },
+
+      // === TABLERO DE CARGAS CRÍTICAS (TCC): PROPOSAL only. Fed from the inverter's backup output (LOAD); no circuit is
+      // moved to it yet, so CIRCUITS, the phase demand and TP_USED stay as they are. Free stretch of the Lavadero's east
+      // wall between the north cupboard (z 18,40) and the TP (z 18,745). ===
+      {
+        id: 'tcc', room: 'lavadero', cat: 'tablero', code: 'TCC', circ: 'TCC',
+        x: 12.26, z: 18.57, y: 1.55, face: 'west', dx: -0.22, dz: -0.50, size: 0.50,
+        box: [0.25, 0.35, 0.12],
+        title: 'Tablero de Cargas Críticas (TCC) · PROPUESTA sin definir',
+        spec: 'Se alimenta de la salida de respaldo (LOAD) del inversor híbrido · candidatos a pasar del TP al TCC: C6 heladera, C16 tomas de oficinas (rack y router), un circuito de iluminación y C15 bomba de agua · el inversor es monofásico de 5 kW: lo que se conecte no puede superarlo, y ni la caldera trifásica ni el anafe pueden ir acá · cable, térmicas, diferencial y by-pass para mantenimiento del inversor: los define el instalador',
+        use: 'Hoy no existe: todos los circuitos cuelgan del TP y en un corte de luz la casa queda sin energía aunque haya sol y batería · ubicación sugerida junto al TP, en el tramo libre del muro Este del Lavadero · el cuadro de circuitos, la demanda por fase y los módulos del TP no cambian hasta que se decida: esta ficha solo reserva el lugar.'
       },
 
       // === CALDERA ELÉCTRICA DUAL (losa radiante + ACS) — módulo técnico del placard Norte del Lavadero ===
@@ -18699,7 +18829,6 @@ void main() {
   // badges are invisible boxes (material.visible = false: raycast, no draw call). Room filter / cistern option rebuild it.
   const aguaPlan = (() => {
     const btn = $('btnAguaPlan'), hud = $('aguaHud');
-    if (!btn || !hud) return { setActive() {}, isActive: () => false };
     const ox = world.position.x, oz = world.position.z;
     const NPT = S.floor;                                  // m a.s.l. of the floor: model.py derives it from corte a-a (estimate)
     const g = (x, z) => groundAt(x, z);
@@ -19121,10 +19250,20 @@ void main() {
         sym('plu', 'BP', room, x, z, gr, bp.y, card(`Bajada pluvial ${bp.id.toUpperCase()} · ${bp.roof}`, 0.11, 0.11, gr, bp.y, [
           `Caño PVC Ø 110 (Ø interior ≥ 0,10 m) desde la canaleta (${sg(bp.y)} m) hasta una boca de desagüe al pie (${sg(gr)} m)`,
           `Cubierta servida ≈ ${bp.area} m² de chapa con caída de 3° al Este (modelo del constructor) · el Código pide una bajada cada 80 m²` + (bp.id === 'bp4' ? ' · canaleta de valle tipo cajón donde la chapa del ala social muere contra la del ala Norte' : ''),
-          'PENDIENTE: la canaleta cajón queda detrás de la carga; si la bajada se tapa con hojas, el agua entra a la casa → desborde de emergencia (gárgola a través de la carga, más baja que el borde interior de la canaleta) y verificación con la lluvia de diseño de Córdoba',
+          'La canaleta cajón queda detrás de la carga; si la bajada se tapa con hojas, el agua entra a la casa → desborde de emergencia al lado (símbolo DE, propuesta) · PENDIENTE: verificación de canaleta, bajada y desborde con la lluvia de diseño de Córdoba',
           'Nunca se conecta a la cloaca (Código de Edificación 18.5.1.4): va por cañería pluvial enterrada al cordón cuneta de la calle Norte (la de frente está ~2,9 m más alta)',
           ...(bp.note ? [bp.note] : [])]),
           b => solid(b, unitBox, x, gr + 0.10, z, 0.25, 0.2, 0.25, 0x15803d, 1));
+        // Emergency overflow (PROPOSAL): a spout through the parapet at the gutter's outlet end, 0,30 m past the downpipe
+        // along the gutter's last stretch. Symbol only: no run, so the pipe totals do not change. Its section is not sized.
+        const gv = GUTTERS.flatMap(gt => gt.pts).filter(q => Math.hypot(q[0] - x, q[1] - z) > 0.01)
+          .reduce((a, q) => (Math.hypot(q[0] - x, q[1] - z) < Math.hypot(a[0] - x, a[1] - z) ? q : a));
+        const gl = Math.hypot(x - gv[0], z - gv[1]), ex = x + 0.30 * (x - gv[0]) / gl, ez = z + 0.30 * (z - gv[1]) / gl;
+        sym('plu', 'DE', room, ex, ez, bp.y - 0.05, bp.y + 0.05, card(`Desborde de emergencia ${bp.id.toUpperCase()} (propuesta) · ${bp.roof}`, 0.10, 0.30, bp.y - 0.05, bp.y + 0.05, [
+          'Gárgola o caño corto que atraviesa la carga en el extremo de la canaleta cajón, con su boca más baja que el borde interior de la canaleta: si la bajada se tapa con hojas, el agua sale a la vista por la fachada en vez de entrar a la casa',
+          'PROPUESTA sin dimensionar: la sección y la altura exacta salen del cálculo con la lluvia de diseño de Córdoba, todavía pendiente · ubicación a ajustar en obra con el zinguero',
+          'Que descargue lejos de aberturas y de la vereda perimetral; que se vea desde abajo es a propósito: avisa que la bajada está tapada']),
+          b => solid(b, unitBox, ex, bp.y, ez, 0.12, 0.10, 0.12, 0xf59e0b, 1));
       }
       run('plu', 110, 'cochera', [[13.66, 31.92, -0.15], [19.55, 31.92, -0.25], [19.80, 31.92, g(19.80, 31.92) - 0.40]], { name: 'Rejilla lineal' });
       sym('plu', 'RL', 'cochera', 16.6, 31.92, -0.15, 0, card('Rejilla lineal de la Cochera (agua de la rampa)', 5.9, 0.12, -0.15, 0, [
@@ -19463,9 +19602,9 @@ void main() {
         ['Agua fría / caliente', `${Math.round(m('fria'))} m / ${Math.round(m('cal'))} m (incl. bajadas en muros) · acometida ${num(net.acomLen)} m`],
         ['Cloaca', `${Math.round(m('clo'))} m: Ø110 ${cloD(110)} m · Ø63 ${cloD(63)} m · Ø50 ${cloD(50)} m · Ø40 ${cloD(40)} m · pendiente interior 2 %`],
         ['Cámaras y piletas', `${nCI} CI · ${nRecv('PPC')} PPC · ${nRecv('PPA')} PPA · ${nRecv('BA')} BA · ${nRecv('CC')} caño cámara · ${cnt('ven')} ventilaciones`],
-        ['Pluvial', `${cnt('plu', 'BP')} bajadas Ø110 · canaletas ${Math.round(runs.filter(r => r.gutter).reduce((s, r) => s + runLen(r.p), 0))} m · ${Math.round(m('plu'))} m de caños a cordón Norte · PENDIENTE: dimensionado solo con la regla de una bajada cada 80 m²; falta el cálculo con la lluvia de diseño de Córdoba y un desborde de emergencia (gárgola a través de la carga) en cada canaleta cajón`],
+        ['Pluvial', `${cnt('plu', 'BP')} bajadas Ø110 · canaletas ${Math.round(runs.filter(r => r.gutter).reduce((s, r) => s + runLen(r.p), 0))} m · ${Math.round(m('plu'))} m de caños a cordón Norte · ${cnt('plu', 'DE')} desbordes de emergencia propuestos (DE: gárgola a través de la carga junto a cada bajada) · PENDIENTE: dimensionado solo con la regla de una bajada cada 80 m²; falta el cálculo de canaletas, bajadas y desbordes con la lluvia de diseño de Córdoba`],
         ['Gravedad cloaca', `Calle de frente: NO (el colector necesitaría ${num(needDepth)} m de tapada; lo usual es 1,2–2,5 m) → cámara de bombeo · Calle Norte (fondo): SÍ, salida ${sg(net.yE)} m vs cordón ≈ ${sg(gN)} m, si hay colector ahí`],
-        ...(net.rad ? [['Losa radiante', `${net.rad.circ.length} circuitos · ${Math.round(net.rad.pipe)} m de PE-RT 16×2 · colectores M1 (${net.rad.M1.length} vías)${net.rad.M3.length ? `, M2 (${net.rad.M2.length}) y M3 quincho (${net.rad.M3.length})` : ` y M2 (${net.rad.M2.length})`} en el placard técnico del Lavadero · circuito más largo ${Math.round(net.rad.maxL)} m · máx. ${net.rad.maxDp.toFixed(1).replace('.', ',')} kPa${net.rad.maxDp > 25 ? ' (revisar: > 25 kPa)' : ''} · ${rd.ins ? 'EPS 50 mm' : 'sin EPS (no cumple EN 1264-4)'} + film + contrapiso ≥ 45 mm sobre caño`],
+        ...(net.rad ? [['Losa radiante', `${net.rad.circ.length} circuitos · ${Math.round(net.rad.pipe).toLocaleString('es-AR')} m de PE-RT 16×2 · colectores M1 (${net.rad.M1.length} vías)${net.rad.M3.length ? `, M2 (${net.rad.M2.length}) y M3 quincho (${net.rad.M3.length})` : ` y M2 (${net.rad.M2.length})`} en el placard técnico del Lavadero · circuito más largo ${Math.round(net.rad.maxL)} m · máx. ${net.rad.maxDp.toFixed(1).replace('.', ',')} kPa${net.rad.maxDp > 25 ? ' (revisar: > 25 kPa)' : ''} · ${rd.ins ? 'EPS 50 mm' : 'sin EPS (no cumple EN 1264-4)'} + film + contrapiso ≥ 45 mm sobre caño`],
           ['Caldera dual', `Eléctrica ${rd.boiler} kW trifásica + interacumulador 150 L en el Lavadero · la casa pide ${num(rd.house)} kW a −5,5 °C (el quincho solo con la casa satisfecha) · ida ${rd.supply} °C · PENDIENTE: verificar la bomba circuladora con la ficha de la caldera elegida (circuito más exigente ${net.rad.maxDp.toFixed(1).replace('.', ',')} kPa + colector y válvulas)`]] : []),
         ['Supuestos', 'Medidor: caja municipal junto al pilar de luz (fotos) · chapa 3° al Este (modelo del constructor) · caldera eléctrica dual + interacumulador 150 L · colector cloacal en la calle Norte, a confirmar con la Municipalidad · NPT = ' + abs(0) + ' m s.n.m. (estimado del corte a-a)'],
         ['Normas', 'Guía de Instalaciones Sanitarias 2023 (actualiza OSN) · Código de Edificación VCP cap. 18 · IRAM 13470/71/72 (PP-R) · IRAM 13476 (PP cloacal)'],
@@ -19548,7 +19687,6 @@ void main() {
   // (34-startup.js) leaves instanced meshes alone, so the "Paneles solares" switch really hides all of it.
   const solarPlan = (() => {
     const btn = $('btnSolar'), hud = $('solarHud'), show = $('pvShow');
-    if (!btn || !hud || !show) return { setActive() {}, isActive: () => false };
     const ox = world.position.x, oz = world.position.z;
     const fmt = (v, d = 0) => v.toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
     const MES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
@@ -19818,7 +19956,7 @@ void main() {
         'Monofásico 5 kW (5,5 kVA) · FV máx. 8 kW · 2 MPPT 150–425 V · eficiencia 97,6 % · IP65 · 26,8 kg',
         'Inyección cero (sin trámite EPEC ni medidor bidireccional): modo «Zero Export To CT» con la pinza CT en la fase de la acometida, en el TP, flecha hacia el inversor · «Solar Sell» apagado · «Zero-export Power» 20–100 W (manual Deye SUN-3.6~10K-SG05LP1-EU, §3.7 y §5.7)',
         'Por qué: sin medidor bidireccional, muchos medidores electrónicos suman como consumo la energía que sale a la red (se cobraría) · con la pinza la casa no exporta y el sobrante con batería llena se pierde (o va al tanque de ACS)',
-        'La protección anti-isla (IEC 62116) sigue activa en cualquier modo: si se corta la red, se separa de ella y solo alimenta su salida de respaldo (LOAD) · en este plano esa salida no tiene nada conectado: todos los circuitos cuelgan del TP, así que en un corte la casa queda sin energía aunque haya sol y batería · para tener respaldo (heladera, router, luces, bomba de agua) falta un tablero de cargas críticas en esa salida: pendiente de definir',
+        'La protección anti-isla (IEC 62116) sigue activa en cualquier modo: si se corta la red, se separa de ella y solo alimenta su salida de respaldo (LOAD) · en este plano esa salida no tiene nada conectado: todos los circuitos cuelgan del TP, así que en un corte la casa queda sin energía aunque haya sol y batería · para tener respaldo (heladera, router, luces, bomba de agua) hace falta un tablero de cargas críticas en esa salida: el plano eléctrico lo dibuja como propuesta (TCC, junto al TP), todavía sin circuitos asignados',
         'Puerto GEN como «Smart Load» (manual §5.10): con la batería llena y sobrante de sol enciende la resistencia de 2 kW del interacumulador de ACS (on/off); un derivador proporcional aprovecha algo más',
         'Suministro trifásico (por la caldera): este Deye es monofásico y compensa solo su fase; para cero inyección en las 3 fases, medidor trifásico CHNT/Eastron por RS485 o un híbrido trifásico (Deye SG04LP3)',
         'Certificado IEC 62109-1/2, IEC 61727, IEC 62116 y VDE-AR-N 4105: si más adelante se tramita Usuario-Generador (Ley 27.424 / Ley 10.604) solo hay que habilitar la venta',
@@ -19832,7 +19970,7 @@ void main() {
         'El módulo es IP20 y el manual Deye pide interior, sin sol directo, lejos del calor y ventilado: va en un gabinete metálico con rejillas antilluvia, sobre zócalo, dentro de la casilla · carga 0–55 °C, descarga −20–55 °C',
         'Temperatura: la casilla mira al NO (sol de tarde), pero los listones le dan sombra y el aire circula de abajo hacia arriba: en los picos de verano queda unos grados sobre la sombra (~40 °C, estimado) · en invierno el BMS no carga bajo 0 °C',
         'Seguridad del litio (IRC R328.4 / NFPA 855; AS/NZS 5139): fuera de dormitorios y ambientes habitables, contra un muro incombustible y a ≥ 0,9 m de puertas y ventanas (la V2 del Lavadero queda a ~1,4 m) · nunca en el entretecho, que la chapa negra recalienta',
-        'Uso: carga con el excedente del mediodía y lo devuelve a la noche; reserva 10 % (en un corte solo sirve si se agrega el tablero de cargas críticas)',
+        'Uso: carga con el excedente del mediodía y lo devuelve a la noche; reserva 10 % (en un corte solo sirve si se concreta el tablero de cargas críticas, TCC del plano eléctrico)',
         'Se puede sumar un 2º módulo más adelante (apilable)',
       ],
     });
@@ -19981,7 +20119,7 @@ void main() {
       'Fases: el suministro es trifásico (por la caldera) y el inversor monofásico con inyección cero solo compensa el consumo de su fase. No consta que el modelo precalculado separe fases: con la caldera repartida en las tres, el autoconsumo, el ahorro y el repago reales pueden ser menores.',
       'Generación: PVGIS (Centro Común de Investigación de la UE), datos horarios 2016–2023, coordenadas de la ciudad, 15° mirando al frente de la casa (NE), 14 % de pérdidas del sistema, −2,6 % por sombras entre filas y cargas.',
       'Consumo: 2 personas con teletrabajo, cocina de inducción (como el plano eléctrico), splits inverter para refrescar calibrados con la simulación de Aires, heladera inverter, red, bomba ½ HP, luces LED.',
-      'Caldera dual: losa radiante en toda la casa a 22 °C todo el día (con el contrapiso no conviene cortar de noche), modelo horario con las pérdidas de la simulación de Aires (303 W/K), ganancias de sol e internas (ISO 13790), EPS 50 mm bajo los caños con su pérdida a tierra, rendimiento 99 % + bomba 45 W; quincho abierto sábados y domingos de 8 a 16 h de abril a octubre; ACS 50 L por persona a 45 °C en un interacumulador de 150 L (1,3 kWh/día de pérdidas).',
+      'Caldera dual: losa radiante en toda la casa a 22 °C todo el día (con el contrapiso no conviene cortar de noche), modelo horario con las pérdidas de la simulación de Aires (≈ 300 W/K), ganancias de sol e internas (ISO 13790), EPS 50 mm bajo los caños con su pérdida a tierra, rendimiento 99 % + bomba 45 W; quincho abierto sábados y domingos de 8 a 16 h de abril a octubre; ACS 50 L por persona a 45 °C en un interacumulador de 150 L (1,3 kWh/día de pérdidas).',
       'Splits + termotanque: calefacción con los splits a 22 °C solo en ambientes en uso; termotanque eléctrico con timer de 11 a 16 h. La comparación con la caldera no es pareja: la losa mantiene toda la casa a 22 °C todo el día, así que la diferencia de consumo mezcla el equipo con el hábito.',
       'Inyección cero (por defecto): el inversor limita la generación con la pinza CT del tablero; lo que sobra con la batería llena se pierde y no se acredita. Derivador: resistencia de 2 kW en el tanque de ACS hasta 65 °C con el sobrante (supuesto: control proporcional; con el «smart load» on/off del Deye rinde algo menos).',
       'Tarifa EPEC residencial sin subsidio (SEF) vigente desde el 01/12/2026, impuestos estimados en ×1,40. Solo con inyección (trámite Usuario-Generador y medidor bidireccional) lo inyectado se acredita a $ 114,53/kWh sin impuestos (se descuenta del total de la factura) y el saldo a favor pasa al mes siguiente.',
@@ -20061,7 +20199,6 @@ void main() {
   // ============================================================================
   const redPlan = (() => {
     const btn = $('btnRedPlan'), hud = $('redHud');
-    if (!btn || !hud) return { setActive() {}, isActive: () => false };
 
     // Rack on the west wall of Oficina Walter at +1,85 m: between the desk (north wall) and the shelf (z 16,58), clear of
     // door P3 (z 17,89-18,79) and window V4 (east wall); the UPS outlet is beside it (electrical plan, of2_ups)
@@ -20335,7 +20472,7 @@ void main() {
       }
       // Average signal in 3 zones
       const grade = v => v >= -58 ? 'Óptimo' : v >= -67 ? 'Bueno' : v >= -74 ? 'Regular' : 'Débil';
-      $('redWifiStats').innerHTML = ZONES.map(([name, pts]) => { const v = zoneAvg(pts, useAp2); return `<div><strong>${name}:</strong> ${v} dBm (${grade(v)})</div>`; }).join('');
+      $('redWifiStats').innerHTML = ZONES.map(([name, pts]) => { const v = zoneAvg(pts, useAp2); return `<div><strong>${name}:</strong> ${String(v).replace('-', '−')} dBm (${grade(v)})</div>`; }).join('');
       render();
     }
     $('redAp2').addEventListener('change', updateWifiHeatmap);
@@ -20625,9 +20762,10 @@ void main() {
     hud.hidden = true;
     hud.setAttribute('role', 'group');
     hud.setAttribute('aria-label', 'Herramienta de medición');
-    hud.innerHTML = '<div class="mh-top"><span>📏 Tocá dos puntos · Esc para salir</span><button type="button" disabled>Borrar medidas</button></div>'
+    hud.innerHTML = '<div class="mh-top"><span>📏 Tocá dos puntos<span class="mh-fine"> · Esc para salir</span></span><button type="button" disabled>Borrar medidas</button></div>'
       + '<div class="mh-status" role="status"></div>'
-      + '<div class="mh-note">Medidas del modelo 3D (según planos); verificá en obra<span class="mh-fine"> · Shift: solo horizontal o vertical</span></div>';
+      + '<div class="mh-note">Medidas del modelo 3D (según planos); verificá en obra<span class="mh-fine"> · Shift: solo horizontal o vertical</span></div>'
+      + '<div class="mh-note">' + AVISO.short + '</div>';
     const clearBtn = hud.querySelector('button'), statusEl = hud.querySelector('.mh-status');
     const layer = document.createElement('div');
     layer.id = 'measureLayer';
@@ -21101,46 +21239,57 @@ void main() {
   // ---- Tour mode: scripted camera tour for the promo video (#tour, #tour=vertical, #tour=feed, #tour=horizontal:short) ----------
   // Plays once in real time in a normal browser (record it with OBS) and exposes window.__tour = { duration, captions,
   // ready, seek(t) } so tools/tour.py can render any time t exactly. Menu, dock and panels are hidden; captions, the
-  // solar chart card and the closing card are drawn here. Copy, timings and the brand placeholders live in TOUR.
+  // render photos, the solar chart card and the closing card are drawn here. Copy and timings live in TOUR.
   (() => {
     const TOUR = {
-      brand: '[Tu marca]',
-      whatsapp: '[WhatsApp]',
-      // shots: [from s, to s, shot from SHOTS below]; each shot's camera path stretches to its span.
+      cta: 'Probá la demo',                        // closing card, under its title: no brand and no contact data
+      // shots: [from s, to s, shot from SHOTS below]; each shot's camera path stretches to its span. A gap before a shot
+      //   (a photo block covers it) holds that shot's first frame.
+      // photos: [from s, to s, [[top, bottom], ...]] realistic renders of the gallery ('room key:variant'), full frame with
+      //   a slow zoom and crossfades (XF). Portrait stacks each pair, landscape shows the same list one by one. A block
+      //   fades in over the shot that ends XF after its start and out over the shot that starts XF before its end.
       // captions: [from s, to s, text], faded in and out inside the span; over the 'end' shot it is the card's title.
+      //   No figures of this house in them: they say what the viewer does. tools/tour.py takes its covers from the
+      //   middle of captions 1, 0 and the one before last: keep those moments clear of a crossfade.
       short: {                                     // ~40 s reel: #tour=vertical or #tour=feed (or #tour=horizontal:short)
-        shots: [[0, 5, 'orbit'], [5, 8, 'plan'], [8, 14, 'walk'], [14, 18, 'sun'], [18, 21, 'elec'], [21, 24, 'agua'],
-                [24, 26.5, 'thermal'], [26.5, 29, 'fan'], [29, 34, 'solar'], [34, 40, 'end']],
+        shots: [[0, 2.4, 'hook'], [15.5, 21, 'walk'], [21, 24.5, 'sun'], [24.5, 27, 'elec'], [27, 29.5, 'agua'],
+                [29.5, 32, 'thermal'], [32, 36, 'solar'], [36, 40, 'end']],
+        photos: [[1.9, 16, [['estar:1', 'comedor:1'], ['cocina:1', 'dormitorio:1'], ['quincho:2', 'comedor:3'], ['quincho:3', 'dormitorio:3']]]],
         captions: [
-          [0, 5, 'Recorré tu casa antes de construir'],
-          [5, 8, 'Con tus planos y tu terreno real'],
-          [8, 14, 'Entrá y caminá cada ambiente'],
-          [14, 18, 'Sol real según fecha y hora'],
-          [18, 24, 'Eléctrica, sanitaria y losa radiante'],
-          [24, 29, 'Confort térmico y flujo de aire'],
-          [29, 34, 'Paneles solares: consumo y ahorro'],
-          [34, 40, 'Pasame tus planos por WhatsApp'],
+          [0, 2.3, 'Tu casa, antes de construirla'],
+          [2.3, 9.7, 'Imágenes realistas de cada ambiente'],
+          [9.7, 16, 'De día y de noche'],
+          [16, 21, 'Entrá y caminá cada ambiente'],
+          [21, 24.5, 'Sol real según fecha y hora'],
+          [24.5, 29.5, 'Eléctrica, sanitaria y losa radiante'],
+          [29.5, 36, 'Confort térmico y energía solar'],
+          [36, 40, 'Tu casa, antes de construirla'],
         ],
       },
       long: {                                      // ~75 s: #tour or #tour=horizontal (or #tour=vertical:long)
-        shots: [[0, 7, 'orbit'], [7, 12, 'plan'], [12, 17, 'approach'], [17, 26, 'walk'], [26, 30, 'sunWinter'], [30, 34, 'sun'],
-                [34, 40.5, 'elec'], [40.5, 47, 'agua'], [47, 50, 'thermalWinter'], [50, 52.5, 'thermal'], [52.5, 57, 'fan'], [57, 65, 'solar'], [65, 75, 'end']],
+        shots: [[0, 3, 'hook'], [23.5, 27.5, 'plan'], [27.5, 30.5, 'approach'], [30.5, 38, 'walk'], [38, 41.5, 'sunWinter'], [41.5, 45.5, 'sun'],
+                [45.5, 49, 'elec'], [49, 52.5, 'agua'], [52.5, 54.7, 'thermalWinter'], [54.7, 56.9, 'thermal'], [56.9, 59.5, 'fan'],
+                [59.5, 64, 'solar'], [71, 75, 'end']],
+        photos: [
+          [2.5, 24, [['estar:1', 'comedor:1'], ['cocina:1', 'dormitorio:1'], ['quincho:2', 'estar:2'], ['comedor:2', 'cocina:2'], ['vestidor:1', 'bano_ppal:2']]],
+          [63.5, 71.5, [['comedor:3', 'quincho:3'], ['cocina:3', 'dormitorio:3']]],
+        ],
         captions: [
-          [0, 7, 'Tus planos y tu terreno, en 3D'],
-          [7, 12, 'Un plano 2D no alcanza'],
-          [12, 17, 'Desde el celu, sin instalar nada'],
-          [17, 21.5, 'Recorrela en primera persona'],
-          [21.5, 26, 'Medidas reales, fácil de compartir'],
-          [26, 30, 'Cómo entra el sol todo el año'],
-          [30, 34, 'Día y noche, según fecha y hora'],
-          [34, 40.5, 'Eléctrica: bocas y circuitos'],
-          [40.5, 44, 'Agua, cloaca, pluvial y losa radiante'],
-          [44, 47, 'Definido antes, sin cambios en obra'],
-          [47, 52.5, 'Confort térmico en invierno y verano'],
-          [52.5, 57, 'Flujo de aire del ventilador de techo'],
-          [57, 65, 'Paneles solares: consumo y ahorro'],
-          [65, 70, 'Pasame tus planos y el terreno'],
-          [70, 75, 'Te entrego el visor listo para usar'],
+          [0, 3, 'Tu casa, antes de construirla'],
+          [3, 13, 'Imágenes realistas de cada ambiente'],
+          [13, 24, 'Compará estilos y materiales'],
+          [24, 27.5, 'A partir de tus planos y tu terreno'],
+          [27.5, 30.5, 'Desde el celu, sin instalar nada'],
+          [30.5, 38, 'Recorrela en primera persona'],
+          [38, 41.5, 'Cómo entra el sol todo el año'],
+          [41.5, 45.5, 'Día y noche, según fecha y hora'],
+          [45.5, 49, 'Eléctrica: bocas y circuitos'],
+          [49, 52.5, 'Agua, cloaca, pluvial y losa radiante'],
+          [52.5, 56.9, 'Confort térmico en invierno y verano'],
+          [56.9, 59.5, 'Flujo de aire del ventilador de techo'],
+          [59.5, 64, 'Paneles solares: generación y consumo'],
+          [64, 70, 'Y de noche, con cada luz encendida'],
+          [71, 75, 'Tu casa, antes de construirla'],
         ],
       },
     };
@@ -21161,7 +21310,7 @@ void main() {
     const SHOTS = {
       plan: { real: false, cam: [[[14.3, 29, 18.8], [14, 0, 18.8]], [[27, 28, 19], [14, 0, 19]], [[37, 15, 19.5], [14, 0, 19]]],
               v: [[[13.2, 35, 15.0], [13.2, 0, 14.6]], [[14, 36, 33], [14, 0, 19]], [[14, 19, 44], [14, 0, 19.5]]] },
-      orbit: { season: 'summer', hour: 19.0, cam: arc([14, 0.5, 20], 27, 20, -70, 10) },
+      hook: { season: 'summer', hour: 19.0, cam: arc([14, 0.5, 20], 27, 20, -28, -6, 3) },   // short opening: a slow slice of the orbit
       approach: { season: 'summer', hour: 17.5, fp: true, door: true, cam: [[eye(12.9, 40), [12.8, 1.5, 30]], [eye(12.8, 33.2), [12.78, 1.45, 28.9]]] },
       walk: { hour: 14.5, fp: true, door: true, cam: [
         [[13.0, 1.62, 30.4], [12.95, 1.45, 27.0]], [[13.0, 1.6, 28.2], [12.0, 1.35, 25.6]], [[12.0, 1.6, 27.3], [9.2, 1.2, 27.5]],
@@ -21212,8 +21361,14 @@ void main() {
       #tourEnd { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 3vh; padding: 0 6vw;
         text-align: center; background: radial-gradient(ellipse at 50% 45%, rgb(5 9 14 / .5), rgb(5 9 14 / .88)); opacity: 0; }
       #tourEnd h2 { margin: 0; max-width: 78vw; font-size: 8vh; font-weight: 800; line-height: 1.06; letter-spacing: -.02em; text-wrap: balance; }
-      #tourEnd .brand { margin: 1vh 0 0; font-size: 4.6vh; font-weight: 720; letter-spacing: .03em; }
-      #tourEnd .wa { margin: 0; padding: .35em 1em; border-radius: 999px; background: #1f9d55; font-size: 3.8vh; font-weight: 700; }
+      #tourEnd .cta { margin: 1vh 0 0; padding: .35em 1.1em; border-radius: 999px; background: rgb(255 255 255 / .16);
+        border: 1px solid rgb(255 255 255 / .55); font-size: 3.8vh; font-weight: 700; }
+      #tourCap small { display: block; margin-top: .7em; font-size: 2.3vh; font-weight: 650; text-shadow: 0 0 .5em #000, 0 0 .2em #000; }
+      #tourCap small:empty { display: none; }
+      #tourPhotos, .tp-slide { position: absolute; inset: 0; }
+      .tp-slide { display: flex; flex-direction: column; gap: .5vw; background: #05080c; visibility: hidden; }
+      .tp-slide div { flex: 1; min-height: 0; overflow: hidden; }
+      .tp-slide img { display: block; width: 100%; height: 100%; object-fit: cover; }
       @media (orientation: portrait) {
         #tourCap { bottom: 35vh; }           /* 9:16: the text sits at 55-65 % of the height, clear of the apps' own UI */
         #tourCap span { font-size: 6.4vw; }
@@ -21227,15 +21382,15 @@ void main() {
         #tourChart .sl-kpi strong { font-size: 3vw; }
         #tourEnd { gap: 3.4vw; }
         #tourEnd h2 { font-size: 10.5vw; max-width: 86vw; }
-        #tourEnd .brand { font-size: 6.4vw; }
-        #tourEnd .wa { font-size: 5.6vw; }
+        #tourEnd .cta { font-size: 5.6vw; }
+        #tourCap small { font-size: 3.1vw; }
       }
       @media (orientation: portrait) and (min-aspect-ratio: 3/4) { #tourCap { bottom: 12vh; } }   /* 4:5 feed: nothing covers it */`;
     document.head.append(css);
     const ui = document.createElement('div');
     ui.id = 'tourUi';
-    ui.innerHTML = '<div id="tourDip"></div><div id="tourChart"></div><div id="tourEnd"><h2></h2><p class="brand"></p><p class="wa"></p></div>'
-      + '<div id="tourCap" role="status"><span></span></div>';
+    ui.innerHTML = '<div id="tourDip"></div><div id="tourChart"></div><div id="tourPhotos"></div><div id="tourEnd"><h2></h2><p class="cta"></p></div>'
+      + '<div id="tourCap" role="status"><span></span><small></small></div>';
     document.body.append(ui);
     const strays = () => { for (const e of [...document.documentElement.children]) if (e !== document.head && e !== document.body) e.remove(); };
     new MutationObserver(strays).observe(document.documentElement, { childList: true });   // widgets injected by filtering software
@@ -21251,8 +21406,42 @@ void main() {
     } });
     const capBox = boxLabel(capTxt, 1e9), chartBox = boxLabel(chartEl, 1e9 - 1);
     labelSources.push(() => [+capEl.style.opacity > 0 && capTxt.textContent && capBox, +chartEl.style.opacity > 0 && chartBox].filter(Boolean));
-    endEl.querySelector('.brand').textContent = TOUR.brand;
-    endEl.querySelector('.wa').textContent = TOUR.whatsapp;
+    endEl.querySelector('.cta').textContent = TOUR.cta;
+    // Render photos: the gallery's own files (31-gallery.js), so the demo build shows its neutral copies. One slide per
+    // pair (portrait) or per photo (landscape), laid out for the frame the page opened with.
+    // ponytail: no relayout when the window turns; reload the page (the recorder never resizes).
+    const XF = 0.5, slides = [];
+    for (const [p0, p1, pairs] of V.photos || []) {
+      const groups = innerWidth < innerHeight ? pairs : pairs.flat().map(id => [id]), D = (p1 - p0 - XF) / groups.length;
+      groups.forEach((ids, i) => {
+        const el = document.createElement('div');
+        el.className = 'tp-slide';
+        const imgs = ids.map(id => {
+          const [key, variant] = id.split(':'), img = new Image();
+          img.decoding = 'sync';                   // painted with its frame: a captured frame never misses its photo
+          img.alt = '';
+          img.src = renderSrc(RENDER_GALLERY.find(r => r.key === key && r.variant === +variant).file, 1200);
+          el.appendChild(document.createElement('div')).append(img);
+          return img;
+        });
+        $('tourPhotos').append(el);
+        slides.push({ el, imgs, a: p0 + i * D, z: p0 + (i + 1) * D + XF, last: i === groups.length - 1 });   // a slide stays until the next one covers it
+      });
+    }
+    function showPhotos(t) {
+      slides.forEach((s, i) => {
+        const o = t >= s.z ? 0 : Math.max(0, Math.min(1, (t - s.a) / XF, s.last ? (s.z - t) / XF : 1));
+        s.el.style.visibility = o > 0 ? 'visible' : 'hidden';
+        if (!(o > 0)) return;
+        s.el.style.opacity = o;
+        const u = (t - s.a) / (s.z - s.a) - 0.5;   // slow zoom and drift, the other way on every other photo
+        s.imgs.forEach((img, j) => {
+          const d = (i + j) % 2 ? 1 : -1;
+          img.style.transform = `scale(${(1.05 + d * 0.06 * u).toFixed(4)}) translateX(${(d * 1.6 * u).toFixed(3)}%)`;
+        });
+      });
+    }
+    const dipAt = V.shots.map(s => s[0]).filter(a => !(V.photos || []).some(([p0, p1]) => a >= p0 && a <= p1));   // under a photo: no dip
     function fillChart() {                         // the solar HUD's monthly chart and key figures, restyled for video
       const hud = $('solarHud'), pick = el => { const c = el.cloneNode(true); c.removeAttribute('id'); for (const e of c.querySelectorAll('[id]')) e.removeAttribute('id'); return c; };
       chartEl.replaceChildren(Object.assign(document.createElement('h3'), { textContent: 'Generación y consumo por mes' }));
@@ -21346,7 +21535,8 @@ void main() {
       const cap = V.captions.find(([a, b]) => t >= a && t < b) || (t >= duration ? V.captions[V.captions.length - 1] : null);
       const capO = cap ? Math.max(0, Math.min(1, (t - cap[0]) / FADE, cap[1] >= duration ? 1 : (cap[1] - t) / FADE)) : 0;
       const txt = cap ? cap[2] : '';
-      if (s.end) {
+      capEl.lastChild.textContent = s.hud && t >= shot[0] ? AVISO.mini : '';
+      if (s.end && t >= shot[0]) {
         endEl.firstChild.textContent = txt;
         endEl.firstChild.style.opacity = capO;
         endEl.style.opacity = Math.min(1, (t - shot[0]) / 0.6);
@@ -21358,7 +21548,8 @@ void main() {
         capEl.style.transform = `translate(-50%, ${((1 - capO) * 0.6).toFixed(3)}em)`;
       }
       chartEl.style.opacity = s.card ? Math.max(0, Math.min(1, (t - shot[0] - (camera.aspect < 1 ? 1.6 : 0.6)) / 0.5)) : 0;   // portrait: panels first
-      dipEl.style.opacity = Math.max(0, ...V.shots.map(([a]) => 1 - Math.abs(t - a) / DIP));
+      dipEl.style.opacity = Math.max(0, ...dipAt.map(a => 1 - Math.abs(t - a) / DIP));
+      showPhotos(t);
       render();
     }
 
@@ -21389,7 +21580,8 @@ void main() {
       },
     };
 
-    // ---- Setup: tour framing, no saving to this browser, HD + both lamp regimes compiled, every shot visited once ---
+    // ---- Setup: tour framing, no saving to this browser, HD + both lamp regimes compiled, every shot visited once and
+    // every photo decoded before `ready` ---
     CASA_QUALITY.motionScale = 1;                   // full resolution while the camera moves
     controls.enabled = false;
     save = () => {};                                // the tour must not overwrite the visitor's saved view
@@ -21405,6 +21597,7 @@ void main() {
         render();
         await frame();
       }
+      await Promise.all(slides.flatMap(s => s.imgs).map(img => img.decode()));   // a missing render stops the recorder (error)
       show(0);
       await frame();
       setLoadingUI(false);

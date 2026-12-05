@@ -73,8 +73,8 @@
     apply();
     view();
     if (plain !== true && CASA.start === 'real') {          // the demo opens on the street side, in Realista
-      camera.position.set(-6.5, 6, 20.5);
-      controls.target.set(0, 1.2, 9);
+      controls.target.set(2, 1, 6);              // from the SW corner, above the front trees: no canopy in the frame
+      camera.position.set(-14, 8, 9).multiplyScalar(portraitFit()).add(controls.target);   // same angle from further back on a portrait screen
       controls.update();
       transitionVisualMode(true, false);
     }
@@ -148,6 +148,24 @@
     });
     new ResizeObserver(clamp).observe(el);      // folding, unfolding or new content can push it past an edge
     addEventListener('resize', clamp);
+  }
+
+  // Phones: an open plan HUD is a bottom sheet over the lower half of the screen, right where "Centrar", a room filter
+  // or 🎯 put what they focus. While one is unfolded the picture is drawn shifted up (view offset: same camera, same
+  // picking), so the screen's free upper half is centred on the target.
+  {
+    const huds = [$('hvacHud'), $('elecHud'), $('redHud'), $('aguaHud'), $('solarHud')], phone = matchMedia('(max-width: 720px)');
+    const syncSheet = () => {
+      const on = phone.matches && huds.some(el => !el.hidden && !el.classList.contains('min'));
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (on) camera.setViewOffset(w, h, 0, Math.round(h * 0.22), w, h);
+      else if (camera.view && camera.view.enabled) camera.clearViewOffset();
+      else return;
+      render();
+    };
+    const watch = new MutationObserver(syncSheet);
+    for (const el of huds) watch.observe(el, { attributes: true, attributeFilter: ['hidden', 'class'] });
+    addEventListener('resize', syncSheet);
   }
 
   for (const tabBtn of document.querySelectorAll('.st-tab')) {

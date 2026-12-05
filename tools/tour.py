@@ -10,15 +10,16 @@ Abre la página en Edge/Chrome sin ventana (con la GPU), sirve la raíz del repo
 avanza __tour.seek(t) cuadro por cuadro, captura cada uno y lo pasa a ffmpeg: H.264 yuv420p, CRF 18, faststart.
 Salida en tools/out/video/ (o --out), siempre las tres versiones de cada formato más las portadas:
   tour-<formato>.mp4          master de alta calidad, sin audio, y tour-<formato>.srt (los textos en pantalla, para subtitular)
-  tour-<formato>-redes.mp4    para redes y WhatsApp (ver COPIES: tamaño, CRF, tope de bitrate y peso previsto)
+  tour-<formato>-redes.mp4    para redes y WhatsApp, menos de 16 MB (ver COPIES: tamaño, CRF, tope de bitrate y peso máximo)
   tour-<formato>-web.mp4      liviano (< 5 MB) para la página; el vertical se copia además a promo/tour.mp4 con su
                               portada promo/tour-poster.jpg, que es lo que muestra servicio.html
-  tour-<formato>-portada-N.jpg  3 cuadros clave con su texto en pantalla, para usar de portada
+  tour-<formato>-portada-N.jpg  3 cuadros clave con su texto en pantalla, para usar de portada (horizontal 1280×720,
+                              vertical 1080×1920, feed 1080×1350)
 --audio mezcla una pista de música (se repite si es más corta, con fundido de entrada y salida) y --voz una locución; con
 las dos, la música baja sola debajo de la voz. El audio va en las copias redes y web; el master queda mudo. Guardá la
 licencia de cada pista junto al archivo.
 Grabá siempre la demo anónima recién generada (python -I tools/demo.py): el recorrido vive en las fuentes del visor.
-Textos, tiempos, marca y WhatsApp: objeto TOUR al principio de tools/src/js/35-tour.js. Para grabar con OBS en cambio,
+Textos, tiempos y fotos (renders): objeto TOUR al principio de tools/src/js/35-tour.js. Para grabar con OBS en cambio,
 abrí demo.html#tour (o #tour=vertical, #tour=feed) en el navegador: se reproduce solo, en tiempo real.
 Requiere ffmpeg (una vez: winget install Gyan.FFmpeg): variable FFMPEG con la ruta, o en el PATH.
 """
@@ -35,12 +36,13 @@ SIZES = {"horizontal": (1920, 1080), "vertical": (1080, 1920), "feed": (1080, 13
 GPU = ("--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio")   # check.py pins SwiftShader for pixel-stable references
 # Copies re-encoded from the master: suffix -> format -> (size, CRF, max video bitrate kbit/s, audio kbit/s, size target MB)
 COPIES = {
-    "redes": {"horizontal": ((1280, 720), 26, 4000, 160, 35), "vertical": ((1080, 1920), 26, 5000, 160, 25),
-              "feed": ((1080, 1350), 26, 5000, 160, 25)},
+    "redes": {"horizontal": ((1280, 720), 28, 4000, 160, 16), "vertical": ((1080, 1920), 26, 5000, 160, 16),   # 16 MB: WhatsApp Status
+              "feed": ((1080, 1350), 26, 5000, 160, 16)},
     "web": {"horizontal": ((854, 480), 28, 400, 64, 5), "vertical": ((720, 1280), 28, 800, 96, 5), "feed": ((720, 900), 28, 800, 96, 5)},
 }
 PAGE_FORMAT = "vertical"                         # the one servicio.html embeds (promo/tour.mp4 + promo/tour-poster.jpg)
-COVERS = (0, 2, -2)                              # captions whose mid frame becomes a cover: opening, walk, solar
+COVERS = (1, 0, -2)                              # captions whose mid frame becomes a cover: renders (the page's poster), opening, last before the end
+COVER_WIDTH = {"horizontal": 1280}               # YouTube thumbnail size; the other formats keep the master's (1080 wide)
 
 
 def find_ffmpeg():
@@ -148,7 +150,7 @@ def copies(ffmpeg, fmt, music, voice, promo):
     ok = [copy(ffmpeg, fmt, kind, music, voice) for kind in COPIES]
     master, spans = os.path.join(OUT, "tour-%s.mp4" % fmt), srt_spans(fmt)
     for n, i in enumerate(COVERS, 1):
-        still(ffmpeg, master, sum(spans[i]) / 2, os.path.join(OUT, "tour-%s-portada-%d.jpg" % (fmt, n)))
+        still(ffmpeg, master, sum(spans[i]) / 2, os.path.join(OUT, "tour-%s-portada-%d.jpg" % (fmt, n)), COVER_WIDTH.get(fmt))
     print("%s: %d portadas tour-%s-portada-N.jpg" % (fmt, len(COVERS), fmt))
     if promo and fmt == PAGE_FORMAT:
         shutil.copyfile(os.path.join(OUT, "tour-%s-web.mp4" % fmt), os.path.join(PROMO, "tour.mp4"))

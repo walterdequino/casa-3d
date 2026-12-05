@@ -58,9 +58,10 @@
     hud.hidden = true;
     hud.setAttribute('role', 'group');
     hud.setAttribute('aria-label', 'Herramienta de medición');
-    hud.innerHTML = '<div class="mh-top"><span>📏 Tocá dos puntos · Esc para salir</span><button type="button" disabled>Borrar medidas</button></div>'
+    hud.innerHTML = '<div class="mh-top"><span>📏 Tocá dos puntos<span class="mh-fine"> · Esc para salir</span></span><button type="button" disabled>Borrar medidas</button></div>'
       + '<div class="mh-status" role="status"></div>'
-      + '<div class="mh-note">Medidas del modelo 3D (según planos); verificá en obra<span class="mh-fine"> · Shift: solo horizontal o vertical</span></div>';
+      + '<div class="mh-note">Medidas del modelo 3D (según planos); verificá en obra<span class="mh-fine"> · Shift: solo horizontal o vertical</span></div>'
+      + '<div class="mh-note">' + AVISO.short + '</div>';
     const clearBtn = hud.querySelector('button'), statusEl = hud.querySelector('.mh-status');
     const layer = document.createElement('div');
     layer.id = 'measureLayer';

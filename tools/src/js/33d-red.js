@@ -5,7 +5,6 @@
   // ============================================================================
   const redPlan = (() => {
     const btn = $('btnRedPlan'), hud = $('redHud');
-    if (!btn || !hud) return { setActive() {}, isActive: () => false };
 
     // Rack on the west wall of Oficina Walter at +1,85 m: between the desk (north wall) and the shelf (z 16,58), clear of
     // door P3 (z 17,89-18,79) and window V4 (east wall); the UPS outlet is beside it (electrical plan, of2_ups)
@@ -279,7 +278,7 @@
       }
       // Average signal in 3 zones
       const grade = v => v >= -58 ? 'Óptimo' : v >= -67 ? 'Bueno' : v >= -74 ? 'Regular' : 'Débil';
-      $('redWifiStats').innerHTML = ZONES.map(([name, pts]) => { const v = zoneAvg(pts, useAp2); return `<div><strong>${name}:</strong> ${v} dBm (${grade(v)})</div>`; }).join('');
+      $('redWifiStats').innerHTML = ZONES.map(([name, pts]) => { const v = zoneAvg(pts, useAp2); return `<div><strong>${name}:</strong> ${String(v).replace('-', '−')} dBm (${grade(v)})</div>`; }).join('');
       render();
     }
     $('redAp2').addEventListener('change', updateWifiHeatmap);

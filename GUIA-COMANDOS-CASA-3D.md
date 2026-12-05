@@ -6,7 +6,7 @@ Referencia rápida para navegar, inspeccionar medidas, controlar iluminación/so
 
 ## 1. Modos de Navegación (Orbital vs. 1ª Persona)
 
-En el panel izquierdo (bloque **🧭 Navegación**) o presionando la tecla **`F`** podés alternar al instante entre dos modos:
+En el panel izquierdo (pestaña **Vista**, bloque **Cámara y Vistas**), con el botón **🚶 1ª Persona** de la barra inferior o presionando la tecla **`F`** podés alternar al instante entre dos modos:
 
 ### A. Modo **1ª Persona (360°)** — *Recomendado para interiores y espacios reducidos*
 Abre la lente a `64°` (estilo gran angular arquitectónico sin recortes de paredes cercanas) y te permite **girar sobre tu propio eje sin desplazarte**:
@@ -51,7 +51,7 @@ Abre la lente a `64°` (estilo gran angular arquitectónico sin recortes de pare
 | **`E` / `Q`** | Subir / bajar altura de la cámara. |
 | **`Shift` + `WASD`/`QE`** | Acelerar movimiento (**×2,2**). |
 | **`Alt` + `WASD`/`QE`** | Movimiento lento de alta precisión (**×0,35**, ideal en baños o vestidor). |
-| **`Esc`** | Cerrar la ficha de medidas y quitar la selección celeste. |
+| **`Esc`** | Cerrar la ficha de medidas (y quitar la selección celeste) o la galería de renders. |
 
 > **Nota:** Cuando el foco está en un control deslizante (como la hora del sol), hacé clic en el modelo para volver a usar el teclado.
 
@@ -69,26 +69,31 @@ Abre la lente a `64°` (estilo gran angular arquitectónico sin recortes de pare
 
 ## 4. Panel Lateral y Funciones del Visor
 
-- **Modo realista:** activa terreno con pendiente real, pasto, árboles, revestimientos, mobiliario y luminarias.
-- **Calidad alta (PBR / HDR):** activa texturas reales PBR, cielo físico y post-procesado HDR con bloom.
-- **Modo noche:** pasa a horario nocturno (`21:30`) y enciende el sistema de iluminación arquitectónica.
-- **💡 Luces por espacio:**
+El panel tiene cuatro pestañas: **Vista**, **Sol y Luz**, **Medidas** y **Guía**. Arriba de ellas están el modo y el selector **📍 Ir adentro de un ambiente…**. En el celular el panel se abre con **☰ Menú**.
+
+- **📐 Plano / 🏡 Realista / ✨ HD:** Plano muestra el plano aprobado como piso con los muros encima; Realista suma terreno con pendiente real, pasto, árboles, revestimientos, mobiliario y luminarias; HD agrega texturas PBR, cielo físico y post-procesado con bloom.
+- **Botón ☀️ / 🌙 (al lado del modo):** pasa a horario nocturno (`21:30`) y enciende la iluminación arquitectónica, o vuelve al día.
+- **💡 Luces por Espacio** (pestaña Sol y Luz):
   - **Prender todas / Apagar todas:** control maestro de iluminación.
   - **Cálido (3000 K) / Frío (5000 K):** cambia temperatura de color de las luces interiores y de fachada.
   - **Checkboxes por ambiente:** enciende/apaga cada espacio individualmente y muestra potencia LED instalada (`W`) y consumo mensual estimado (`kWh/mes`).
-- **Sol y Estación (Villa Carlos Paz):**
-  - **Deslizador de hora (`00:00` – `24:00`):** simula recorrido solar real y sombras.
+- **Recorrido Solar** (pestaña Sol y Luz):
+  - **Deslizador de hora (`00:00` – `24:00`)** y accesos `09:00`, `13:00`, `17:30` y `21:30`: simula recorrido solar real y sombras.
   - **Verano / Equinoccio / Invierno:** ajusta inclinación solar según época del año.
   - **Brújula (arriba a la derecha):** rota en tiempo real con la cámara y marca el **Norte (`N`)** y la posición del sol (punto naranja).
-- **Techo:** muestra u oculta la cubierta para inspeccionar el interior desde arriba.
+- **Techo visible:** muestra u oculta la cubierta para inspeccionar el interior desde arriba.
 - **Paredes (`Sólidas` · `Transp.` · `Ocultas`):** deja las paredes normales, semitransparentes tipo rayos X (para ver interiores a través de muros sin perder referencia de aberturas) o totalmente ocultas. Además en modo `Transp.` u `Ocultas` los clics atraviesan las paredes para seleccionar muebles directamente.
-- **Medidas de aberturas:** muestra u oculta etiquetas de aberturas (`P1`, `P2`, `V1`, `V4`, etc.).
+- **Paneles solares:** muestra u oculta los paneles del techo, el inversor y la batería.
+- **Etiquetas de aberturas / Etiquetas de ambientes:** muestra u oculta las etiquetas de aberturas (`P1`, `P2`, `V1`, `V4`, etc.) y las de cada ambiente con sus medidas.
 - **Botones de vista rápida:**
   - **Perspectiva:** vista aérea general en 3/4.
   - **Planta:** vista cenital desde arriba.
   - **Peatón:** vista a altura de ojos (`1,65 m`) desde la calle frente a la cochera.
-  - **Reset:** vuelve la cámara y opciones al estado inicial (útil si te alejás demasiado).
+  - **↺ Volver al inicio:** vuelve la cámara y opciones al estado inicial (útil si te alejás demasiado).
+  - **🔗 Compartir vista:** copia un link que abre el visor en la vista actual. **📷 Bajar imagen:** guarda una captura.
 - **Guardado automático:** el navegador guarda tu última posición de cámara, modo, hora y luces automáticamente al recargar.
+- **Pestaña Medidas:** superficies libres de cada ambiente; clic en uno para resaltarlo en 3D.
+- **Pestaña Guía:** atajos, calidad gráfica del dispositivo (**🪶 Modo liviano** recarga en calidad baja), datos del proyecto y créditos.
 
 ### Barra inferior: planos e instalaciones (se abre uno por vez)
 
@@ -97,6 +102,7 @@ Abre la lente a `64°` (estilo gran angular arquitectónico sin recortes de pare
 - **📶 Red / Wi-Fi:** bajada de fibra desde el pilar, rack con ONT y router en la Oficina Walter, cañerías Cat6A, AP del comedor, cámaras y mapa de cobertura Wi-Fi 5 GHz estimado (muros de steel frame incluidos).
 - **💧 Sanitaria:** agua fría y caliente, cisterna y bomba, cloaca, ventilaciones, pluvial y losa radiante, con el resumen de verificaciones.
 - **☀️ Solar:** paneles sobre el techo, casilla del inversor y la batería, y balance anual de generación, consumo y ahorro.
+- **🖼️ Renders:** galería de renders por ambiente, con un botón que te lleva a ese ambiente en 3D. **🚶 1ª Persona:** entra y sale del modo 1ª Persona. **📏 Medir:** medí punto a punto con dos clics o dos toques.
 - **Paneles flotantes:** se arrastran desde el encabezado o la manija `⠿` (doble clic o `Inicio` los devuelve a su lugar) y se minimizan con `–`. En el celular, al abrir un plano se pliega el menú para que no tape el panel.
 - **Etiquetas:** nunca se superponen; si dos chocan en pantalla queda la más importante y la otra vuelve al mover la cámara.
 
@@ -105,7 +111,7 @@ Abre la lente a `64°` (estilo gran angular arquitectónico sin recortes de pare
 ## 5. Recetas Rápidas de Uso
 
 - **Entrar cómodo a un ambiente (ej. Dormitorio o Baño Principal):**
-  1. Desactivá **Techo**.
+  1. Desactivá **Techo visible**.
   2. Hacé **doble clic** dentro del ambiente para fijar ahí el punto de giro.
   3. Acercate con la **rueda** o **`Ctrl` + rueda**, y girá con clic izquierdo.
 - **Recorrer la casa caminando a altura de persona:**
@@ -113,7 +119,7 @@ Abre la lente a `64°` (estilo gran angular arquitectónico sin recortes de pare
   2. Movete con **`W A S D`** y mirá alrededor arrastrando con el mouse.
   3. Mantené **`Alt`** si querés avanzar despacio dentro de ambientes chicos.
 - **¿Te perdiste o te fuiste muy lejos?**
-  - Tocá **Perspectiva** o **Reset** en el panel izquierdo.
+  - Tocá **Perspectiva** o **Volver al inicio** en el panel izquierdo.
 
 ---
 
@@ -121,10 +127,10 @@ Abre la lente a `64°` (estilo gran angular arquitectónico sin recortes de pare
 
 Desde PowerShell en la carpeta del repo. Una vez: `pip install -r requirements.txt` (Python 3.10+; solo Pillow). El chequeo y el video usan Edge o Chrome, y el video además ffmpeg (`winget install Gyan.FFmpeg`).
 
-- **Todo de una vez** (modelo y entorno si están las fuentes en `fuentes\`, renders WebP, `index.html`, `demo.html`, chequeo y números de `servicio.html`):
+- **Todo de una vez** (modelo y entorno si están las fuentes en `fuentes\`, renders WebP, `index.html`, `demo.html` y chequeo):
   ```powershell
   python -I tools/build_all.py
-  python -I tools/build_all.py --skip check     # saltear pasos: model, renders, build, demo, check, servicio
+  python -I tools/build_all.py --skip check     # saltear pasos: model, renders, build, demo, check
   ```
 - **Recompilar solo `index.html`** después de editar los fuentes del visor en `tools\src\` (`shell.html`, `styles.css` y `js\NN-*.js`, que se concatenan en orden numérico):
   ```powershell
@@ -135,7 +141,7 @@ Desde PowerShell en la carpeta del repo. Una vez: `pip install -r requirements.t
   ```powershell
   python -I tools/renders.py
   ```
-- **Demo anónima para `servicio.html`** (mismo visor sin nombres, números de casa, patente, proveedores, precios ni ciudad, con la foto aérea difuminada; falla si queda algún dato personal):
+- **Demo anónima para `servicio.html`** (mismo visor sin nombres, números de casa, patente, proveedores, precios ni ciudad, y sin la foto aérea ni las casas vecinas: el suelo es genérico; falla si queda algún dato personal):
   ```powershell
   python -I tools/demo.py
   ```
@@ -147,7 +153,8 @@ Desde PowerShell en la carpeta del repo. Una vez: `pip install -r requirements.t
   ```
 - **Video promocional** (graba `demo.html#tour`; salida en `tools\out\video\`, y el video de la página en `promo\tour.mp4`):
   ```powershell
-  python -I tools/tour.py                                   # horizontal y vertical: master, -redes, -web y portadas
+  python -I tools/tour.py                                   # horizontal y vertical: master, -redes (< 16 MB), -web y portadas
   python -I tools/tour.py --format feed                     # 4:5 (1080×1350) para el feed de Instagram y Facebook
-  python -I tools/tour.py --solo-redes --audio pista.mp3 --voz locucion.mp3   # copias con música y locución, sin regrabar
+  python -I tools/tour.py --solo-redes                      # rehace copias y portadas desde los masters, sin regrabar
+  python -I tools/tour.py --solo-redes --audio pista.mp3 --voz locucion.mp3   # lo mismo, con música y locución
   ```

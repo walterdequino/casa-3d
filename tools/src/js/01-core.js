@@ -14,6 +14,28 @@
     document.title = $('pageH1').textContent = 'Demo · Visor 3D de tu casa';
     for (const el of document.querySelectorAll('.demo-only')) el.hidden = false;
   }
+  // ---- Aviso: the viewer's one disclaimer; change the wording here only --------------------------------------
+  // Every plan HUD (shell.html: <aside data-aviso="that panel's own caveat">) shows `short` under its header and, on
+  // "ver más", `full` plus its caveat. The measure tool (33f) and the inspector cards of an open plan (29) show `short`,
+  // the Guía tab `full` (#avisoFull) and the tour (35) `mini` over the technical layers.
+  const AVISO = {
+    mini: 'Estimación orientativa · no reemplaza a profesionales matriculados',
+    short: 'Estimación orientativa: puede tener errores. No es un proyecto ni reemplaza a profesionales matriculados.',
+    full: 'Todo lo que muestra este visor (planos de instalaciones, cálculos, medidas, consumos, costos y ahorros) es siempre una '
+      + 'estimación orientativa y puede contener errores u omisiones. No es un proyecto ni un cálculo certificado, y no reemplaza a '
+      + 'los profesionales matriculados (arquitecto, ingeniero, electricista matriculado, sanitarista, gasista) ni las aprobaciones '
+      + 'municipales o de las empresas de servicios. No construyas, compres ni contrates nada a partir de estos datos sin que un '
+      + 'profesional los verifique.',
+  };
+  for (const hud of document.querySelectorAll('aside[data-aviso]')) {
+    const d = document.createElement('details'), p = t => Object.assign(document.createElement('p'), { textContent: t });
+    d.className = 'hud-note aviso';
+    d.innerHTML = '<summary><span></span> <u>ver más</u></summary>';
+    d.querySelector('span').textContent = '⚠️ ' + AVISO.short;
+    d.append(p(AVISO.full), ...(hud.dataset.aviso ? [p(hud.dataset.aviso)] : []));
+    hud.firstElementChild.after(d);
+  }
+  $('avisoFull').textContent = AVISO.full;
   // One-line message at the top of the screen, with an optional action button. ms 0 keeps it until the action is taken.
   let noticeTimer = 0;
   function notice(text, action = '', onAction = null, ms = 6000) {

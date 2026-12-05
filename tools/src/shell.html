@@ -19,8 +19,8 @@
 </style>
 <style id="fx-styles">
 #fxNotice {
-  position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 60;
-  padding: 7px 14px; border-radius: 999px; font: 600 12.5px/1.3 system-ui, sans-serif;
+  position: fixed; top: 14px; left: 0; right: 0; margin-inline: auto; width: fit-content; max-width: calc(100vw - 24px); box-sizing: border-box; z-index: 60;
+  padding: 7px 14px; border-radius: 18px; font: 600 12.5px/1.3 system-ui, sans-serif;
   color: #fff7e6; background: rgba(32, 36, 44, .88); box-shadow: 0 4px 16px rgba(0, 0, 0, .28);
   pointer-events: none;
 }
@@ -30,7 +30,7 @@
 <h1 id="pageH1" class="st-sr-only">Casa 3D · Visor 3D interactivo</h1>
 <canvas id="view" role="img" aria-label="Vista 3D interactiva de la casa y el terreno"></canvas>
 
-<a id="demoCta" class="demo-only" href="servicio.html#contacto" target="_blank" rel="noopener" hidden>Quiero el de mi casa<span class="st-sr-only"> (se abre en otra pestaña)</span></a>
+<a id="demoCta" class="demo-only" href="servicio.html" target="_blank" rel="noopener" hidden>Quiero el de mi casa<span class="st-sr-only"> (se abre en otra pestaña)</span></a>
 
 <div id="firstHint" role="dialog" aria-labelledby="fhTitle" hidden>
   <div class="fh-head"><strong id="fhTitle">Cómo usar el visor</strong><span id="fhStep"></span></div>
@@ -208,6 +208,10 @@
         <button id="btnLite" class="st-lite" type="button" title="Recarga el visor con menos resolución, texturas más chicas y sin sombras de lámparas">🪶 Modo liviano</button>
       </div>
       <div class="st-card">
+        <div class="st-card-hd"><span>Aviso legal</span></div>
+        <p class="hint" id="avisoFull" style="margin:0;line-height:1.45"></p>
+      </div>
+      <div class="st-card">
         <div class="st-card-hd"><span>Datos del Proyecto</span></div>
         <p class="hint" style="margin:0;line-height:1.45">Vivienda unifamiliar según expediente municipal aprobado (planta 1:100, planilla de aberturas, cortes y planta de techos). Lote 1.949,11 m² con relieve topográfico real del agrimensor y mosaico satelital calzado. Mobiliario, revestimientos, iluminación arquitectónica y paisajismo son propuesta de diseño.</p>
       </div>
@@ -246,7 +250,7 @@
   </div>
 </div>
 
-<aside id="inspector" hidden aria-live="polite">
+<aside id="inspector" hidden aria-live="polite" aria-label="Ficha del elemento seleccionado">
   <div class="ins-head">
     <div>
       <span class="ins-cat" id="insCat">Elemento</span>
@@ -263,9 +267,13 @@
   </div>
   <div class="ins-elev"><span id="insElev">Nivel: —</span><span id="insExtra"></span></div>
   <div class="ins-meta" id="insMeta"></div>
+  <details class="ins-items" id="insItems" hidden>
+    <summary id="insItemsCnt">Elementos de este ambiente</summary>
+    <div id="insItemList" role="group" aria-labelledby="insItemsCnt"></div>
+  </details>
 </aside>
 
-<aside id="hvacHud" hidden aria-live="polite" aria-label="Control de Aires Acondicionados Inverter y Mapa Térmico">
+<aside id="hvacHud" data-aviso="Clima: no es un balance térmico firmado. Día de diseño, infiltración y sombras son supuestos (lista abajo); el número chico de cada ambiente es el rango." hidden aria-live="polite" aria-label="Control de Aires Acondicionados Inverter y Mapa Térmico">
   <div class="hv-head">
     <div>
       <h3 class="hv-title" id="hvacTitle">❄️ Control Aires Inverter</h3>
@@ -275,7 +283,6 @@
     <button class="pn-min" type="button" aria-expanded="true" title="Minimizar" aria-label="Minimizar panel de aires"></button>
     <button id="hvacClose" class="hv-close" type="button" aria-label="Cerrar control de aires">×</button>
   </div>
-  <p class="hud-note"><strong>Estimación con supuestos</strong>, no un balance térmico firmado: día de diseño, infiltración y sombras son supuestos (lista abajo). El número chico es el rango.</p>
 
   <div class="hv-seg" role="group" aria-label="Modo climático">
     <button type="button" data-hvmode="cool" class="cool on">❄️ Verano (Frío)</button>
@@ -350,7 +357,7 @@
   </details>
 </aside>
 
-<aside id="elecHud" hidden role="region" aria-label="Plano eléctrico: tableros, circuitos, tomas y llaves">
+<aside id="elecHud" data-aviso="Eléctrico: propuesta de anteproyecto. La instalación la proyecta, ejecuta y certifica un instalador electricista habilitado (Ley 10.281 de Córdoba): quedan a su cargo el unifilar, la verificación de cables, la caída de tensión y el poder de corte." hidden role="region" aria-label="Plano eléctrico: tableros, circuitos, tomas y llaves">
   <div class="eh-head">
     <div>
       <h3>⚡ Plano Eléctrico</h3>
@@ -365,8 +372,6 @@
     <button id="elecCenter" type="button" class="primary">📐 Centrar Vista Plano</button>
     <button id="elec3d" type="button">🧊 Ver Alturas 3D</button>
   </div>
-
-  <p class="hud-note"><strong>Propuesta de anteproyecto</strong>, no un proyecto eléctrico: la instalación la proyecta, ejecuta y certifica un instalador electricista habilitado (Ley 10.281 de Córdoba). Quedan a su cargo el unifilar, la verificación de cables, la caída de tensión y el poder de corte.</p>
 
   <select id="elecRoomFilter" class="eh-filter" aria-label="Filtrar plano por ambiente">
     <option value="">🏠 Todos los ambientes (casa completa)</option>
@@ -390,7 +395,7 @@
   <div class="eh-sec"><span>Capas del plano</span><span id="elecTotalBadge">— bocas</span></div>
   <div class="eh-layers" id="elecLayerList">
     <div class="eh-layer">
-      <label><input type="checkbox" data-elayer="tablero" checked><span class="eh-swatch" style="background:#e11d48"></span> Tableros (TP · TS · pilar)</label>
+      <label><input type="checkbox" data-elayer="tablero" checked><span class="eh-swatch" style="background:#e11d48"></span> Tableros (TP · TS · TCC · pilar)</label>
       <span class="eh-cnt" id="ec_tablero">0</span>
     </div>
     <div class="eh-layer">
@@ -429,7 +434,7 @@
   </div>
 </aside>
 
-<aside id="redHud" hidden role="region" aria-label="Plano de red: fibra, rack, Cat6A y cobertura Wi-Fi">
+<aside id="redHud" data-aviso="" hidden role="region" aria-label="Plano de red: fibra, rack, Cat6A y cobertura Wi-Fi">
   <div class="eh-head">
     <div>
       <h3>📶 Red / Wi-Fi</h3>
@@ -498,7 +503,7 @@
   </div>
 </aside>
 
-<aside id="aguaHud" hidden role="region" aria-label="Plano sanitario: agua fría y caliente, cisterna, cloaca, ventilaciones y pluvial">
+<aside id="aguaHud" data-aviso="" hidden role="region" aria-label="Plano sanitario: agua fría y caliente, cisterna, cloaca, ventilaciones y pluvial">
   <div class="eh-head">
     <div>
       <h3>💧 Instalación Sanitaria</h3>
@@ -546,7 +551,7 @@
   </div>
 </aside>
 
-<aside id="solarHud" hidden role="region" aria-label="Sistema solar fotovoltaico: generación, consumo y ahorro">
+<aside id="solarHud" data-aviso="" hidden role="region" aria-label="Sistema solar fotovoltaico: generación, consumo y ahorro">
   <div class="eh-head">
     <div>
       <h3>☀️ Energía Solar</h3>

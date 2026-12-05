@@ -1,118 +1,121 @@
 # Video demo: guion, locución, música y posteos
 
-Video mudo grabado del visor con `python -I tools/tour.py` (modo tour sobre `demo.html`).
-Completar `[Tu marca]` y `[WhatsApp]` antes de publicar.
+Video mudo grabado del visor con `python -I tools/tour.py --format all` (modo tour sobre `demo.html`).
+Textos, tiempos y fotos: objeto `TOUR` al principio de `tools/src/js/35-tour.js`. El video no lleva marca ni datos de
+contacto: cierra con "Tu casa, antes de construirla" y "Probá la demo". Las imágenes realistas (renders de la galería)
+ocupan más de un tercio del video y entran a los 2 segundos.
 
-## 1. Captions (texto en pantalla, ~40 s)
+## 1. Captions (texto en pantalla, ~40 s: vertical 9:16 y feed 4:5)
+
+En vertical y feed las imágenes van de a dos, una arriba de la otra; en horizontal, de a una a pantalla completa.
 
 | Tramo | Toma | Texto |
 |---|---|---|
-| 0–5 s | Vuelo orbital al atardecer | Recorré tu casa antes de construir |
-| 5–8 s | Plano 2D que se levanta a 3D | Con tus planos y tu terreno real |
-| 8–14 s | Primera persona: entrada, living, cocina | Entrá y caminá cada ambiente |
-| 14–18 s | Sol del día a la noche | Sol real según fecha y hora |
-| 18–24 s | Plano eléctrico y sanitario | Eléctrica, sanitaria y losa radiante |
-| 24–29 s | Mapa térmico + ventilador | Confort térmico y flujo de aire |
-| 29–34 s | Paneles solares + gráfico | Paneles solares: consumo y ahorro |
-| 34–40 s | Placa final | Pasame tus planos por WhatsApp |
+| 0–2 s | Vuelo corto sobre la casa al atardecer | Tu casa, antes de construirla |
+| 2–10 s | Imágenes realistas: estar + comedor, cocina + dormitorio | Imágenes realistas de cada ambiente |
+| 10–16 s | Imágenes realistas: quincho + comedor de noche, quincho + dormitorio de noche | De día y de noche |
+| 16–21 s | Primera persona: entrada, living, cocina | Entrá y caminá cada ambiente |
+| 21–24,5 s | Sol del día a la noche | Sol real según fecha y hora |
+| 24,5–29,5 s | Plano eléctrico y sanitario | Eléctrica, sanitaria y losa radiante |
+| 29,5–36 s | Mapa térmico + paneles solares con gráfico | Confort térmico y energía solar |
+| 36–40 s | Placa final | Tu casa, antes de construirla · Probá la demo |
+
+Sobre las capas técnicas (24,5–36 s) aparece además, en chico: "Estimación orientativa · no reemplaza a profesionales
+matriculados".
 
 Ganchos alternativos para testear (0–2 s):
-1. "Revisá todo antes de emplacar" / voz: "¿Construís en seco? Revisá todo antes."
+1. "Mirá tu casa terminada antes de empezar" / voz: "¿Vas a construir? Mirala terminada antes."
 2. "Caminá tu casa desde el celu" / voz: "Caminá tu casa antes de construirla."
 3. "¿No entendés tus planos 2D?" / voz: "¿Te cuesta imaginarte tus planos?"
 
 ## 2. Locución (~40 s)
 
-- 0–5 s: ¿Vas a construir? Recorré tu casa antes.
-- 5–8 s: Con tus planos y tu terreno real, la armo en un visor web 3D.
-- 8–14 s: La recorrés en primera persona desde el navegador o el celular: entrada, living, cocina.
-- 14–18 s: Probás el sol real, día y noche, según fecha y hora.
-- 18–24 s: Ves eléctrica con bocas y circuitos, y sanitaria: agua, cloaca, pluvial y losa radiante.
-- 24–29 s: Simulás invierno y verano por ambiente, con calefacción, aire y el flujo del ventilador.
-- 29–34 s: También evaluás paneles solares en el techo, con consumo mensual y ahorro.
-- 34–40 s: Ideal si construís en steel frame o en seco. Escribime por [WhatsApp]. [Tu marca].
+- 0–2 s: Tu casa, antes de construirla.
+- 2–10 s: Mirá cada ambiente en imágenes realistas: estar, comedor, cocina, dormitorio.
+- 10–16 s: De día y de noche, con la luz encendida.
+- 16–21 s: Y recorrela en 3D, en primera persona, desde el navegador o el celular.
+- 21–24,5 s: Probás el sol real según fecha y hora.
+- 24,5–29,5 s: Ves la propuesta eléctrica y sanitaria, con losa radiante.
+- 29,5–36 s: Y una estimación del confort térmico y de la energía solar.
+- 36–40 s: Todo orientativo, para decidir mejor con tus profesionales. Probá la demo.
 
 ## 3. Subtítulos (.srt)
 
 ```srt
 1
-00:00:00,000 --> 00:00:04,800
-¿Vas a construir?
-Recorré tu casa antes.
+00:00:00,000 --> 00:00:02,200
+Tu casa, antes de construirla.
 
 2
-00:00:05,000 --> 00:00:06,400
-Con tus planos y tu terreno real,
+00:00:02,300 --> 00:00:06,000
+Mirá cada ambiente
+en imágenes realistas:
 
 3
-00:00:06,400 --> 00:00:07,800
-la armo en un visor web 3D.
+00:00:06,000 --> 00:00:09,600
+estar, comedor, cocina, dormitorio.
 
 4
-00:00:08,000 --> 00:00:11,200
-La recorrés en primera persona
-desde el navegador o el celular:
+00:00:09,700 --> 00:00:15,800
+De día y de noche,
+con la luz encendida.
 
 5
-00:00:11,200 --> 00:00:13,800
-entrada, living, cocina.
+00:00:16,000 --> 00:00:20,800
+Y recorrela en 3D, en primera persona,
+desde el navegador o el celular.
 
 6
-00:00:14,000 --> 00:00:17,800
-Probás el sol real, día y noche,
+00:00:21,000 --> 00:00:24,400
+Probás el sol real
 según fecha y hora.
 
 7
-00:00:18,000 --> 00:00:20,800
-Ves eléctrica con bocas y circuitos,
+00:00:24,500 --> 00:00:29,400
+Ves la propuesta eléctrica y sanitaria,
+con losa radiante.
 
 8
-00:00:20,800 --> 00:00:23,800
-y sanitaria: agua, cloaca,
-pluvial y losa radiante.
+00:00:29,500 --> 00:00:35,800
+Y una estimación del confort térmico
+y de la energía solar.
 
 9
-00:00:24,000 --> 00:00:26,400
-Simulás invierno y verano por ambiente,
-
-10
-00:00:26,400 --> 00:00:28,900
-con calefacción, aire
-y el flujo del ventilador.
-
-11
-00:00:29,000 --> 00:00:31,500
-También evaluás paneles solares
-en el techo,
-
-12
-00:00:31,500 --> 00:00:33,900
-con consumo mensual y ahorro.
-
-13
-00:00:34,100 --> 00:00:37,200
-Ideal si construís en steel frame
-o en seco.
-
-14
-00:00:37,200 --> 00:00:39,800
-Escribime por [WhatsApp].
-[Tu marca].
+00:00:36,000 --> 00:00:39,800
+Todo orientativo, para decidir mejor
+con tus profesionales. Probá la demo.
 ```
 
-## 4. Versión ~75 s
+## 4. Versión ~75 s (horizontal 16:9)
 
-Agregar o alargar: abrir el link en el celular (+4–5 s), giro lento en living/cocina (+3–4 s), sol con cambio de estación (+3–4 s), eléctrica y sanitaria por separado (+6–7 s), térmica invierno/verano con ventilador (+5 s), gráfico solar más tiempo en pantalla (+3 s), cierre explicando qué mandar (+4 s).
+| Tramo | Toma | Texto |
+|---|---|---|
+| 0–3 s | Vuelo corto sobre la casa al atardecer | Tu casa, antes de construirla |
+| 3–13 s | Imágenes realistas: estar, comedor, cocina, dormitorio, quincho | Imágenes realistas de cada ambiente |
+| 13–24 s | Imágenes realistas, otra opción de estilo: estar, comedor, cocina; vestidor y baño | Compará estilos y materiales |
+| 24–27,5 s | Plano 2D que se levanta a 3D | A partir de tus planos y tu terreno |
+| 27,5–30,5 s | Llegada a la puerta | Desde el celu, sin instalar nada |
+| 30,5–38 s | Primera persona: entrada, living, cocina | Recorrela en primera persona |
+| 38–41,5 s | Sol de invierno | Cómo entra el sol todo el año |
+| 41,5–45,5 s | Sol de verano hasta la noche | Día y noche, según fecha y hora |
+| 45,5–49 s | Plano eléctrico | Eléctrica: bocas y circuitos |
+| 49–52,5 s | Plano sanitario | Agua, cloaca, pluvial y losa radiante |
+| 52,5–57 s | Mapa térmico invierno y verano | Confort térmico en invierno y verano |
+| 57–59,5 s | Ventilador del quincho | Flujo de aire del ventilador de techo |
+| 59,5–64 s | Paneles solares + gráfico | Paneles solares: generación y consumo |
+| 64–71 s | Imágenes realistas de noche: comedor, quincho, cocina, dormitorio | Y de noche, con cada luz encendida |
+| 71–75 s | Placa final | Tu casa, antes de construirla · Probá la demo |
 
-- 0–7 s: Con tus planos y tu terreno real, armo un visor 3D web antes de empezar la obra.
-- 7–12 s: Porque un plano 2D no alcanza para ver tu casa.
-- 12–17 s: Funciona directo en el navegador, también en el celular, sin instalar nada.
-- 17–26 s: La recorrés en primera persona: entrada, living, cocina. Sentís las medidas reales y lo compartís fácil con tu familia.
-- 26–34 s: Probás el sol real según fecha y hora, día y noche, para ver cómo entra la luz todo el año.
-- 34–47 s: Revisás el plano eléctrico con bocas y circuitos, y el sanitario: agua, cloaca, pluvial y losa radiante. Si construís en steel frame o en seco, definirlo antes evita cambios en obra.
-- 47–57 s: Simulás la parte térmica por ambiente en invierno y verano, con calefacción y aire acondicionado, más el flujo de aire del ventilador de techo.
-- 57–65 s: Y evaluás paneles solares en tu techo con el gráfico mensual de consumo y ahorro.
-- 65–75 s: Me pasás tus planos y el terreno, y te entrego el visor listo para usar. Escribime por [WhatsApp]. [Tu marca].
+Locución:
+- 0–3 s: Tu casa, antes de construirla.
+- 3–13 s: Mirá cada ambiente en imágenes realistas: estar, comedor, cocina, dormitorio, quincho.
+- 13–24 s: Compará opciones de estilo y materiales antes de decidir.
+- 24–30,5 s: Se arma a partir de tus planos y tu terreno, y se abre en el navegador o el celular, sin instalar nada.
+- 30,5–38 s: La recorrés en primera persona: entrada, living, cocina.
+- 38–45,5 s: Probás el sol real según fecha y hora, para ver cómo entra la luz todo el año.
+- 45,5–52,5 s: Ves la propuesta eléctrica, con bocas y circuitos, y la sanitaria: agua, cloaca, pluvial y losa radiante.
+- 52,5–64 s: Y estimaciones de confort térmico, ventilación y energía solar. Son orientativas: no reemplazan a tus profesionales.
+- 64–75 s: De noche, con cada luz encendida. Tu casa, antes de construirla. Probá la demo.
 
 ## 5. Música
 
@@ -123,56 +126,58 @@ Estilos:
 
 Fuentes libres para uso comercial (revisar la licencia de cada pista): YouTube Audio Library, Pixabay Music, Mixkit.
 
-Momentos: 0:05 se abre el instrumento principal (pasa de 2D a 3D); 0:08 entra la base rítmica suave (empieza la caminata); 0:34 sale la percusión y queda el acorde sobre la placa final.
+Momentos: 0:02 se abre el instrumento principal (entran las imágenes realistas); 0:16 entra la base rítmica suave (empieza la caminata); 0:36 sale la percusión y queda el acorde sobre la placa final.
 
 ## 6. Textos para publicar
 
-### Instagram / TikTok
-Antes de arrancar la obra, recorré tu casa como si ya estuviera terminada.
+Sin marca ni datos de contacto: agregá los tuyos al publicar.
 
-Me pasás los planos y el terreno, y te armo un visor 3D web interactivo que abrís desde el navegador o el celular, sin instalar nada.
+### Instagram / TikTok
+Antes de arrancar la obra, mirá tu casa como si ya estuviera terminada.
+
+Imágenes realistas de cada ambiente, de día y de noche, y un visor 3D web interactivo que abrís desde el navegador o el celular, sin instalar nada.
 
 Qué podés ver y probar antes de construir:
-- Tu proyecto montado en el terreno real
+- Imágenes realistas de cada ambiente, con opciones de estilo y materiales
+- Tu proyecto montado en el terreno
 - Recorrido en primera persona por dentro
 - Sol real día y noche según fecha y hora
-- Plano eléctrico (bocas y circuitos) y sanitario (agua, cloaca, pluvial y losa radiante)
-- Simulación térmica por ambiente (invierno/verano, calefacción y aire) + flujo de aire del ventilador
-- Paneles solares con consumo mensual y ahorro
+- Propuesta eléctrica (bocas y circuitos) y sanitaria (agua, cloaca, pluvial y losa radiante)
+- Estimación térmica por ambiente (invierno/verano, calefacción y aire) + flujo de aire del ventilador
+- Paneles solares con generación y consumo por mes
 
-Si estás proyectando tu casa, sobre todo en steel frame o construcción en seco, decidir todo esto antes te ahorra dudas y cambios en obra.
+Todo es una estimación orientativa para decidir mejor: no es un proyecto ni reemplaza a tus profesionales matriculados.
 
-Escribime por [WhatsApp] o mandame mensaje directo con tus planos y lo vemos. — [Tu marca]
+Probá la demo.
 
 #ConstruccionEnSeco #SteelFrameArgentina #ConstruirMiCasa #ArquitecturaArgentina #CasaPropia #Visor3D #ConstruccionArgentina
 
 ### WhatsApp (Estados / difusión)
 ¿Estás por construir tu casa y querés verla bien antes de empezar la obra?
 
-En [Tu marca] te armo un visor 3D web interactivo con tus planos y tu terreno real. Lo abrís directo desde el celular o la compu, sin bajar programas.
+Imágenes realistas de cada ambiente y un visor 3D web interactivo hecho con tus planos y tu terreno. Se abre directo desde el celular o la compu, sin bajar programas.
 
-Podés recorrer cada ambiente en primera persona, probar cómo entra el sol según fecha y hora, revisar la instalación eléctrica y sanitaria (con losa radiante), ver la simulación térmica de invierno y verano con calefacción, aire y ventilador, y evaluar paneles solares con consumo mensual y ahorro.
+Podés recorrer cada ambiente en primera persona, probar cómo entra el sol según fecha y hora, revisar la propuesta eléctrica y sanitaria (con losa radiante), ver la estimación térmica de invierno y verano y evaluar paneles solares.
 
-Muy práctico si vas a construir en steel frame o en seco y querés definir todo con claridad antes de arrancar.
-
-Respondeme a este [WhatsApp] con tus planos (o contame en qué etapa estás) y te muestro cómo funciona.
+Es orientativo: no reemplaza a tus profesionales matriculados. Probá la demo.
 
 ### Facebook Marketplace
-**Visor 3D web interactivo de tu casa antes de construirla**
+**Imágenes realistas y visor 3D web interactivo de tu casa antes de construirla**
 
-Servicio para familias que están por construir en Argentina (ideal para steel frame y construcción en seco).
-
-Me pasás los planos de tu proyecto y los datos de tu terreno, y te entrego un visor 3D interactivo que funciona en el navegador, en computadora y en celular.
+Para familias que están por construir en Argentina (ideal para steel frame y construcción en seco).
 
 Incluye:
-- Modelo 3D ubicado en tu terreno real
+- Imágenes realistas de cada ambiente, de día y de noche
+- Modelo 3D ubicado en tu terreno
 - Recorrido en primera persona por el interior
 - Sol real día/noche según fecha y hora
-- Plano eléctrico (bocas y circuitos)
-- Plano sanitario (agua, cloaca, pluvial y losa radiante)
-- Simulación térmica por ambiente en invierno y verano (calefacción y aire acondicionado) + flujo de aire del ventilador de techo
-- Paneles solares con consumo mensual y ahorro
+- Propuesta eléctrica (bocas y circuitos)
+- Propuesta sanitaria (agua, cloaca, pluvial y losa radiante)
+- Estimación térmica por ambiente en invierno y verano + flujo de aire del ventilador de techo
+- Paneles solares con generación y consumo por mes
 
-Consultame por mensaje o por [WhatsApp] contándome tu proyecto. — [Tu marca]
+Todo es una estimación orientativa: no es un proyecto ni un cálculo certificado, y no reemplaza a profesionales matriculados ni las aprobaciones municipales.
+
+Probá la demo.
 
 #ConstruccionArgentina #SteelFrameArgentina #ConstruccionEnSeco #PlanosDeCasas #Visor3D #CasaPropia
