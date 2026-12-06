@@ -146,7 +146,8 @@
   });
   function syncRenderBtn() {
     const hits = RENDER_GALLERY.filter(r => r.key === activeRoomKey);
-    $('btnRenders').textContent = hits.length ? `🖼️ Imágenes (${hits.length}) · ${hits[0].name}` : `🖼️ Imágenes (${RENDER_GALLERY.length})`;
+    $('btnRenders').textContent = `🖼️ Imágenes (${hits.length || RENDER_GALLERY.length})`;   // short: the dock must not grow inside a room
+    $('btnRenders').title = hits.length ? `Imágenes realistas · ${hits[0].name}` : 'Imágenes realistas de los ambientes';
   }
   syncRenderBtn();
   // The images are only requested while the gallery is open; the neighbours are fetched ahead so the arrows feel instant.
@@ -221,7 +222,7 @@
   $('tags').addEventListener('change', apply);
   $('roomTags').addEventListener('change', apply);
   for (const b of document.querySelectorAll('.navmodes button')) {
-    b.addEventListener('click', () => setNavMode(b.dataset.nav));
+    b.addEventListener('click', () => { if (b.dataset.nav !== navMode) toggleFp(); });
   }
   $('roomJump').addEventListener('change', e => {
     const k = e.target.value;

@@ -427,6 +427,7 @@
         blurV.u.uStep.value.set(0, 1.35 / bh);
       },
       render(exposure, bloomAmt, thresh, aoAmt = 0.72) {
+        camera.layers.disable(LABEL_LAYER);
         renderer.setRenderTarget(rtScene); renderer.render(scene, camera);
         if (hasDepthTex) {
           renderer.setRenderTarget(rtAoA); renderer.render(ssao.scene, ortho);
@@ -442,6 +443,16 @@
         comp.u.uExposure.value = exposure; comp.u.uBloomAmt.value = bloomAmt;
         comp.u.uAoAmt.value = hasDepthTex ? aoAmt : 0.0;
         renderer.setRenderTarget(null); renderer.render(comp.scene, ortho);
+        // the labels alone, straight onto the screen as in Realista (no background, nothing cleared)
+        const sky = scene.background;
+        scene.background = null;
+        camera.layers.set(LABEL_LAYER);
+        renderer.autoClear = false;
+        renderer.render(scene, camera);
+        renderer.autoClear = true;
+        camera.layers.set(0);
+        camera.layers.enable(LABEL_LAYER);
+        scene.background = sky;
       }
     };
   })();

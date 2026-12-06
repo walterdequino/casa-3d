@@ -1,8 +1,12 @@
   // ---- Tour mode: scripted camera tour for the promo video (#tour, #tour=vertical, #tour=feed, #tour=horizontal:short) ----------
   // Plays once in real time in a normal browser (record it with OBS) and exposes window.__tour = { duration, captions,
   // ready, seek(t) } so tools/tour.py can render any time t exactly. Menu, dock and panels are hidden; captions, the
-  // render photos, the solar chart card and the closing card are drawn here. Copy and timings live in TOUR.
-  (() => {
+  // render photos, the solar chart and recommendations card and the closing card are drawn here. Copy and timings live in TOUR.
+  // live: the same tour played inside the viewer («▶ Recorrido guiado»): it keeps the visitor's quality mode, shows no
+  // sales line and ends at the first touch, click, key or Back, giving back the view it started from (stop()).
+  let stopTour = null;                             // the running live tour's stop()
+  backLayers.unshift([() => !!stopTour, () => stopTour()]);   // the phone's Back button leaves it (30)
+  const tourMode = (m, live = false) => {
     const TOUR = {
       cta: 'Probá la demo',                        // closing card, under its title: no brand and no contact data
       // shots: [from s, to s, shot from SHOTS below]; each shot's camera path stretches to its span. A gap before a shot
@@ -14,28 +18,30 @@
       // captions: [from s, to s, text], faded in and out inside the span; over the 'end' shot it is the card's title.
       //   No figures of this house in them: they say what the viewer does. tools/tour.py takes its covers from the
       //   middle of captions 1, 0 and the one before last: keep those moments clear of a crossfade.
-      short: {                                     // ~40 s reel: #tour=vertical or #tour=feed (or #tour=horizontal:short)
-        shots: [[15.5, 21, 'walk'], [21, 24.5, 'sun'], [24.5, 27, 'elec'], [27, 29.5, 'agua'],
-                [29.5, 32, 'thermal'], [32, 36, 'solar'], [36, 40, 'end']],
+      short: {                                     // ~48 s reel: #tour=vertical or #tour=feed (or #tour=horizontal:short)
+        shots: [[15.5, 21, 'walk'], [21, 25, 'sun'], [25, 27.5, 'elec'], [27.5, 30, 'agua'], [30, 33, 'seg'],
+                [33, 35.5, 'thermal'], [35.5, 39.5, 'solar'], [39.5, 43.5, 'recs'], [43.5, 47.5, 'end']],
         photos: [[-0.5, 16, [['estar:1', 'comedor:1'], ['cocina:1', 'dormitorio:1'], ['quincho:2', 'comedor:3'], ['quincho:3', 'dormitorio:3']]]],
         captions: [
           [0, 2.3, 'Tu casa, antes de construirla'],
           [2.3, 8, 'Imágenes realistas de cada ambiente'],
           [8, 16, 'De día y de noche'],
           [16, 21, 'Entrá y caminá cada ambiente'],
-          [21, 24.5, 'Sol real según fecha y hora'],
-          [24.5, 29.5, 'Eléctrica, sanitaria y losa radiante'],
-          [29.5, 36, 'Confort térmico y energía solar'],
-          [36, 40, 'Tu casa, antes de construirla'],
+          [21, 25, 'Un día de sol, con sus sombras'],
+          [25, 30, 'Eléctrica, sanitaria y losa radiante'],
+          [30, 33, 'Seguridad: qué ve cada cámara'],
+          [33, 39.5, 'Confort térmico y energía solar'],
+          [39.5, 43.5, 'Y qué conviene revisar antes de construir'],
+          [43.5, 47.5, 'Tu casa, antes de construirla'],
         ],
       },
-      long: {                                      // ~75 s: #tour or #tour=horizontal (or #tour=vertical:long)
-        shots: [[23.5, 27.5, 'plan'], [27.5, 30.5, 'approach'], [30.5, 38, 'walk'], [38, 41.5, 'sunWinter'], [41.5, 45.5, 'sun'],
-                [45.5, 49, 'elec'], [49, 52.5, 'agua'], [52.5, 54.7, 'thermalWinter'], [54.7, 56.9, 'thermal'], [56.9, 59.5, 'fan'],
-                [59.5, 64, 'solar'], [71, 75, 'end']],
+      long: {                                      // ~83 s: #tour or #tour=horizontal (or #tour=vertical:long)
+        shots: [[23.5, 27.5, 'plan'], [27.5, 30.5, 'approach'], [30.5, 38, 'walk'], [38, 41.5, 'sunWinter'], [41.5, 46, 'sun'],
+                [46, 49.5, 'elec'], [49.5, 53, 'agua'], [53, 56.5, 'seg'], [56.5, 58.7, 'thermalWinter'], [58.7, 60.9, 'thermal'],
+                [60.9, 63.5, 'fan'], [63.5, 68, 'solar'], [68, 72, 'recs'], [79, 83, 'end']],
         photos: [
           [-0.5, 24, [['estar:1', 'comedor:1'], ['cocina:1', 'dormitorio:1'], ['quincho:2', 'estar:2'], ['comedor:2', 'cocina:2'], ['vestidor:1', 'bano_ppal:2']]],
-          [63.5, 71.5, [['comedor:3', 'quincho:3'], ['cocina:3', 'dormitorio:3']]],
+          [71.5, 79.5, [['comedor:3', 'quincho:3'], ['cocina:3', 'dormitorio:3']]],
         ],
         captions: [
           [0, 3, 'Tu casa, antes de construirla'],
@@ -45,26 +51,29 @@
           [27.5, 30.5, 'Desde el celu, sin instalar nada'],
           [30.5, 38, 'Recorrela en primera persona'],
           [38, 41.5, 'Cómo entra el sol todo el año'],
-          [41.5, 45.5, 'Día y noche, según fecha y hora'],
-          [45.5, 49, 'Eléctrica: bocas y circuitos'],
-          [49, 52.5, 'Agua, cloaca, pluvial y losa radiante'],
-          [52.5, 56.9, 'Confort térmico en invierno y verano'],
-          [56.9, 59.5, 'Flujo de aire del ventilador de techo'],
-          [59.5, 64, 'Paneles solares: generación y consumo'],
-          [64, 70, 'Y de noche, con cada luz encendida'],
-          [71, 75, 'Tu casa, antes de construirla'],
+          [41.5, 46, 'Un día de sol, de la mañana a la noche'],
+          [46, 49.5, 'Eléctrica: bocas y circuitos'],
+          [49.5, 53, 'Agua, cloaca, pluvial y losa radiante'],
+          [53, 56.5, 'Cámaras, alarma y lo que ve cada cámara'],
+          [56.5, 60.9, 'Confort térmico en invierno y verano'],
+          [60.9, 63.5, 'Flujo de aire del ventilador de techo'],
+          [63.5, 68, 'Paneles solares: generación y consumo'],
+          [68, 72, 'Y qué conviene revisar antes de construir'],
+          [72, 78, 'Y de noche, con cada luz encendida'],
+          [79, 83, 'Tu casa, antes de construirla'],
         ],
       },
     };
-    const m = /^#tour(?:=(horizontal|vertical|feed))?(?::(short|long))?$/.exec(location.hash);
-    if (!m) return;
     const V = TOUR[m[2] || (m[1] === 'vertical' || m[1] === 'feed' ? 'short' : 'long')];
     const duration = V.shots[V.shots.length - 1][1];
+    const hq0 = live ? $('hq').checked : CASA_QUALITY.hqAllowed;          // live: no HD download nobody asked for
+    const before = live && { view: viewState(), fov: camera.fov, near: camera.near, badges: $('hvacShowBadges').checked, save,
+      menu: $('panel').classList.contains('collapsed') };   // phones: opening Seguridad folds the menu (33h)
 
     // ---- Shots: plan coordinates (x east, z south, y up from the floor) as in ROOM_PRESETS -------------------------
     // cam: [[eye, look], ...] keyframes spread evenly over the shot; v: the same for a portrait frame (else the
     // landscape path is widened automatically). real false = Plano mode; hud: overlay shown; sun / fov: [[u, value], ...];
-    // fp: eye-level lens; badges: AC °C badges shown until that u.
+    // fp: eye-level lens; badges: AC °C badges shown until that u; card: the solar chart or the recommendations over the shot.
     const eye = (x, z, h = 1.65) => [x, groundAt(x, z) + h, z];
     const arc = (c, r, h, a0, a1, n = 5) => Array.from({ length: n }, (_, i) => {    // a = 0 looks from the street (south)
       const a = (a0 + (a1 - a0) * i / (n - 1)) * Math.PI / 180;
@@ -78,7 +87,8 @@
         [[13.0, 1.62, 30.4], [12.95, 1.45, 27.0]], [[13.0, 1.6, 28.2], [12.0, 1.35, 25.6]], [[12.0, 1.6, 27.3], [9.2, 1.2, 27.5]],
         [[11.6, 1.58, 25.0], [9.8, 1.3, 22.5]], [[11.3, 1.52, 23.0], [10.3, 1.25, 20.8]]] },
       sunWinter: { season: 'winter', sun: [[0, 9.5], [1, 14.5]], cam: [[[27, 16, 37.5], [14, 0, 20]], [[24.5, 14.5, 39.5], [13.5, 0.3, 20]]] },
-      sun: { season: 'summer', sun: [[0, 16.5], [0.72, 20.6], [1, 21.2]], cam: [[[27, 16, 37.5], [14, 0, 20]], [[24.5, 14.5, 39.5], [13.5, 0.3, 20]]] },
+      // «Un día de sol» (30): sunrise to dusk, the shadows sweeping round, then the lamps come on
+      sun: { season: 'summer', sun: [[0, 7.2], [0.78, 19.9], [1, 21.2]], cam: [[[27, 16, 37.5], [14, 0, 20]], [[24.5, 14.5, 39.5], [13.5, 0.3, 20]]] },
       elec: { hud: 'elec', cam: [[[14.3, 24, 18.8], [14, 0, 18.8]], [[14.25, 20, 18.8], [14, 0, 18.8]]],
               v: [[[14, 33, 19.3], [14, 0, 18.8]], [[14, 29, 19.25], [14, 0, 18.8]]] },
       agua: { hud: 'agua', cam: [[[13.2, 30, 20.8], [13.5, 0, 20.3]], [[2, 17, 36], [13.5, -0.8, 17.5]]] },
@@ -86,18 +96,22 @@
       thermal: { hud: 'hvac', hvac: 'cool', season: 'summer', hour: 15.5, badges: 1, cam: [[[5.5, 19, 24], [13.5, 0.5, 17.8]], [[6.8, 17.5, 29], [13.5, 0.5, 17.8]]] },
       fan: { hud: 'hvac', hvac: 'cool', season: 'summer', hour: 15.5, fov: [[0, 60], [1, 60]], cam: [                // inside the quincho
         [[17.35, 2.15, 25.75], [15.55, 1.8, 23.66]], [[17.0, 1.95, 25.35], [15.5, 1.6, 23.5]]] },
-      solar: { hud: 'solar', season: 'summer', hour: 13, card: true, cam: [[[23.5, 12, -0.5], [14.5, 3.4, 12.5]], [[19.5, 14.5, 2.5], [14.5, 3.4, 12.5]]],
+      seg: { hud: 'seg', season: 'summer', hour: 11, cam: [[[-4, 30, 40], [14, 0, 18]], [[-9, 27, 28], [14, 0, 18]]],
+             v: [[[14, 40, 19.6], [14, 0, 18.8]], [[14, 36, 19.5], [14, 0, 18.8]]] },
+      recs: { season: 'summer', hour: 10.5, card: 'recs', cam: [[[4, 20, 44], [20, 1, 18]], [[-2, 19, 38], [20, 1, 18]]],
+              v: [[[12.5, 26, 50], [13.5, 0, -2]], [[15.5, 25, 49], [13.5, 0, -2]]] },
+      solar: { hud: 'solar', season: 'summer', hour: 13, card: 'solar', cam: [[[23.5, 12, -0.5], [14.5, 3.4, 12.5]], [[19.5, 14.5, 2.5], [14.5, 3.4, 12.5]]],
               v: [[[14.6, 15, -4], [14.4, 7, 13]], [[14.5, 17, -1.5], [14.4, 7.5, 13]]] },
       end: { season: 'summer', hour: 21.6, end: true, cam: arc([14, 1, 19], 36, 17, 15, 45) },
     };
-    const HUDS = { elec: elecPlan, agua: aguaPlan, hvac: hvacSim, solar: solarPlan };
+    const HUDS = { elec: elecPlan, agua: aguaPlan, hvac: hvacSim, solar: solarPlan, seg: segPlan };
     const ox = world.position.x, oz = world.position.z;
     const curve = keys => new THREE.CatmullRomCurve3(keys.map(p => new THREE.Vector3(p[0] + ox, p[1], p[2] + oz)), false, 'centripetal');
     for (const s of Object.values(SHOTS)) {
       for (const [k, keys] of [['land', s.cam], ['port', s.v]]) if (keys) s[k] = { pos: curve(keys.map(c => c[0])), look: curve(keys.map(c => c[1])) };
     }
 
-    // ---- Overlay UI (captions, dip to black between shots, solar chart card, closing card) --------------------------
+    // ---- Overlay UI (captions, dip to black between shots, solar chart or recommendations card, closing card) ---------
     document.documentElement.classList.add('tour');
     const css = document.createElement('style');
     css.textContent = `
@@ -116,17 +130,19 @@
       #tourChart h3 { margin: 0 0 .5em; font-size: 2.7vh; font-weight: 760; }
       #tourChart .sl-legend { font-size: 1.7vh; gap: 1.4vw; margin: 0 0 .4vh; }
       #tourChart .sl-legend i { width: 1.4vh; height: 1.4vh; }
-      #tourChart .sl-kpis { grid-template-columns: repeat(3, 1fr); gap: .8vh; margin-top: 1.2vh; }
-      #tourChart .sl-kpi { padding: .7vh .8vw; border-radius: 1vh; }
-      #tourChart .sl-kpi small { font-size: 1.35vh; }
-      #tourChart .sl-kpi strong { font-size: 2.3vh; }
+      #tourChart .rc-item { margin-top: 1.1vh; padding: 1vh .9vw 1.2vh; border-radius: 1vh; border-left-width: .55vh; }
+      #tourChart .rc-sev { padding: .2vh .6vw; font-size: 1.45vh; }
+      #tourChart .rc-item b { display: block; margin-top: .6vh; font-size: 2.2vh; }
+      #tourChart .rc-item p { margin: .3vh 0 0; font-size: 1.9vh; line-height: 1.3; }
       #tourEnd { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 3vh; padding: 0 6vw;
         text-align: center; background: radial-gradient(ellipse at 50% 45%, rgb(5 9 14 / .5), rgb(5 9 14 / .88)); opacity: 0; }
       #tourEnd h2 { margin: 0; max-width: 78vw; font-size: 8vh; font-weight: 800; line-height: 1.06; letter-spacing: -.02em; text-wrap: balance; }
       #tourEnd .cta { margin: 1vh 0 0; padding: .35em 1.1em; border-radius: 999px; background: rgb(255 255 255 / .16);
         border: 1px solid rgb(255 255 255 / .55); font-size: 3.8vh; font-weight: 700; }
       #tourCap small { display: block; margin-top: .7em; font-size: 2.3vh; font-weight: 650; text-shadow: 0 0 .5em #000, 0 0 .2em #000; }
-      #tourCap small:empty { display: none; }
+      #tourCap small:empty, #tourEnd .cta:empty { display: none; }
+      #tourSkip { position: absolute; top: 2.2vh; left: 50%; transform: translateX(-50%); max-width: 92vw; padding: .4em 1em; border-radius: 999px;
+        background: rgb(8 13 19 / .58); font-size: max(12px, 1.9vh); font-weight: 600; text-align: center; }
       #tourPhotos, .tp-slide { position: absolute; inset: 0; }
       .tp-slide { display: flex; flex-direction: column; gap: .5vw; background: #05080c; visibility: hidden; }
       .tp-slide div { flex: 1; min-height: 0; overflow: hidden; }
@@ -138,10 +154,10 @@
         #tourChart h3 { font-size: 4.2vw; }
         #tourChart .sl-legend { font-size: 2.8vw; }
         #tourChart .sl-legend i { width: 2.4vw; height: 2.4vw; }
-        #tourChart .sl-kpis { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1.2vw; }
-        #tourChart .sl-kpi { padding: 1vw 1.2vw; }
-        #tourChart .sl-kpi small { font-size: 2.1vw; }
-        #tourChart .sl-kpi strong { font-size: 3vw; }
+        #tourChart .rc-item { margin-top: 1.6vw; padding: 1.4vw 2vw 1.7vw; border-radius: 1.6vw; border-left-width: .9vw; }
+        #tourChart .rc-sev { padding: .3vw 1.2vw; font-size: 2.3vw; }
+        #tourChart .rc-item b { margin-top: .8vw; font-size: 3.4vw; }
+        #tourChart .rc-item p { margin-top: .4vw; font-size: 3vw; }
         #tourEnd { gap: 3.4vw; }
         #tourEnd h2 { font-size: 10.5vw; max-width: 86vw; }
         #tourEnd .cta { font-size: 5.6vw; }
@@ -152,11 +168,14 @@
     const ui = document.createElement('div');
     ui.id = 'tourUi';
     ui.innerHTML = '<div id="tourDip"></div><div id="tourChart"></div><div id="tourPhotos"></div><div id="tourEnd"><h2></h2><p class="cta"></p></div>'
-      + '<div id="tourCap" role="status"><span></span><small></small></div>';
+      + '<div id="tourCap" role="status"><span></span><small></small></div>'
+      + (live ? '<div id="tourSkip">Tocá la pantalla o una tecla para seguir por tu cuenta</div>' : '');
     document.body.append(ui);
     const strays = () => { for (const e of [...document.documentElement.children]) if (e !== document.head && e !== document.body) e.remove(); };
-    new MutationObserver(strays).observe(document.documentElement, { childList: true });   // widgets injected by filtering software
-    strays();
+    if (!live) {                                   // the recording only
+      new MutationObserver(strays).observe(document.documentElement, { childList: true });   // widgets injected by filtering software
+      strays();
+    }
     const capEl = $('tourCap'), capTxt = capEl.firstChild, dipEl = $('tourDip'), chartEl = $('tourChart'), endEl = $('tourEnd');
     // Scene labels (°C badges, plan marks) keep clear of the caption and the chart card: the declutter pass (05) takes
     // their screen boxes as labels already placed, so a label under them is hidden
@@ -167,8 +186,9 @@
       for (let i = 0; i < 4; i++) q[i].set((i & 1 ? r.right : r.left) / W * 2 - 1, 1 - (i & 2 ? r.top : r.bottom) / H * 2, 0.5).unproject(camera);
     } });
     const capBox = boxLabel(capTxt, 1e9), chartBox = boxLabel(chartEl, 1e9 - 1);
-    labelSources.push(() => [+capEl.style.opacity > 0 && capTxt.textContent && capBox, +chartEl.style.opacity > 0 && chartBox].filter(Boolean));
-    endEl.querySelector('.cta').textContent = TOUR.cta;
+    const keepClear = () => [+capEl.style.opacity > 0 && capTxt.textContent && capBox, +chartEl.style.opacity > 0 && chartBox].filter(Boolean);
+    labelSources.push(keepClear);
+    endEl.querySelector('.cta').textContent = live ? '' : TOUR.cta;
     // Render photos: the gallery's own files (31-gallery.js), so the demo build shows its neutral copies. One slide per
     // pair (portrait) or per photo (landscape), laid out for the frame the page opened with.
     // ponytail: no relayout when the window turns; reload the page (the recorder never resizes).
@@ -204,17 +224,30 @@
       });
     }
     const dipAt = V.shots.map(s => s[0]).filter(a => !(V.photos || []).some(([p0, p1]) => a >= p0 && a <= p1));   // under a photo: no dip
-    function fillChart() {                         // the solar HUD's monthly chart and key figures, restyled for video
+    // The solar HUD's monthly chart, restyled for video: the bars' shape without this house's figures (no key figures, no
+    // axis values: the video ends up on the sales page)
+    function fillChart() {
       const hud = $('solarHud'), pick = el => { const c = el.cloneNode(true); c.removeAttribute('id'); for (const e of c.querySelectorAll('[id]')) e.removeAttribute('id'); return c; };
       chartEl.replaceChildren(Object.assign(document.createElement('h3'), { textContent: 'Generación y consumo por mes' }));
-      const legend = hud.querySelector('.sl-legend'), chart = $('solarChart'), kpis = $('solarKpis');
+      const legend = hud.querySelector('.sl-legend'), chart = $('solarChart');
       if (legend) chartEl.append(pick(legend));
-      if (chart) chartEl.append(pick(chart));
-      if (kpis) {
-        const k = pick(kpis);
-        for (const c of [...k.children]) if (!/^(Genera|Consume|Autoconsumo)/.test((c.querySelector('small') || c).textContent.trim())) c.remove();
-        chartEl.append(k);
+      if (chart) {
+        const c = pick(chart);
+        for (const t of c.querySelectorAll('text[text-anchor="end"]')) t.remove();   // the axis values (33c: months are centred)
+        chartEl.append(c);
       }
+    }
+    // The "Recomendaciones" list (33g-recs.js) in the panel's colours: per area its most urgent point, the most urgent areas
+    // first. Only "why it matters", and only where it has no figure: the video shows what the panel does, not this house's numbers.
+    const SEV = { ya: 'Revisar ya', rev: 'Conviene revisar', dato: 'Dato' }, sevRank = r => Object.keys(SEV).indexOf(r.sev);
+    function fillRecs() {
+      const areas = new Set(), el = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
+      const picks = window.__casaRecs().filter(r => SEV[r.sev] && !/\d/.test(r.why) && !areas.has(r.area) && areas.add(r.area));
+      chartEl.replaceChildren(el('h3', 'Recomendaciones'), ...picks.sort((a, b) => sevRank(a) - sevRank(b)).slice(0, innerWidth < innerHeight ? 2 : 3).map(r => {   // portrait: clear of the caption
+        const item = el('div', '', `rc-item rc-${r.sev}`);
+        item.append(el('span', SEV[r.sev], 'rc-sev'), el('b', r.area), el('p', r.why));
+        return item;
+      }));
     }
 
     // ---- Driving the viewer --------------------------------------------------------------------------------------
@@ -226,7 +259,7 @@
     const boxes = s => {
       const real = s.real !== false;
       $('real').checked = real;
-      $('hq').checked = real && CASA_QUALITY.hqAllowed;
+      $('hq').checked = real && hq0;
       $('roof').checked = real && (!s.hud || s.hud === 'solar');
       $('tags').checked = $('roomTags').checked = false;                   // 3D labels clutter a moving shot
       $('pvShow').checked = true;
@@ -250,7 +283,7 @@
         boxes(s);                                   // overlays switch roof and labels on activation
         apply(true);
       }
-      if (s.card) fillChart();
+      if (s.card) (s.card === 'recs' ? fillRecs : fillChart)();
     }
     const ease = u => 0.5 - 0.5 * Math.cos(Math.PI * u);
     const lerpKeys = (keys, u) => {                // piecewise linear [[u, value], ...]
@@ -296,7 +329,7 @@
       const cap = V.captions.find(([a, b]) => t >= a && t < b) || (t >= duration ? V.captions[V.captions.length - 1] : null);
       const capO = cap ? Math.max(0, Math.min(1, cap[0] > 0 ? (t - cap[0]) / FADE : 1, cap[1] >= duration ? 1 : (cap[1] - t) / FADE)) : 0;
       const txt = cap ? cap[2] : '';
-      capEl.lastChild.textContent = s.hud && t >= shot[0] ? AVISO.mini : '';
+      capEl.lastChild.textContent = (s.hud || s.card) && t >= shot[0] ? AVISO.mini : '';
       if (s.end && t >= shot[0]) {
         endEl.firstChild.textContent = txt;
         endEl.firstChild.style.opacity = capO;
@@ -308,7 +341,8 @@
         capEl.style.opacity = capO;
         capEl.style.transform = `translate(-50%, ${((1 - capO) * 0.6).toFixed(3)}em)`;
       }
-      chartEl.style.opacity = s.card ? Math.max(0, Math.min(1, (t - shot[0] - (camera.aspect < 1 ? 1.6 : 0.6)) / 0.5)) : 0;   // portrait: panels first
+      const cardAt = s.card === 'recs' ? 0.3 : camera.aspect < 1 ? 1.6 : 0.6;                                     // portrait: solar panels first
+      chartEl.style.opacity = s.card ? Math.max(0, Math.min(1, (t - shot[0] - cardAt) / 0.5)) : 0;
       dipEl.style.opacity = Math.max(0, ...dipAt.map(a => 1 - Math.abs(t - a) / DIP));
       showPhotos(t);
       render();
@@ -318,17 +352,18 @@
     // rAF timestamps follow the tour clock once seek() is used, so the fan and AC airflow animate the same in every run.
     let manual = false, tNow = 0, ready = false, error = '';
     const rawRaf = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = cb => rawRaf(now => cb(manual ? tNow * 1000 : now));
+    if (!live) window.requestAnimationFrame = cb => rawRaf(now => cb(manual ? tNow * 1000 : now));
     const frame = () => new Promise(r => rawRaf(() => rawRaf(r)));
     let last = 0;
     function play(now) {
-      if (manual) return;
+      if (manual || stopped) return;
       if (last) tNow = Math.min(duration, tNow + Math.min(0.1, (now - last) / 1000));   // a stall (shader compile) pauses
       last = now;
       show(tNow);
       if (tNow < duration) rawRaf(play);
+      else if (live) stop();
     }
-    window.__tour = {
+    if (!live) window.__tour = {
       duration,
       captions: V.captions.map(c => c.slice()),
       get ready() { return ready; },
@@ -337,33 +372,96 @@
         manual = true;
         tNow = Math.min(duration, Math.max(0, t));
         show(tNow);
-        return frame().then(() => tNow);
+        return frame().then(async () => {
+          if (!$('loadingOverlay').hidden) {       // a lamp regime compiled under the card (28): wait, then draw this frame
+            do await frame(); while (!$('loadingOverlay').hidden);
+            show(tNow);
+            await frame();
+          }
+          return tNow;
+        });
       },
     };
 
+    // ---- Live: back to the visitor's own view at the first touch, click or key ----------------------------------------
+    let stopped = false;
+    const onStop = e => { e.stopImmediatePropagation(); stop(); };
+    function stop() {
+      if (stopped) return;
+      stopped = true;
+      stopTour = null;
+      for (const type of ['pointerdown', 'keydown', 'wheel']) removeEventListener(type, onStop, true);
+      modeTransitionId++;                          // a mode switch of the set-up may still be on its way (28)
+      loadBusy = false;
+      setLoadingUI(false);
+      closeOverlays();
+      setDoor(false);
+      setBadges(before.badges);
+      setPanelCollapsed(before.menu);
+      css.remove();
+      ui.remove();
+      scene.remove(keepOut);
+      labelSources.splice(labelSources.indexOf(keepClear), 1);
+      document.documentElement.classList.remove('tour');
+      const v = before.view;
+      for (const id of BOXES) $(id).checked = v[id];
+      sunHour = v.hour; season = v.season; wallMode = v.wallMode; lightState = v.lightState;
+      camera.clearViewOffset();
+      camera.fov = before.fov; camera.near = before.near;
+      camera.updateProjectionMatrix();
+      camera.position.fromArray(v.pos);
+      controls.target.fromArray(v.target);
+      controls.enabled = navMode === 'orbit';
+      save = before.save;
+      apply(true);
+      if (navMode === 'fp') { syncFpAnglesFromLook(); applyFpCamera(); } else { controls.update(); updateCompass(); render(); }
+      syncBack();
+    }
+
     // ---- Setup: tour framing, no saving to this browser, HD + both lamp regimes compiled, every shot visited once and
     // every photo decoded before `ready` ---
-    CASA_QUALITY.motionScale = 1;                   // full resolution while the camera moves
     controls.enabled = false;
+    clearTimeout(saving);
     save = () => {};                                // the tour must not overwrite the visitor's saved view
-    addEventListener('keydown', e => e.stopImmediatePropagation(), true);   // keys would walk or pan the camera
+    if (live) {
+      stopTour = stop;
+      cancelFocusAnim();
+      clearSelection();
+      for (const type of ['pointerdown', 'keydown', 'wheel']) addEventListener(type, onStop, true);
+      syncBack();
+    } else {
+      CASA_QUALITY.motionScale = 1;                 // full resolution while the camera moves
+      addEventListener('keydown', e => e.stopImmediatePropagation(), true);   // keys would walk or pan the camera
+    }
     (async () => {
-      await transitionVisualMode(true, true);
-      await Promise.all([loadHdriEnv('day'), loadHdriEnv('gold')]);
+      await transitionVisualMode(true, hq0);
+      if (!live) await Promise.all([loadHdriEnv('day'), loadHdriEnv('gold')]);
       const keys = [...new Set(V.shots.map(s => s[2]))];
-      for (let i = 0; i < keys.length; i++) {      // overlays build their meshes and shaders compile now, not mid-tour
+      for (let i = 0; i < keys.length && !stopped; i++) {      // overlays build their meshes and shaders compile now, not mid-tour
         setLoadingUI(true, 'Preparando recorrido', `Toma ${i + 1} de ${keys.length}…`, 100 * i / keys.length);
         enter(SHOTS[keys[i]]);
         pose(SHOTS[keys[i]], 0.5);
         render();
         await frame();
+        if (regimeBusy) {                           // this shot's lamp regime compiled under the card (28): now draw it
+          while (regimeBusy) await frame();
+          render();
+          await frame();
+        }
       }
-      await Promise.all(slides.flatMap(s => s.imgs).map(img => img.decode()));   // a missing render stops the recorder (error)
+      // a missing render stops the recorder (error); live, the first slide is enough to start and a missing one stays black
+      await Promise.all((live ? slides.slice(0, 1) : slides).flatMap(s => s.imgs).map(img => live ? img.decode().catch(() => {}) : img.decode()));
+      if (stopped) return;
       show(0);
       await frame();
       setLoadingUI(false);
       await new Promise(r => setTimeout(r, 300));  // the loading card fades out first
       ready = true;
       if (!manual) rawRaf(play);
-    })().catch(e => { error = String(e && e.stack || e); setLoadingUI(false); throw e; });
-  })();
+    })().catch(e => { error = String(e && e.stack || e); setLoadingUI(false); if (live) stop(); throw e; });
+  };
+  {
+    const m = /^#tour(?:=(horizontal|vertical|feed))?(?::(short|long))?$/.exec(location.hash);
+    if (m) tourMode(m);
+    else $('btnTour').addEventListener('click', () => { if (!stopTour) tourMode([0, innerWidth < innerHeight ? 'vertical' : 'horizontal'], true); });
+  }

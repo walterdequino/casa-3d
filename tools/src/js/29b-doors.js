@@ -197,10 +197,15 @@
     ? `El barrido de la puerta ${dr.label} se cruza con el de la puerta ${c.name} desde los ${c.angle}°: no se pueden abrir las dos a la vez.`
     : `La puerta ${dr.label} choca con «${c.name}» a los ${c.angle}°: abre hasta ${c.angle}°.`);
   // For the recommendations panel and the automated check: every clash of every door, as plain data
-  window.__casaDoorClashes = () => houseDoors.flatMap(dr => doorClashes(dr).map(c => ({
-    door: dr.type, idx: dr.idx, label: dr.label, with: c.name, kind: c.door ? 'puerta' : 'objeto', angle: c.angle, maxAngle: dr.maxAngle,
-    assumed: !dr.fromPlan, text: clashText(dr, c),
-  })));
+  const doorFacts = () => ({
+    hinged: houseDoors.filter(dr => dr.kind !== 'slide').length,
+    assumed: houseDoors.filter(dr => dr.kind !== 'slide' && !dr.fromPlan).length,
+    clashes: houseDoors.flatMap(dr => doorClashes(dr).map(c => ({
+      door: dr.type, idx: dr.idx, label: dr.label, with: c.name, withIdx: c.door ? c.door.idx : -1, kind: c.door ? 'puerta' : 'objeto', angle: c.angle,
+      maxAngle: dr.maxAngle, assumed: !dr.fromPlan, text: clashText(dr, c),
+    }))),
+  });
+  window.__casaDoorClashes = () => doorFacts().clashes;
 
   // ---- Sweep arcs on the floor, as on an architectural plan: blue where the leaf runs free, red from the first clash on ----
   const sweepG = new THREE.Group();
@@ -275,6 +280,7 @@
     for (const d of houseDoors) { d.maxAngle = 90; if (d.open) doorClashes(d); }
     if (sweepG.visible) buildSweeps();
     moveDoors(true);
+    recsPanel.refresh();                          // its door clashes (33g-recs.js, declared later: this only runs from a click)
   }
 
   // ---- The door's part of the inspector card (29-inspector.js calls it for every card) ----
@@ -286,6 +292,7 @@
     const line = (text, cls = '') => host.appendChild(Object.assign(document.createElement('p'), { textContent: text, className: cls }));
     const btn = (text, fn, cls = '') => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text, className: cls }); b.addEventListener('click', fn); return b; };
     const row = (...bs) => { const d = document.createElement('div'); d.className = 'ins-door-row'; d.append(...bs); host.appendChild(d); };
+    const aviso = () => { if (!document.querySelector('#insMeta .ins-aviso')) line(AVISO.short, 'ins-door-foot'); };   // unless the card already has it (29)
     const t = D.types[dr.type];
     line(dr.label, 'ins-door-name');
     row(btn(dr.open ? 'Cerrar' : 'Abrir', () => toggleDoor(dr), 'primary'));
@@ -293,6 +300,7 @@
       line(`Abertura de ${num(t.w)} m (planilla) · paso libre con una hoja corrida: ≈ ${num(dr.len / 2 - 1.5 * FR)} m.`);
       line('⚠️ Hoja que corre supuesta: el plano no lo indica, confirmar con el proveedor de aberturas.', 'ins-door-warn');
       row(btn('Correr la otra hoja', () => reconfigDoor(dr, () => { dr.mover = 1 - dr.mover; })));
+      aviso();
       return;
     }
     const clashes = doorClashes(dr), R = doorGeom(dr).arms[0][1], changed = ['hingeEnd', 'side'].some(k => dr.cfg[k] !== dr.base[k]);
@@ -310,6 +318,7 @@
         : `Choca con «${c.name}» a los ${c.angle}°: abre hasta ${c.angle}°.`, 'ins-door-clash');
     }
     line('Chequeo orientativo con el volumen de cada mueble: no cuenta picaportes ni zócalos.', 'ins-door-foot');
+    aviso();
   }
 
   // ---- Menu: every door at once, sweep arcs ----

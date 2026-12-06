@@ -58,7 +58,7 @@
     hud.hidden = true;
     hud.setAttribute('role', 'group');
     hud.setAttribute('aria-label', 'Herramienta de medición');
-    hud.innerHTML = '<div class="mh-top"><span>📏 Tocá dos puntos<span class="mh-fine"> · Esc para salir</span></span><button type="button" disabled>Borrar medidas</button></div>'
+    hud.innerHTML = '<div class="mh-top"><span>📏 ' + (matchMedia('(pointer: coarse)').matches ? 'Tocá' : 'Hacé clic en') + ' dos puntos<span class="mh-fine"> · Esc para salir</span></span><button type="button" disabled>Borrar medidas</button></div>'
       + '<div class="mh-status" role="status"></div>'
       + '<div class="mh-note">Medidas del modelo 3D (según planos); verificá en obra<span class="mh-fine"> · Shift: solo horizontal o vertical</span></div>'
       + '<div class="mh-note">' + AVISO.short + '</div>';
@@ -266,7 +266,7 @@
       if (!hit) return;
       if (!pending) {
         pending = hit.p.clone();
-        statusEl.textContent = 'Punto A marcado: tocá el punto B';
+        statusEl.textContent = 'Punto A marcado: elegí el punto B';
       } else {
         const b = shift ? lockTo(pending, hit.p) : hit.p;
         add(pending, b);

@@ -11,18 +11,19 @@
     toma20:  { color: '#ea580c', hex: 0xea580c, shape: 'oct',     label: 'Toma 20A / Especial' },
     ac:      { color: '#0891b2', hex: 0x0891b2, shape: 'diamond', label: 'Split AC 20A' },
     llave:   { color: '#10b981', hex: 0x10b981, shape: 'pill',    label: 'Llave de Luz' },
+    luz:     { color: '#ca8a04', hex: 0xca8a04, shape: 'burst',   label: 'Boca de Iluminación' },
     techo:   { color: '#64748b', hex: 0x64748b, shape: 'circle',  label: 'Caja de techo' },
     net:     { color: '#9333ea', hex: 0x9333ea, shape: 'hex',     label: 'Red Cat6A / Wi-Fi' },
   };
   const PLAN_ROOM_NAMES = { ...Object.fromEntries(ROOM_BOUNDS.map(r => [r.key, r.name])), oficina1: 'Oficina 1 (Daniela)', exterior: 'Exterior' };
 
   // One plan overlay at a time: opening one closes the others (each puts back the view it saved).
-  // redPlan, aguaPlan, solarPlan and recsPanel are declared in the files after this one (33b-33g): this only runs from a click,
+  // redPlan, aguaPlan, solarPlan, recsPanel and segPlan are declared in the files after this one (33b-33h): this only runs from a click,
   // once the whole bundle has been evaluated. Never call it while the modules are still being built.
   // What the plans themselves flag as not settled (their cards and summary rows): the "Recomendaciones" panel lists those texts
   const PENDING_RE = /PENDIENTE|SIN DECIDIR|sin definir/;
   function closeOverlays(keep) {
-    for (const p of [hvacSim, elecPlan, redPlan, aguaPlan, solarPlan, recsPanel]) if (p !== keep && p.isActive()) p.setActive(false);
+    for (const p of [hvacSim, elecPlan, redPlan, aguaPlan, solarPlan, recsPanel, segPlan]) if (p !== keep && p.isActive()) p.setActive(false);
   }
 
   // ---- Crisp high-DPI 2D architectural CAD symbol textures (cached by key) ----
@@ -64,6 +65,13 @@
         const rad = 104;
         for (let i = 0; i < 8; i++) {
           const a = Math.PI / 8 + i * Math.PI / 4;
+          const px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad;
+          if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+        }
+        g.closePath();
+      } else if (st.shape === 'burst') {
+        for (let i = 0; i < 16; i++) {
+          const a = i * Math.PI / 8, rad = i % 2 ? 86 : 112;
           const px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad;
           if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
         }
@@ -204,18 +212,21 @@
       });
 
       // 1) Physical 3D wall outlet / box / AP at its EXACT real wall mounting height
+      // (`bare` points are objects the 3D model already has, the luminaires: badge and stem only)
       const [oxf, ozf] = faceOffset[pt.face] || [0, 0];
       const px = pt.x + oxf, pz = pt.z + ozf;
-      const accentMat = new THREE.MeshStandardMaterial({
-        color: st.hex, emissive: st.hex, emissiveIntensity: 0.35, roughness: 0.35, metalness: 0.2
-      });
-      let boxGeo;
-      if (pt.face === 'ceil') boxGeo = new THREE.CylinderGeometry(bw / 2, bw / 2, bh, 18);
-      else if (pt.face === 'east' || pt.face === 'west') boxGeo = new THREE.BoxGeometry(bd, bh, bw);
-      else boxGeo = new THREE.BoxGeometry(bw, bh, bd);
-      const wallPlate = new THREE.Mesh(boxGeo, accentMat);
-      wallPlate.position.set(px, pt.y, pz);
-      g.add(wallPlate);
+      if (!pt.bare) {
+        const accentMat = new THREE.MeshStandardMaterial({
+          color: st.hex, emissive: st.hex, emissiveIntensity: 0.35, roughness: 0.35, metalness: 0.2
+        });
+        let boxGeo;
+        if (pt.face === 'ceil') boxGeo = new THREE.CylinderGeometry(bw / 2, bw / 2, bh, 18);
+        else if (pt.face === 'east' || pt.face === 'west') boxGeo = new THREE.BoxGeometry(bd, bh, bw);
+        else boxGeo = new THREE.BoxGeometry(bw, bh, bd);
+        const wallPlate = new THREE.Mesh(boxGeo, accentMat);
+        wallPlate.position.set(px, pt.y, pz);
+        g.add(wallPlate);
+      }
 
       // Slim dark faceplate detail on standard wall outlets/switches
       if (!pt.box && pt.face !== 'ceil') {
@@ -233,7 +244,7 @@
       const badgeSize = pt.size || 0.40;
       const badgeMat = new THREE.MeshBasicMaterial({
         map: makeBadgeTex(pt.cat, pt.code, pt.size > 0.45),
-        transparent: true, alphaTest: 0.12, side: THREE.DoubleSide, toneMapped: false
+        transparent: true, alphaTest: 0.12, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false   // a flat quad: one draw, not back + front
       });
       const badge = new THREE.Mesh(new THREE.PlaneGeometry(badgeSize, badgeSize), badgeMat);
       badge.rotation.x = -Math.PI / 2;
@@ -261,7 +272,7 @@
       }
       const anchorDot = new THREE.Mesh(dotGeo, stemMat);
       anchorDot.position.copy(p0);
-      g.add(anchorDot);
+      if (!pt.bare) g.add(anchorDot);
 
       LAYERS[pt.cat].add(g);
       entries.push({ pt, group: g, badgeMat, stemMat });
@@ -374,6 +385,7 @@
 
   // ============================================================================
   // ELECTRICAL PLAN (power only): TP, TS, TCC (proposal), pilar, circuits C1-C16 + CFV, outlets, split feeds, switches, ceiling boxes
+  // and one lighting outlet per luminaire of the 3D model
   // ============================================================================
   const elecPlan = (() => {
     const btn = $('btnElecPlan'), hud = $('elecHud');
@@ -435,10 +447,10 @@
     const dFree = demand(false), dShed = demand(true);
     const rcdOver = rcdAmps.map((v, i) => (Math.round(v * 10) / 10 > IGA ? `L${i + 1}` : '')).filter(Boolean);
     const rcdTxt = `por los diferenciales de fase pasan ${rcdAmps.map(a1).join(' · ')} A (L1 · L2 · L3, demanda de cálculo)`
-      + (rcdOver.length ? `: el de ${IGA} A previsto queda chico en ${rcdOver.join(' y ')}` : `: entran en ${IGA} A`);
+      + (rcdOver.length ? `: el de ${IGA} A supuesto queda chico en ${rcdOver.join(' y ')}` : `: entran en ${IGA} A`);
     const igaTxt = Math.max(...dShed) > IGA
-      ? `a definir por el instalador: la demanda de cálculo da ${range(dFree)} por fase (${range(dShed)} con relé de prioridad) y supera los ${IGA} A / 4×10 mm² previstos`
-      : `${IGA} A / 4×10 mm² previstos (demanda de cálculo ${range(dShed)} por fase con relé de prioridad), a confirmar por el instalador`;
+      ? `a definir por el instalador: la demanda de cálculo da ${range(dFree)} por fase (${range(dShed)} con relé de prioridad) y supera los ${IGA} A / 4×10 mm² supuestos (sin definir)`
+      : `${IGA} A / 4×10 mm² supuestos, sin definir (demanda de cálculo ${range(dShed)} por fase con relé de prioridad), a confirmar por el instalador`;
     // Board size: IGA 4P (4) + SPD 3F+N (4) + one 2P RCD per phase (6) + priority relay and its contactor (3) + the
     // circuits, plus 20 % spare (AEA), rounded up to a standard enclosure
     const TP_USED = 17 + CIRCUITS.reduce((s, c) => s + (c.mod || 2), 0);
@@ -974,17 +986,79 @@
       },
     ];
 
+    // ---- Lighting outlets: one per luminaire of the 3D model, read from the scene (no coordinate is retyped here) ----
+    // Fixtures: the tagged objects of realView filed under "Iluminación · <zona>", plus the backlit / LED-line pieces filed
+    // under other categories. LED strips: LED_STRIPS (08-zones-fixtures.js). Zone: the ZONES entry whose lens material the
+    // fixture carries. Power: only when the fixture's own card gives a single W figure; if it gives none or several the
+    // point shows no W of its own, just the zone total (ZONES[zone].watts). Circuit: the one of the room's switches;
+    // outdoors only where a switch's `use` names the lights (SW_EXT), otherwise left to the installer. The floor lamp is
+    // plugged into an outlet (est_sofa): not a lighting outlet.
+    const LUZ_TYPES = [   // [name pattern, type, plan code, mounting (a faceNames key or its text)]
+      [/^Spot/, 'Spot embutido', 'SP', 'ceil'],
+      [/^Aplique/, 'Aplique de pared', 'AP', 'en pared'],
+      [/^Bolardo/, 'Bolardo exterior', 'BO', 'en piso exterior'],
+      [/^Baliza/, 'Baliza de zócalo', 'BZ', 'en pared, sobre el zócalo'],
+      [/^Colgante/, 'Colgante', 'CO', 'suspendido del cielorraso'],
+      [/Espejo|Placa/, 'Halo LED integrado', 'HL', 'en pared'],
+      [/Riel/, 'Riel con spots', 'RI', 'ceil'],
+      [/Bajo Campana/, 'Perfil lineal LED', 'LL', 'bajo la campana'],
+      [/./, 'Perfil lineal LED', 'LL', 'ceil'],
+    ];
+    const SW_EXT = [      // [zone, name pattern, switch whose `use` (or title) names those lights]
+      ['deck', /^Aplique/, 'pas_sw_s'], ['rampa', /^Bolardo/, 'coc_sw_g'], ['fachada', /^Placa/, 'coc_sw_g'],
+      ['fachada', /Fachada Sur|Acceso Principal/, 'est_sw'],
+    ];
+    const zoneOfMat = new Map(Object.values(ZONES).flatMap(Z => [[Z.lensMat, Z], [Z.ledMat, Z]]));
+    const lamps = [];
+    world.updateMatrixWorld(true);
+    realView.traverse(o => {
+      const i = o.userData.info;
+      if (!i || !(/^Iluminación ·/.test(i.cat) || /Líneas LED|Retroiluminad/.test(i.name)) || /Lámpara de Pie/.test(i.name)) return;
+      let Z = null;
+      o.traverse(m => { Z = Z || zoneOfMat.get(m.material); });
+      if (!Z) return;
+      const c = world.worldToLocal(new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()));
+      const [, type, code, face] = LUZ_TYPES.find(([re]) => re.test(i.name));
+      const w = [...new Set(i.notes.join(' ').match(/\d+ W\b/g))];
+      lamps.push({ Z, type, code, face, name: i.name, x: c.x, y: (i.y0 + i.y1) / 2, z: c.z, box: [i.w, i.h, i.d],
+        watts: w.length === 1 ? `${w[0]} LED (ficha del modelo 3D)` : '' });
+    });
+    for (const s of LED_STRIPS) {
+      const Z = ZONES[s.zoneKey];
+      lamps.push({ Z, type: 'Tira LED', code: 'TL', face: 'tira embutida', name: `Tira LED ${num(s.len)} m (${Z.name})`,
+        x: s.x, y: s.y, z: s.z, box: [s.len, 0.018, 0.018], watts: `${s.watts} W LED (largo × W/m del modelo 3D)` });
+    }
+    const luzByZone = {};
+    for (const L of lamps) luzByZone[L.Z.key] = (luzByZone[L.Z.key] || 0) + 1;
+    const LUZ_POINTS = lamps.map((L, n) => {
+      const own = ELEC_POINTS.filter(p => p.cat === 'llave' && p.room === L.Z.key);
+      const sw = own.length ? own : SW_EXT.filter(([z, re]) => z === L.Z.key && re.test(L.name)).map(([, , id]) => ELEC_POINTS.find(p => p.id === id));
+      const c = sw.length && CIRCUITS.find(q => q.id === sw[0].circ);
+      return {
+        id: `luz_${n}`, room: PLAN_ROOM_NAMES[L.Z.key] ? L.Z.key : 'exterior', cat: 'luz', code: L.code, circ: c ? c.id : 'a definir',
+        x: L.x, z: L.z, y: L.y, face: L.face, box: L.box, size: 0.30, bare: true,
+        title: L.name,
+        spec: `${c ? `Circuito ${c.id} ${c.name} · ${c.spec} (el de su llave de luz)` : 'Circuito a definir por el instalador'} · ${L.type} · ${L.watts || 'potencia propia no informada en el modelo 3D'}`,
+        use: `${sw.length ? `Llave${sw.length > 1 ? 's' : ''} de luz en este plano: ${sw.map(p => `[${p.code}] ${p.title} (${p.use.replace(/\.$/, '')})`).join(' / ')}` : 'Ninguna llave de este plano la nombra: comando y circuito a definir por el instalador'}`
+          + ` · ${L.Z.name}: ${L.Z.watts} W LED instalados en total según el modelo 3D (${luzByZone[L.Z.key]} bocas de iluminación en este plano)`
+          + ' · la boca, la fuente o driver y la cañería los define el instalador.'
+      };
+    });
+    ELEC_POINTS.push(...LUZ_POINTS);
+    const luzIn = circ => LUZ_POINTS.filter(p => p.circ === circ).length;
+
     $('elecCircBadge').textContent = `${CIRCUITS.length} circ.`;
     $('elecTpMods').textContent = TP_MODS;
     const amps = a => a.map(v => Math.round(v)).join(' · ');
     $('elecDemand').textContent = `Demanda de cálculo por fase L1 · L2 · L3 (estimación con el criterio de AEA 90364-7-771: usos generales × 0,7 + cargas fijas a potencia nominal; supuestos: 15 bocas por circuito de iluminación y 550 VA para la bomba): ${amps(dFree)} A. `
       + `De eso, la caldera de ${EQ.boiler.kw} kW sola pone ${Math.round(EQ.boiler.kw * 1000 / 3 / 220)} A en cada fase y el termotanque ${Math.round(EQ.dhw.watts / 220)} A en L1. `
       + `Con relé de prioridad (propuesta: la caldera espera mientras el anafe consume): ${amps(dShed)} A. `
-      + (Math.max(...dShed) > IGA ? `Supera el IGA 4P ${IGA}A previsto: da hasta ${a1(Math.max(...dFree) / IGA)} veces ese valor (${a1(Math.max(...dShed) / IGA)} con el relé). Con estos equipos el IGA de ${IGA} A y la acometida de 4×10 mm² no alcanzan: lo tienen que resolver el instalador electricista y la distribuidora (potencia a contratar, IGA, acometida, o un gestor de cargas que no deje sumar caldera, anafe y splits).` : `Entra en el IGA 4P ${IGA}A.`)
-      + ` Diferenciales: ${rcdTxt}; su calibre lo define el instalador.`;
+      + (Math.max(...dShed) > IGA ? `Supera el IGA 4P ${IGA}A supuesto (sin definir): da hasta ${a1(Math.max(...dFree) / IGA)} veces ese valor (${a1(Math.max(...dShed) / IGA)} con el relé). Con estos equipos el IGA de ${IGA} A y la acometida de 4×10 mm² no alcanzan: lo tienen que resolver el instalador electricista y la distribuidora (potencia a contratar, IGA, acometida, o un gestor de cargas que no deje sumar caldera, anafe y splits).` : `Entra en el IGA 4P ${IGA}A supuesto (sin definir).`)
+      + ` Diferenciales: ${rcdTxt}; su calibre lo define el instalador.`
+      + ` Iluminación: el plano marca ${LUZ_POINTS.length} bocas de iluminación, una por cada luminaria o tira LED del modelo 3D (${totalHouseInstalledW} W LED instalados en total). La demanda no usa esos W: mantiene el supuesto de 15 bocas por circuito. Con las luminarias del modelo, C1 lleva ${luzIn('C1')}, C2 ${luzIn('C2')} y C3 ${luzIn('C3')}, y ${luzIn('a definir')} exteriores quedan sin circuito asignado: donde se superan las 15 supuestas, el instalador define cuántos circuitos de iluminación hacen falta.`;
     const plan = pointPlan({
       btn, hud, id: 'elec', cnt: 'ec', flag: 'isElec', plan: 'Plano Eléctrico', unit: 'bocas', points: ELEC_POINTS,
-      cats: ['tablero', 'toma10', 'toma20', 'ac', 'llave', 'techo'],
+      cats: ['tablero', 'toma10', 'toma20', 'ac', 'llave', 'luz', 'techo'],
       onRefresh(perCirc, room) {
         const tbody = $('elecCircBody');
         tbody.innerHTML = '';
@@ -999,7 +1073,7 @@
     });
     plan.summary = () => {
       const [a1, a2, a3] = dFree, [s1, s2, s3] = dShed;
-      return { elecBocas: ELEC_POINTS.length, elecCircuits: CIRCUITS.length, elecTpModules: TP_MODS, elecIgaA: IGA,
+      return { elecBocas: ELEC_POINTS.length, elecLuces: LUZ_POINTS.length, elecLucesW: totalHouseInstalledW, elecCircuits: CIRCUITS.length, elecTpModules: TP_MODS, elecIgaA: IGA,
         elecDemandL1A: a1, elecDemandL2A: a2, elecDemandL3A: a3, elecDemandShedL1A: s1, elecDemandShedL2A: s2, elecDemandShedL3A: s3 };
     };
     // Values for the "Recomendaciones" panel (33g-recs.js); `pending`: the plan's own points whose title says they are not settled

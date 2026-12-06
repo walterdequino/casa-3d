@@ -79,6 +79,19 @@
       navBadge.hidden = true;
     }
   }
+  // The orbit target sets the pace of every orbit move: OrbitControls zooms by a share of the camera-target distance per
+  // notch and pans by that distance, and WASD / Ctrl+wheel (below) scale their speed with it. A target floating in front
+  // of what is on screen (leaving 1ª Persona put it 2.5 m ahead of the walker, and WASD / Ctrl moves carry it along)
+  // made everything crawl until a framed view put it back on the house. Here it slides along the view ray, so the picture
+  // does not change, out to the first surface under the screen centre (the house's distance when that is sky), never
+  // past the far side of the house and never nearer than it was.
+  function pivotOnView() {
+    const p = camera.position, dir = controls.target.clone().sub(p).normalize();   // the orbit's own aim (the camera may not face it yet)
+    raycaster.set(p, dir);
+    const hit = pickHits().find(h => wallMode === 'solid' || !(h.object.userData && h.object.userData.isWall));
+    const d = Math.min(hit ? hit.distance : p.length(), p.length() + span);   // world origin = middle of the plan (frameHouse)
+    if (d > p.distanceTo(controls.target)) controls.target.copy(p).addScaledVector(dir, d);
+  }
   function setNavMode(mode, persist = true) {
     if (mode !== 'fp' && mode !== 'orbit') return;
     if (navMode === mode) { syncModUI(); return; }
@@ -94,6 +107,7 @@
       const dir = new THREE.Vector3();
       camera.getWorldDirection(dir);
       controls.target.copy(camera.position).addScaledVector(dir, 2.5);
+      pivotOnView();
       camera.fov = 45;
       camera.near = 0.12;
       camera.updateProjectionMatrix();
@@ -164,6 +178,20 @@
       new THREE.Vector3(p.look[0] + ox, p.look[1], p.look[2] + oz),
       'fp', 420
     );
+  }
+  // «1ª Persona» asked by button or F. From the air, setNavMode alone would leave the walker floating where the orbit
+  // camera was: more than 3 m over the ground, it first goes into the room under the middle of the screen (the orbit
+  // target), or into the living room when the view shows the whole house, through the "Ir adentro de un ambiente" path.
+  function toggleFp() {
+    const p = camera.position, t = controls.target, ox = world.position.x, oz = world.position.z;
+    if (navMode === 'fp' || p.y - (realView.visible ? groundAt(p.x - ox, p.z - oz) : 0) < 3) { setNavMode(navMode === 'fp' ? 'orbit' : 'fp'); return; }
+    let key = 'estar', near = 2;                   // a target farther than 2 m from every room names none
+    if (p.distanceTo(t) < 15) for (const r of ROOM_BOUNDS) {
+      const d = Math.hypot(Math.max(r.x0 - t.x + ox, 0, t.x - ox - r.x1), Math.max(r.z0 - t.z + oz, 0, t.z - oz - r.z1));
+      if (d < near) { near = d; key = r.key; }
+    }
+    $('roomJump').value = key;
+    $('roomJump').dispatchEvent(new Event('change'));
   }
 
   // First-person pointer & touch handlers (drag = look 360° in place, right/Ctrl drag = strafe/pan, pinch = walk)
@@ -305,7 +333,7 @@
     if (isTypingTarget(document.activeElement)) return;
     if (e.code === 'KeyF' && !modCtrl && !e.repeat) {
       e.preventDefault();
-      setNavMode(navMode === 'fp' ? 'orbit' : 'fp');
+      toggleFp();
       return;
     }
     if (NAV_CODES.has(e.code) && !modCtrl) {
@@ -490,6 +518,7 @@
       if (starField.visible) starField.position.copy(camera.position);
       if (moonSprite.visible) moonSprite.position.copy(camera.position).addScaledVector(MOON_DIR, 850);
       for (const f of frameHooks) f();
+      if (regimePending()) return;               // 28: this lamp regime compiles under the card first, then the frame is drawn
       if (hqParams.on) post.render(hqParams.exposure, hqParams.bloom, hqParams.thresh, hqParams.ao);
       else renderer.render(scene, camera);
     });

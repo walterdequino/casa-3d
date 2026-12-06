@@ -5,7 +5,7 @@ Textos, tiempos y fotos: objeto `TOUR` al principio de `tools/src/js/35-tour.js`
 contacto: cierra con "Tu casa, antes de construirla" y "Probá la demo". Las imágenes realistas (renders de la galería)
 ocupan más de un tercio del video y lo abren: el primer cuadro ya es una imagen realista, con el primer texto encima.
 
-## 1. Captions (texto en pantalla, ~40 s: vertical 9:16 y feed 4:5)
+## 1. Captions (texto en pantalla, ~48 s: vertical 9:16 y feed 4:5)
 
 En vertical y feed las imágenes van de a dos, una arriba de la otra; en horizontal, de a una a pantalla completa.
 
@@ -15,12 +15,14 @@ En vertical y feed las imágenes van de a dos, una arriba de la otra; en horizon
 | 2–8 s | Imágenes realistas: estar + comedor, cocina + dormitorio | Imágenes realistas de cada ambiente |
 | 8–16 s | Imágenes realistas: quincho + comedor de noche, quincho + dormitorio de noche | De día y de noche |
 | 16–21 s | Primera persona: entrada, living, cocina | Entrá y caminá cada ambiente |
-| 21–24,5 s | Sol del día a la noche | Sol real según fecha y hora |
-| 24,5–29,5 s | Plano eléctrico y sanitario | Eléctrica, sanitaria y losa radiante |
-| 29,5–36 s | Mapa térmico + paneles solares con gráfico | Confort térmico y energía solar |
-| 36–40 s | Placa final | Tu casa, antes de construirla · Probá la demo |
+| 21–25 s | Sol de la mañana a la noche | Un día de sol, con sus sombras |
+| 25–30 s | Plano eléctrico y sanitario | Eléctrica, sanitaria y losa radiante |
+| 30–33 s | Seguridad: cámaras y lo que ve cada una | Seguridad: qué ve cada cámara |
+| 33–39,5 s | Mapa térmico + paneles solares con gráfico | Confort térmico y energía solar |
+| 39,5–43,5 s | Recomendaciones (sin cifras) | Y qué conviene revisar antes de construir |
+| 43,5–47,5 s | Placa final | Tu casa, antes de construirla · Probá la demo |
 
-Sobre las capas técnicas (24,5–36 s) aparece además, en chico: "Estimación orientativa · no reemplaza a profesionales
+Sobre las capas técnicas (25–39,5 s) aparece además, en chico: "Estimación orientativa · no reemplaza a profesionales
 matriculados".
 
 Ganchos alternativos para testear (0–2 s):
@@ -28,16 +30,18 @@ Ganchos alternativos para testear (0–2 s):
 2. "Caminá tu casa desde el celu" / voz: "Caminá tu casa antes de construirla."
 3. "¿No entendés tus planos 2D?" / voz: "¿Te cuesta imaginarte tus planos?"
 
-## 2. Locución (~40 s)
+## 2. Locución (~48 s)
 
 - 0–2 s: Tu casa, antes de construirla.
 - 2–8 s: Mirá cada ambiente en imágenes realistas: estar, comedor, cocina, dormitorio.
 - 8–16 s: De día y de noche, con la luz encendida.
 - 16–21 s: Y recorrela en 3D, en primera persona, desde el navegador o el celular.
-- 21–24,5 s: Probás el sol real según fecha y hora.
-- 24,5–29,5 s: Ves la propuesta eléctrica y sanitaria, con losa radiante.
-- 29,5–36 s: Y una estimación del confort térmico y de la energía solar.
-- 36–40 s: Todo orientativo, para decidir mejor con tus profesionales. Probá la demo.
+- 21–25 s: Ves un día de sol entero, con sus sombras.
+- 25–30 s: Ves la propuesta eléctrica y sanitaria, con losa radiante.
+- 30–33 s: Qué ve cada cámara de seguridad.
+- 33–39,5 s: Y una estimación del confort térmico y de la energía solar.
+- 39,5–43,5 s: Más una lista de lo que conviene revisar antes de construir.
+- 43,5–47,5 s: Todo orientativo, para decidir mejor con tus profesionales. Probá la demo.
 
 ## 3. Subtítulos (.srt)
 

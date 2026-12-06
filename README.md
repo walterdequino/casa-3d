@@ -37,7 +37,7 @@ Visor 3D interactivo de planta baja, aberturas, terreno real con curvas de nivel
 
 La calidad gráfica se elige sola según el dispositivo (celular, tablet o PC); para probar otra agregá `?q=low`, `?q=medium` o `?q=high` a la dirección.
 
-Video promocional: `python -I tools/tour.py` graba el recorrido automático de `demo.html#tour` (regenerala antes con `python -I tools/demo.py`) en `tools/out/video/`. Requiere ffmpeg (`winget install Gyan.FFmpeg`, o la variable `FFMPEG` con la ruta).
+Video promocional: `python -I tools/tour.py` graba el recorrido automático de `demo.html#tour` (regenerala antes con `python -I tools/demo.py`) en `tools/out/video/`. `--promo` captura `promo/seguridad.webp` desde la demo. Requiere ffmpeg (`winget install Gyan.FFmpeg`, o la variable `FFMPEG` con la ruta).
 
 - Formatos (`--format`): `horizontal` (1920×1080, ~75 s), `vertical` (1080×1920, ~40 s, textos al 55–65 % de la altura, fuera de la interfaz de Reels y TikTok), `feed` (4:5, 1080×1350, ~40 s), `both` (los dos primeros, por defecto) o `all`.
 - Por cada formato salen siempre: `tour-<formato>.mp4` (master, sin audio) y su `.srt`, `tour-<formato>-redes.mp4` (redes y WhatsApp, menos de 16 MB para los Estados), `tour-<formato>-web.mp4` (menos de 5 MB) y 3 portadas `tour-<formato>-portada-N.jpg` (1280×720 en horizontal, 1080×1920 en vertical, 1080×1350 en feed). El web vertical se copia a `promo/tour.mp4` con su portada `promo/tour-poster.jpg`, que es el video de `servicio.html`.

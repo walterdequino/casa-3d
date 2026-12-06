@@ -6,6 +6,7 @@ Uso:
   python -I tools/tour.py --fps 30 --page demo.html --version short
   python -I tools/tour.py --solo-redes             no graba: rehace las copias (redes, web, portadas) desde los MP4 ya grabados
   python -I tools/tour.py --solo-redes --audio pista.mp3 --voz locucion.mp3     les agrega música y/o locución
+  python -I tools/tour.py --promo                  no graba: captura promo/seguridad.webp desde la demo (vista #snap=seg)
 Abre la página en Edge/Chrome sin ventana (con la GPU), sirve la raíz del repo por http (texturas y renders son relativos),
 avanza __tour.seek(t) cuadro por cuadro, captura cada uno y lo pasa a ffmpeg: H.264 yuv420p, CRF 18, faststart.
 Salida en tools/out/video/ (o --out), siempre las tres versiones de cada formato más las portadas:
@@ -23,7 +24,7 @@ Textos, tiempos y fotos (renders): objeto TOUR al principio de tools/src/js/35-t
 abrí demo.html#tour (o #tour=vertical, #tour=feed) en el navegador: se reproduce solo, en tiempo real.
 Requiere ffmpeg (una vez: winget install Gyan.FFmpeg): variable FFMPEG con la ruta, o en el PATH.
 """
-import argparse, base64, os, re, shutil, subprocess, sys, time
+import argparse, base64, io, os, re, shutil, subprocess, sys, time
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
@@ -43,6 +44,10 @@ COPIES = {
 PAGE_FORMAT = "vertical"                         # the one servicio.html embeds (promo/tour.mp4 + promo/tour-poster.jpg)
 COVERS = (1, 0, -2)                              # captions whose mid frame becomes a cover: renders (the page's poster), opening, last before the end
 COVER_WIDTH = {"horizontal": 1280}               # YouTube thumbnail size; the other formats keep the master's (1080 wide)
+# --promo: stills of the viewer for servicio.html, file -> #snap= view (34-startup.js), taken from the demo like the video.
+# Same frame as the other technical stills (promo/electrica.webp...): a 1200×750 window, WebP as renders.py makes them.
+STILLS = {"seguridad.webp": "seg"}
+STILL_SIZE, STILL_QUALITY = (1200, 750), 82
 
 
 def find_ffmpeg():
@@ -159,6 +164,29 @@ def copies(ffmpeg, fmt, music, voice, promo):
     return all(ok)
 
 
+def stills(url, exe, folder):
+    """STILLS: each #snap= view of the page in a STILL_SIZE window, once the loading card is gone and the frame is still."""
+    from PIL import Image
+    ready = "document.readyState === 'complete' && document.getElementById('loadingOverlay').hidden"
+    b = check.Browser(exe, *STILL_SIZE, flags=GPU, probe=None)
+    try:
+        for name, snap in STILLS.items():
+            b.call("Page.navigate", url="%s?q=high&still=%s#snap=%s" % (url, snap, snap))   # the query forces a new page per still
+            if not b.wait(ready, 240):
+                check.fail("la vista #snap=%s no terminó de cargar en 4 minutos" % snap)
+            time.sleep(1.5)                      # a mode switch may start a moment after load (as in check.py)
+            b.wait(ready, 240)
+            dst = os.path.join(folder, name)
+            Image.open(io.BytesIO(b.stable_png()[0])).convert("RGB").save(dst, "WEBP", quality=STILL_QUALITY, method=6)
+            print("%s (%d×%d, %.0f KB)" % (dst, *STILL_SIZE, os.path.getsize(dst) / 1024))
+        errors = b.errors()
+    finally:
+        b.close()
+    for e in errors:
+        print("  error de consola:", e)
+    return not errors
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -166,9 +194,11 @@ def main():
     ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--page", default=os.path.join(ROOT, "demo.html"), help="visor compilado (por defecto demo.html)")
     ap.add_argument("--version", choices=["short", "long"], help="por defecto: larga en horizontal, corta en vertical")
-    ap.add_argument("--solo-redes", action="store_true", help="no graba: rehace redes, web y portadas desde los MP4 existentes")
+    only = ap.add_mutually_exclusive_group()
+    only.add_argument("--solo-redes", action="store_true", help="no graba: rehace redes, web y portadas desde los MP4 existentes")
     ap.add_argument("--audio", help="pista de música para las copias redes y web (mp3, wav, m4a...)")
     ap.add_argument("--voz", help="locución para las copias redes y web; con --audio, la música baja debajo de la voz")
+    only.add_argument("--promo", action="store_true", help="no graba: captura %s de --page en promo/ (o en --out)" % ", ".join(STILLS))
     ap.add_argument("--out", help="carpeta de salida (por defecto tools/out/video; con otra no se toca promo/)")
     a = ap.parse_args()
     global OUT
@@ -177,7 +207,7 @@ def main():
     for f in (a.audio, a.voz):
         if f and not os.path.isfile(f):
             check.fail("no existe " + f)
-    ffmpeg = find_ffmpeg()
+    ffmpeg = None if a.promo else find_ffmpeg()
     if a.solo_redes:
         return 0 if all([copies(ffmpeg, f, a.audio, a.voz, promo) for f in formats]) else 1
     page = os.path.abspath(a.page)
@@ -186,6 +216,8 @@ def main():
     exe = check.find_browser()
     os.makedirs(OUT, exist_ok=True)
     url = check.serve({"/__tour.html": page}) + "/__tour.html"
+    if a.promo:
+        return 0 if stills(url, exe, PROMO if promo else OUT) else 1
     ok = [r for f in formats for r in (record(url, f, a.fps, a.version, ffmpeg, exe), copies(ffmpeg, f, a.audio, a.voz, promo))]
     return 0 if all(ok) else 1
 

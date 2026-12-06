@@ -36,6 +36,7 @@
     return texture(c);
   })();
   const ZONES = {};
+  const LED_STRIPS = [];   // every LED strip of the model { zoneKey, x, y, z, len, watts }: read by the electrical plan (33-elec.js)
   for (const def of SPACE_DEFS) {
     const group = new THREE.Group(), roofGroup = new THREE.Group();
     group.visible = roofGroup.visible = false;
@@ -214,7 +215,9 @@
     }
     function cutLed(x0, z0, x1, z1, y, nx, nz, washH = 0.48, zoneKey = 'fachada', wattsPerM = 2, upWash = false) {
       const Z = ZONES[zoneKey], len = Math.hypot(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, ry = Math.atan2(nx, nz);
-      Z.watts += Math.max(1, Math.round(len * wattsPerM));
+      const watts = Math.max(1, Math.round(len * wattsPerM));
+      Z.watts += watts;
+      LED_STRIPS.push({ zoneKey, x: mx, y, z: mz, len, watts });
       const bar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.018, 0.018), Z.ledMat);
       bar.position.set(mx + nx * 0.014, y, mz + nz * 0.014); bar.rotation.y = ry;
       const ws = new THREE.Mesh(cutWashGeo, Z.cutWashMat);
@@ -326,6 +329,7 @@
     // Vertical LED grazing bars flanking the timber slat panel (x = 15.23 & 17.87)
     for (const [vx, dirX] of [[15.23, -1], [17.87, 1]]) {
       ZONES.cochera.watts += 6;
+      LED_STRIPS.push({ zoneKey: 'cochera', x: vx, y: 1.28, z: 26.272, len: 2.38, watts: 6 });
       const vbar = new THREE.Mesh(new THREE.BoxGeometry(0.016, 2.38, 0.018), ZONES.cochera.ledMat);
       vbar.position.set(vx, 1.28, 26.272);
       const vws = new THREE.Mesh(cutWashGeo, ZONES.cochera.cutWashMat);

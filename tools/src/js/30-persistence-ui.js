@@ -57,6 +57,7 @@
       applyFpCamera();
     } else {
       setNavMode('orbit', false);
+      pivotOnView();                            // a view saved with the target floating close ahead (26) comes back at full pace
       controls.update();
       updateCompass();
       render();
@@ -95,13 +96,17 @@
     [() => phoneMenu.matches && !$('panel').classList.contains('collapsed'), () => setPanelCollapsed(true)],
   ];
   let backBusy = false, backReady = false;       // ready once the page has started (34): nothing is pushed while it builds
+  // backSelf: our own history.back() is on its way. It lands asynchronously, so a layer opened meanwhile (a HUD tapped
+  // while the menu folds, the 1ª Persona a closed HUD flies back to) must not be taken for the user's Back.
+  let backSelf = false;
   function syncBack() {
-    if (AUTOMATED || backBusy || !backReady) return;
+    if (AUTOMATED || backBusy || backSelf || !backReady) return;
     const open = backLayers.some(([on]) => on()), held = !!(history.state && history.state.casaBack);
     if (open && !held) history.pushState({ casaBack: 1 }, '');
-    else if (!open && held) history.back();
+    else if (!open && held) { backSelf = true; history.back(); }
   }
   addEventListener('popstate', () => {
+    if (backSelf) { backSelf = false; syncBack(); return; }   // our own step back: close nothing, re-push if something opened
     const top = backLayers.find(([on]) => on());
     if (!top) return;
     backBusy = true;
@@ -121,7 +126,7 @@
     setTimeout(more, 0);                         // once the later modules have set their buttons' texts
   }
   // Phones: a plan HUD is a bottom sheet and the open menu would cover its header (grip, fold, ×)
-  for (const id of ['btnHvacSim', 'btnElecPlan', 'btnRedPlan', 'btnAguaPlan', 'btnSolar', 'btnRecs']) {
+  for (const id of ['btnHvacSim', 'btnElecPlan', 'btnRedPlan', 'btnAguaPlan', 'btnSolar', 'btnRecs', 'btnSegPlan']) {
     $(id).addEventListener('click', () => { if (matchMedia('(max-width: 720px)').matches) setPanelCollapsed(true); });
   }
 
@@ -133,7 +138,7 @@
     if (frontPanel) frontPanel.style.zIndex = '';
     (frontPanel = el).style.zIndex = 29;
   }
-  for (const el of [$('panel'), $('inspector'), $('hvacHud'), $('elecHud'), $('redHud'), $('aguaHud'), $('solarHud')]) {
+  for (const el of [$('panel'), $('inspector'), $('hvacHud'), $('elecHud'), $('redHud'), $('aguaHud'), $('solarHud'), $('recsHud'), $('segHud')]) {
     const head = el.querySelector('.st-head, .ins-head, .hv-head, .eh-head'), grip = head.querySelector('.pn-grip');
     const control = e => { const c = e.target.closest('button, input, select, textarea, a, label'); return c && c !== grip; };
     const place = (x, y) => {                   // clamped to the viewport; inline left/top override the CSS layout
@@ -187,6 +192,7 @@
   {
     const huds = [...document.querySelectorAll('aside[id$="Hud"]')], anyOpen = () => huds.some(el => !el.hidden);
     const syncSheet = () => {
+      if (document.documentElement.classList.contains('tour')) return;   // the tour (35) frames every shot itself
       const w = canvas.clientWidth, h = canvas.clientHeight;
       const tops = phoneMenu.matches ? huds.filter(el => !el.hidden && !el.classList.contains('min')).map(el => el.getBoundingClientRect().top) : [];
       const free = Math.min(h, ...tops), k = Math.max(0.45, free / h);
@@ -199,7 +205,7 @@
     for (const b of document.querySelectorAll('#actionDock button[aria-pressed]')) {   // capture: before the layer moves the camera
       b.addEventListener('click', () => { if (!anyOpen()) before = { pos: camera.position.clone(), target: controls.target.clone(), mode: navMode }; }, true);
     }
-    for (const id of ['reset', 'vPersp', 'vTop', 'vEye', 'roomJump', 'rmJump']) {
+    for (const id of ['reset', 'vPersp', 'vTop', 'vEye', 'roomJump', 'rmJump', 'btnTour']) {
       $(id).addEventListener(id === 'roomJump' ? 'change' : 'click', () => { before = null; }, true);
     }
     const watch = new MutationObserver(() => {
@@ -326,7 +332,11 @@
       removeEventListener('keydown', onKey);
       try { localStorage.setItem(HINT, '1'); } catch (e) { /* storage blocked */ }
     };
-    $('fhNext').addEventListener('click', () => { if (++step < steps.length) show(); else close(); });
+    $('fhNext').addEventListener('click', () => {
+      if (++step < steps.length) { show(); return; }
+      close();
+      notice('Si preferís mirar, hay un recorrido guiado de la casa.', '▶ Verlo', () => $('btnTour').click(), 12000);
+    });
     $('fhSkip').addEventListener('click', close);
     if (!seen) { show(); el.hidden = false; addEventListener('keydown', onKey); }
   }
@@ -350,7 +360,7 @@
     });
   }
   if ($('btnFpQuick')) {
-    $('btnFpQuick').addEventListener('click', () => setNavMode(navMode === 'fp' ? 'orbit' : 'fp'));
+    $('btnFpQuick').addEventListener('click', toggleFp);
   }
 
   $('real').addEventListener('change', () => {
@@ -397,7 +407,52 @@
       apply();
     });
   }
+  // ---- «Un día de sol»: the sun from sunrise to sunset of the chosen season in ~20 s, the shadows following ----
+  // Each step goes through apply() like the slider: one shadow pass per change (the maps are on demand, 01-core). Steps of
+  // 2 min, 30 min on the low tier, 1 h with "reduce motion"; the clock waits while a lamp regime compiles under the card.
+  // It stops on a second press, at sunset, or as soon as anything else sets the hour or the season (slider, quick hours,
+  // night, tour, Volver al inicio): the hour stays where it stopped, the moment that was on screen.
+  const sunDay = (() => {
+    const btn = $('btnSunDay'), label = btn.textContent, DUR = 20;
+    const step = REDUCED_MOTION ? 1 : CASA_QUALITY.tier === 'low' ? 0.5 : 1 / 30;
+    let raf = 0, h = 0, a = 0, b = 0, t = 0, last = 0, played = '';
+    const show = on => { btn.setAttribute('aria-pressed', on); btn.textContent = on ? `⏹ ${fmtHour(sunHour)} · Detener` : label; };
+    const go = hour => {
+      sunHour = h = hour;
+      $('night').checked = solarPos(h, season).el * 180 / Math.PI < 3;
+      lightState.override = null;
+      apply();
+      show(true);
+    };
+    function stop() { cancelAnimationFrame(raf); raf = 0; show(false); }
+    function frame(now) {
+      if (sunHour !== h || season !== played) { stop(); return; }   // something else moved the hour or the season
+      const busy = loadBusy || regimeBusy;                         // the card is up: no frames drawn, the day waits
+      if (!busy && last) t += Math.min(0.25, (now - last) / 1000); // slow frames keep the pace; a stalled tab pauses, never jumps
+      last = busy ? 0 : now;
+      const next = t >= DUR ? b : a + Math.floor((b - a) * t / DUR / step) * step;
+      if (next !== h) go(next);
+      if (t >= DUR) { raf = 0; show(false); return; }
+      raf = requestAnimationFrame(frame);
+    }
+    btn.addEventListener('click', async () => {
+      if (raf) { stop(); return; }
+      let rise = 24, set = 0;
+      for (let m = 0; m < 1440; m++) if (solarPos(m / 60, season).el > 0) { rise = Math.min(rise, m / 60); set = m / 60; }
+      a = Math.ceil(rise / step) * step;
+      b = Math.floor(set / step) * step;
+      raf = -1;                                                      // busy while Realista loads: a second press stops
+      show(true);
+      if (!$('real').checked) await transitionVisualMode(true, false);   // the shadows live in Realista
+      if (raf !== -1) return;
+      played = season; t = 0; last = 0;
+      go(a);
+      raf = requestAnimationFrame(frame);
+    });
+    return { stop };
+  })();
   $('hour').addEventListener('input', () => {
+    sunDay.stop();
     sunHour = parseFloat($('hour').value);
     $('night').checked = solarPos(sunHour, season).el * 180 / Math.PI < 3;
     lightState.override = null;

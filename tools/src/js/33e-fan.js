@@ -217,4 +217,4 @@
 
   // Key numbers of the engineering panels in their design state (no dependence on the hour or on what is open), as one flat
   // object: read by automatic checks to catch a number that changed without anyone noticing
-  window.__casaSummary = () => Object.assign({}, ...[hvacSim, elecPlan, redPlan, aguaPlan, solarPlan].map(p => (p.summary ? p.summary() : {})));
+  window.__casaSummary = () => Object.assign({}, ...[hvacSim, elecPlan, redPlan, aguaPlan, solarPlan, recsPanel, segPlan].map(p => (p.summary ? p.summary() : {})));   // segPlan: 33h, declared with var

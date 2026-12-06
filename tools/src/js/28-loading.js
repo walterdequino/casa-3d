@@ -7,7 +7,7 @@
     if (!ov) return;
     if (!show) {
       ov.classList.remove('show');
-      setTimeout(() => { if (!ov.classList.contains('show')) ov.hidden = true; }, 180);
+      setTimeout(() => { if (!ov.classList.contains('show')) { ov.hidden = true; ov.classList.remove('boot'); } }, 180);   // boot: the start-up picture (styles.css)
       return;
     }
     ov.hidden = false;
@@ -23,7 +23,8 @@
 
   // Compile the EXACT shader variants the next frame needs in small batches: a staging scene holds one proxy per
   // material combination, while lights, fog and environment come from the real scene (compile's targetScene).
-  async function compileSceneChunked(myId, title, pctStart, pctEnd) {
+  // key: the lamp regime being compiled (compileRegime below); the run stops if the scene leaves it meanwhile.
+  async function compileSceneChunked(myId, title, pctStart, pctEnd, key = '') {
     const stage = new THREE.Scene();
 
     // Collect one lightweight proxy per unique (material, instanced, receiveShadow) combination
@@ -51,11 +52,11 @@
     });
 
     const total = Math.max(1, proxies.length);
-    const BATCH = 12;                       // most proxies reuse a cached program; bigger batches keep the driver's
+    const BATCH = 24;                       // most proxies reuse a cached program; bigger batches keep the driver's
                                             // parallel compile busy and wait fewer frames
     let done = 0;
     for (let i = 0; i < proxies.length; i += BATCH) {
-      if (myId !== modeTransitionId) return false;
+      if (myId !== modeTransitionId || (key && key !== regimeKey())) return false;
       const slice = proxies.slice(i, i + BATCH);
       for (const p of slice) stage.add(p);
       renderer.setRenderTarget(hqParams.on ? post.target : null);   // HQ draws into a linear HDR target: other variants
@@ -69,28 +70,31 @@
       setLoadingUI(true, title, 'Armando la escena…', pct);
       await nextPaint();
     }
-    return myId === modeTransitionId;
+    return myId === modeTransitionId && (!key || key === regimeKey());
   }
 
-  // Precompile the other lamp regime as well (lamps on <-> off, with their fixtures and HQ shadow casters), so the
-  // night button, the hour slider or "Apagar todas" never stall on shader compiles; apply() restores the real state.
-  async function compileOtherLampRegime(myId, title, pctStart, pctEnd) {
-    const live = !ZONES[ZONE_KEYS[0]].lights[0].light.visible;
-    for (const k of ZONE_KEYS) {
-      const Z = ZONES[k];
-      Z.group.visible = Z.roofGroup.visible = live;
-      for (const dl of Z.lights) dl.light.visible = live;
-    }
-    shadowSlots = live && hqParams.on ? Math.min(SHADOW_BUDGET, shadowLamps.length) : 0;
-    updatePointShadows(true);
-    const ok = await compileSceneChunked(myId, title, pctStart, pctEnd);
-    if (ok) {                                     // one hidden frame also builds the shadow-pass and background programs
-      renderer.shadowMap.needsUpdate = true;
-      if (hqParams.on) post.render(hqParams.exposure, hqParams.bloom, hqParams.thresh, hqParams.ao);
-      else renderer.render(scene, camera);
-    }
-    apply(true);
-    return ok;
+  // ---- Lamps on <-> off is the other half of the shaders: compiled the first time it is needed, under the card ----
+  // It used to be precompiled before the card closed (40 % of the first wait, for a regime many visits never use).
+  // Drawn uncompiled it freezes the page for seconds (three then links every program one by one), so render() (26) asks
+  // regimePending() first: a frame of a regime not compiled yet is held, the card comes up, the programs compile in
+  // parallel batches and the frame is drawn after. The same covers a start that restores a saved Realista view.
+  const regimesReady = new Set();
+  let loadBusy = false, regimeBusy = false;      // loadBusy: transitionVisualMode owns the card and draws its own frame
+  const regimeKey = () => `${+hqParams.on}${+ZONES[ZONE_KEYS[0]].lights[0].light.visible}`;   // HD or not, lamps in the shader or not
+  function regimePending() {
+    if (!realView.visible || regimesReady.has(regimeKey())) return false;
+    if (!loadBusy && !regimeBusy) compileRegime();
+    return true;
+  }
+  async function compileRegime() {
+    regimeBusy = true;
+    const myId = ++modeTransitionId, key = regimeKey(), title = regimesReady.size ? 'Preparando las luces…' : 'Preparando tu casa en 3D…';
+    setLoadingUI(true, title, 'Armando la escena…', 5);
+    await nextPaint();
+    if (await compileSceneChunked(myId, title, 5, 100, key)) regimesReady.add(key);
+    regimeBusy = false;
+    // stopped by a mode switch (it owns the card now) or by a change of regime (regimePending starts over): keep the card
+    if (!loadBusy && !regimePending()) { setLoadingUI(false); render(); }
   }
 
   async function uploadPbrTexturesChunked(myId, title, pctStart, pctEnd) {
@@ -123,6 +127,7 @@
     const prevReal = $('real').checked, prevHq = $('hq').checked;
     const wantReal = !!targetReal, wantHq = wantReal && !!targetHq && CASA_QUALITY.hqAllowed;
     const needsHeavy = (wantHq && (!pbrReady || !compiledHq)) || (wantReal && !prevReal && !compiledReal) || (wantHq && !prevHq);
+    loadBusy = needsHeavy;
 
     $('real').checked = wantReal;
     $('hq').checked = wantHq;
@@ -149,6 +154,7 @@
     await nextPaint();
     if (myId !== modeTransitionId) return;
 
+    if (wantHq) loadHdriEnv();                    // the low tier did not fetch it at start (34)
     if (wantHq && !pbrReady) {
       setLoadingUI(true, title, 'Descargando materiales…', 6);
       await nextPaint();
@@ -177,8 +183,9 @@
     if (myId !== modeTransitionId) return;
     apply(true);
 
-    const compileOk = await compileSceneChunked(myId, title, applyPct + 3, 72) && await compileOtherLampRegime(myId, title, 72, 93);
+    const compileOk = await compileSceneChunked(myId, title, applyPct + 3, 93);
     if (!compileOk) return;
+    regimesReady.add(regimeKey());
     if (wantReal) compiledReal = true;
     if (wantHq) compiledHq = true;
 
@@ -194,6 +201,6 @@
     setLoadingUI(true, title, '¡Listo!', 100);
     await nextPaint();
     await new Promise(r => setTimeout(r, 120));
-    if (myId === modeTransitionId) { setLoadingUI(false); probeFps(); }
+    if (myId === modeTransitionId) { loadBusy = false; setLoadingUI(false); probeFps(); }
   }
 

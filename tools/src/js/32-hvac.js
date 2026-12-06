@@ -1890,10 +1890,13 @@
     };
     // ---- Design checks read by the "Recomendaciones" panel (33g-recs.js): values only, the rules live there ----
     // Summer: the hottest hour of the design day with every split on at 23 °C, fan Med (the "Todos" preset). The panel's
-    // own state is put back and solved again, so what the HUD shows does not change.
+    // own state is put back and solved again, so what the HUD shows does not change. Doors as in 7b (interior open, entrance
+    // closed) whatever the panel has now: an entrance left open is not a reason to recommend a bigger unit.
     function designCool() {
-      const keep = { mode: state.mode, set: state.setpoint, hour: sunHour, units: AC_UNITS.map(u => [u.on, u.targetTemp, u.fan]) };
+      const keep = { mode: state.mode, set: state.setpoint, hour: sunHour, units: AC_UNITS.map(u => [u.on, u.targetTemp, u.fan]), doors: DOORS.map(dr => dr.open) };
+      const setDoor = (dr, open) => { dr.open = open; if (!dr.ext) for (const k of dr.cells) cellType[k] = open ? 3 : 5; };
       state.mode = 'cool'; state.setpoint = 23; sunHour = 15.5;
+      for (const dr of DOORS) setDoor(dr, !dr.ext);
       for (const u of AC_UNITS) { u.on = true; u.targetTemp = 23; u.fan = 'med'; }
       solveThermalField();
       const rooms = INT_ROOMS.map((rm, r) => {
@@ -1904,6 +1907,7 @@
       const ext = state.extTemp;
       state.mode = keep.mode; state.setpoint = keep.set; sunHour = keep.hour;
       AC_UNITS.forEach((u, i) => { [u.on, u.targetTemp, u.fan] = keep.units[i]; });
+      DOORS.forEach((dr, i) => setDoor(dr, keep.doors[i]));
       solveThermalField();
       return { ext, rooms };
     }
@@ -1911,12 +1915,12 @@
     // and roof level C once corrected for a dark sheet (§5.3.3, upper end of the 0,58–0,61 band)
     const facts = () => {
       const d = radDesign(22);
-      return { cool: designCool(), design: d, roomName: Object.fromEntries(INT_ROOMS.map(r => [r.key, r.name])), equip: EQUIP,
+      return { cool: designCool(), design: d, tDesign: T_DESIGN, roomName: Object.fromEntries(INT_ROOMS.map(r => [r.key, r.name])), equip: EQUIP,
         both: d.quincho ? d.margin + (d.quincho.up + d.quincho.down) / 1000 : d.margin,
         envelope: { uWall: U_WALL, uRoofSummer: U_ROOF.cool, uRoofWinter: U_ROOF.heat, alphaRoof: ALPHA_ROOF,
           wallASummer: 0.50, roofCSummer: 0.76, roofCSummerDark: 0.61, wallBWinter: 0.81, roofCWinter: 1.00 } };
     };
     return { setActive, isActive: () => state.active, recompute, setMode, radDesign, summary, extTemp: () => state.extTemp,
-      kw2, designParts, boilerFit, quinchoFit, facts, dhwTxt };
+      kw2, designParts, boilerFit, quinchoFit, facts, dhwTxt, tDesign: T_DESIGN };
   })();
 

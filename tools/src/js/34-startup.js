@@ -97,7 +97,12 @@
   backReady = true;                                // from here on, what opens can be left with Back (30)
   syncBack();
   setTimeout(probeFps, 1500);
-  setTimeout(loadHdriEnv, 400);
+  // The low tier keeps the painted sky as its light (envDay, 25): the photographic one is a ~1 MB download, more than
+  // the whole viewer, and is fetched there only on the way to HD (28).
+  if (CASA_QUALITY.tier !== 'low') setTimeout(loadHdriEnv, 400);
+  // The loading card is in the page from its first paint (shell.html). A start with no mode transition of its own
+  // (Plano, a saved Realista view, #snap=) closes it once its first frame is drawn; 80 ms: after restore()'s HD timer.
+  setTimeout(() => { if (!modeTransitionId) nextPaint().then(() => { if (!modeTransitionId) setLoadingUI(false); }); }, 80);
 
   // ---- Optional Headless Capture / Verification Hash (#snap=room:<key> | hvac | elec | red | agua[:3d] | solar | roof:<0|1>) ----
   if (location.hash && location.hash.startsWith('#snap=')) {
@@ -161,6 +166,9 @@
       aguaPlan.setActive(true);
       if (spec === 'agua') setCam([13.0, 39.5, 20.5], [13.0, 0.0, 20.0], 'orbit');
       else setCam([1.5, 16.5, 36.0], [13.5, -0.8, 17.5], 'orbit');
+    } else if (spec === 'seg') {
+      $('panel').style.display = 'none'; $('real').checked = true; apply(); segPlan.setActive(true);
+      setCam([14.0, 31.5, 19.3], [14.0, 0.0, 18.8], 'orbit');
     } else if (spec === 'solar') {
       $('panel').style.display = 'none';
       $('real').checked = $('roof').checked = $('pvShow').checked = true;

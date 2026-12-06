@@ -87,11 +87,13 @@
     geo.computeVertexNormals();
     const mat = new THREE.MeshStandardMaterial({ map: texture(c), roughness: 1, envMapIntensity: 0.4 });
     terrainDetailUniform = { detailMap: { value: detailTex }, detailBoost: { value: 1.72 } };
+    // Brightness only: multiplied in colour, the HD grass photo turned the dry hillside (and the aerial photo, with its
+    // roofs and streets) lawn green, and the dry tufts then stood out on it as pale dashes.
     mat.onBeforeCompile = sh => {        // multiply a fine repeating grain (or real Poly Haven grass in HQ) over the painted ground
       sh.uniforms.detailMap = terrainDetailUniform.detailMap;
       sh.uniforms.detailBoost = terrainDetailUniform.detailBoost;
       sh.fragmentShader = 'uniform sampler2D detailMap;\nuniform float detailBoost;\n' + sh.fragmentShader.replace('#include <map_fragment>',
-        `#include <map_fragment>\n\tdiffuseColor.rgb *= texture2D( detailMap, vMapUv * vec2( ${(TW / 2.6).toFixed(1)}, ${(TD / 2.6).toFixed(1)} ) ).rgb * detailBoost;`);
+        `#include <map_fragment>\n\tdiffuseColor.rgb *= dot( texture2D( detailMap, vMapUv * vec2( ${(TW / 2.6).toFixed(1)}, ${(TD / 2.6).toFixed(1)} ) ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) * detailBoost;`);
     };
     const terrain = new THREE.Mesh(geo, mat);
     terrain.position.set(G.x0 + TW / 2, 0, G.y0 + TD / 2);
@@ -273,6 +275,14 @@
       if (inLot(x, z) !== lawn || built(x, z) || onStreet(x, z, 0.2) || inDrive(x, z, 0.2)) continue;
       tufts.push(lawn ? [x, z, 0.45 + rnd() * 0.35, 0.1 + rnd() * 0.1, pick(LAWN)] : [x, z, 0.5 + rnd() * 0.6, 0.3 + rnd() * 0.45, pick(DRY)]);
     }
+    // The tufts are tinted to melt into the ground they stand on, so they take the ground's average gain (the mean of
+    // its detail map, read from the coarsest mip, times the boost): the HD ground is darker, and they stood out pale.
+    grassMat.onBeforeCompile = sh => {
+      sh.uniforms.detailMap = terrainDetailUniform.detailMap;
+      sh.uniforms.detailBoost = terrainDetailUniform.detailBoost;
+      sh.fragmentShader = 'uniform sampler2D detailMap;\nuniform float detailBoost;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+        '#include <map_fragment>\n\tdiffuseColor.rgb *= dot( texture2D( detailMap, vec2( 0.5 ), 16.0 ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) * detailBoost;');
+    };
     const tuftsMesh = instanced(realView, card([0, 1, 0], 0), grassMat, tufts, (o, [x, z, w, h, colour]) => {
       o.position.set(x, groundAt(x, z) - 0.02, z);
       o.rotation.y = rnd() * 6.283;

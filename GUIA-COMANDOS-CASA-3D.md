@@ -156,6 +156,7 @@ Desde PowerShell en la carpeta del repo. Una vez: `pip install -r requirements.t
   ```powershell
   python -I tools/tour.py                                   # horizontal y vertical: master, -redes (< 16 MB), -web y portadas
   python -I tools/tour.py --format feed                     # 4:5 (1080×1350) para el feed de Instagram y Facebook
+  python -I tools/tour.py --promo                           # captura promo/seguridad.webp desde demo.html (1200×750)
   python -I tools/tour.py --solo-redes                      # rehace copias y portadas desde los masters, sin regrabar
   python -I tools/tour.py --solo-redes --audio pista.mp3 --voz locucion.mp3   # lo mismo, con música y locución
   ```

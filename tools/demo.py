@@ -9,12 +9,16 @@ cannot be recognised), copies the office renders under neutral names and fails i
 When a new personal string shows up (names, plan or lot numbers, suppliers, the town), add it to both lists.
 The demo also names no province, utility, local rule, altitude, household routine or product brand: those go through the
 tolerant ("re?") rules, written to catch strings added later, and anything they miss fails the FORBIDDEN check.
+The owner's purchase status and work-in-progress notes go too ("presupuesto", "nada comprado todavía", "pendientes de
+recalcular": the demo says "equipo previsto"), and so does the recommendation about the stale solar tables.
+Plan data: no absolute altitude (site.datum dropped, site.floor = 0: heights stay relative to the floor) and, of the survey
+points, only the street-axis one the sanitary check reads (street_point).
 The gallery descriptions are cut to one line (short_desc) and the menu subtitle says "Casa de ejemplo".
 The page says it is the demo through the config metas of shell.html: casa-id "demo", casa-demo "1", casa-start "real".
 renders/render-cochera-demo.jpg / render-cochera-2-demo.jpg are committed copies of the garage renders with the house
 number painted out (made once by hand; regenerate them if those renders change).
 """
-import glob, os, re, shutil, subprocess, sys, tempfile
+import glob, json, math, os, re, shutil, subprocess, sys, tempfile
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
@@ -133,6 +137,53 @@ SANITIZE = [
     ("re?", r"(?i)\bpedrollo\b(?: PKm ?\d+)?", "bomba periférica típica"),
     ("re?", r"(?i)\basua\b", "central de zonas"),
     ("re?", r"(?i)\bdimar\b", "termostato"),
+    ("re?", r"Grundfos UPS 15-60 pump", "circulator pump"),
+    ("re?", r" \(Awaduct o similar\)", ""),
+    ("re?", r"(?:https?://)?(?:www\.)?luzdesing\.com\.ar[\w./-]*(?: \(LDV34400-N\))?", "web del vendedor"),
+    ("re?", r"Luz Desing LDV34400-N [«\"]Alisio[»\"] negro", "Ventilador DC negro"),
+    ("re?", r"respuesta de Luz Desing en su tienda", "respuesta del vendedor"),
+    ("re?", r"(?i)\bluz desing\b", "el vendedor"),
+    ("re?", r" \(LG C4\)", ""),
+    ("re?", r" ?\bLG C4\b ?", ""),
+    ("re?", r"\bApple TV\b", "reproductor multimedia"),
+    ("re?", r"(?i)\bplaystation 5 \(PS5\)", "Consola de videojuegos"),
+    ("re?", r"Consola PlayStation 5", "Consola de videojuegos"),
+    ("re?", r"(?i)\bplaystation 5\b|\bPS5\b", "consola"),
+    ("re?", r" ?\bDualSense\b", ""),
+    ("re?", r"EN 673: Saint-Gobain Climalit, VASA", "EN 673, manufacturer data"),
+    ("re?", r"\(4/12/4, Climalit\) / 0\.70 \(6/12/6, VASA\)", "(4/12/4) / 0.70 (6/12/6)"),
+    ("re?", r"REHAU Euro-Design Slide; Tecnoperfiles Jumbo, ", "typical sliding PVC profiles; "),
+    ("re?", r"ESTIMATED \(REHAU\)", "ESTIMATED"),
+    ("re?", r"\(Isover(\s*//\s*)Rolac Plata, EPD S-P-\d+\)", r"(manufacturer\1EPD)"),
+    ("re?", r"(?i)\s*\b(?:tipo )?rotoplas\b", ""),             # plan text painted on the floor: "Tanque de Agua Tipo …"
+    ("re?", r" \(Reglamento de Comercialización[^()]*\)", " (según su reglamento de suministro)"),
+    ("re?", r"(?i)\breglamento de comercialización\b(?: §[\d.]+)?", "reglamento de la distribuidora"),
+    # the owner's purchase status and internal to-do notes: the demo shows "equipo previsto" and plain assumptions
+    ("re", r"\s*if \(SO\.stale\) add\([^;]*;", ""),               # 33g-recs.js: no recommendation about the stale solar tables
+    ("re?", r"calculadas con el supuesto anterior \(([^()]*)\), pendientes de recalcular", r"calculadas con otro equipo (\1)"),
+    ("re?", r"Supuesto anterior \(el de las tablas\)", "Supuesto de las tablas"),
+    ("re?", r"\(en las tablas, supuesto anterior\)", "(en las tablas)"),
+    ("re?", r"(?i)\bel supuesto anterior\b", "otro equipo"),
+    ("re?", r"(?i)\bsupuesto anterior\b", "otro supuesto"),
+    ("re?", r"(?i),? pendientes? de recalcular", ""),
+    ("re?", r"el termotanque nuevo\b", "el termotanque previsto"),
+    ("re?", r'QUOTED by the installer \(nothing bought yet: "[^"]*"\)', "planned"),
+    ("re?", r"(?i)\s*\(?nothing bought yet\)?", ""),
+    ("re?", r"presupuestad[oa]s?, nada comprado todavía", "equipo previsto"),
+    ("re?", r"(?i)\bnada comprado todavía[,;]? ?", ""),
+    ("re?", r"El presupuesto dice «s/cal\.»: se\b", "Se"),
+    ("re?", r"(?i)\bel presupuesto dice «s/cal\.»: ", ""),
+    ("re?", r"Control del presupuesto:", "Control previsto:"),
+    ("re?", r"Equipos del presupuesto(?: del instalador)?", "Equipos previstos"),
+    ("re?", r"\blos del presupuesto(?: del instalador)?", "los equipos previstos"),
+    ("re?", r"Hoy el presupuesto\b", "El equipo previsto"),
+    ("re?", r"\bpresupuestad[oa]s?(?=, a confirmar)", "equipo previsto"),
+    ("re?", r"(?i)\bpresupuestad([oa]s?)\b", r"previst\1"),
+    ("re?", r"\b(El|el|del) presupuesto(?: del instalador)?\b", r"\1 equipo previsto"),
+    ("re?", r"(?i)\bpresupuestos?\b", "equipo previsto"),
+    # plan data: no absolute altitude (33b-agua.js adds site.floor to its levels; those texts are cut above)
+    ("re", r',"datum":-?[\d.]+', ""),
+    ("re", r'("floor":)-?\d[\d.]*', r"\g<1>0"),
 ]
 # Case-insensitive; numbers only when standalone (not inside a coordinate like 12.283)
 FORBIDDEN = [r"walter", r"daniela", r"\bdani\b", r"dequino", r"marcsuar", r"abest", r"af ?308", r"1[.,]?949[.,]11",
@@ -144,7 +195,13 @@ FORBIDDEN = [r"walter", r"daniela", r"\bdani\b", r"dequino", r"marcsuar", r"abes
              r"\bVCP\b", r"c[oó]rdob", r"\bEPEC\b", r"(?<![\d.,-])10[.,]281(?!\d)", r"(?<![\d.,-])10[.,]604(?!\d)", r"obras privadas",
              r"(?<![\w.,+/])661 ?m\b", r"s\.\s?n\.\s?m", r"05/2025", r"teletrabajo", r"s[áa]bados y domingos",
              r"\bdeye\b", r"SG0\dLP", r"\bjinko", r"JKM\d", r"\bariston\b", r"\bvelis\b", r"\bflowing\b", r"\bpedrollo\b",
-             r"\bPKm\b", r"\basua\b", r"\bdimar\b"]
+             r"\bPKm\b", r"\basua\b", r"\bdimar\b", r"grundfos", r"awaduct", r"luz ?desing", r"LDV\d", r"\balisio\b",
+             r"\bLG C4\b", r"\bapple\b", r"playstation", r"\bPS5\b", r"dualsense",
+             r"\bclimalit\b", r"\bvasa\b", r"\brehau\b", r"\btecnoperfiles\b", r"\bisover\b", r"saint-gobain", r"rotoplas",
+             # internal notes, purchase status, the utility's rulebook, absolute altitude in the plan data
+             r"presupuest", r"nada comprad", r"nothing bought", r"de recalcular", r"supuesto anterior", r"\.stale\b",
+             r"reglamento de comercializaci", r'"datum"', r'"floor":\s*-?[1-9]', r"(?<![\d.,])6[78]\d[.,]\d+ ?m\b"]
+SURVEY = r'"survey":\s*(\{[^{}]*\})'                     # site.survey in the plan data (flat: lists of points by label)
 AROUND = r',\s*"around":\s*\{[^{}]*\}'                   # site.around in the plan data (flat: lists only, no nested objects)
 DESC = r"(desc: ')([^']*)'"                              # gallery entries of 31-gallery.js (the only desc: '…' in the page)
 RENDER_FILES = r"renders/(render-[\w-]+\.(?:webp|jpg))"   # fixed names in the page (the no-WebGL notice), besides the gallery list
@@ -156,6 +213,14 @@ def short_desc(m):
     size, _, rest = text.partition(" · ")
     what = re.split(r" \+ |, | y | con | · | \(", rest.partition(": ")[2])[0] if ": " in rest else ""
     return "%s%s'" % (m.group(1), size + (" · " + what if what else ""))
+
+
+def street_point(m):
+    """Of the surveyor's points only the one the viewer reads: the street-axis point closest to the front (33b-agua.js,
+    summaryRows: fx0, fz0), so the sanitary check gives the same result without the street's curve or the other marks."""
+    front = [p for p in json.loads(m.group(1)).get("eje calle", []) if p[1] > 0]
+    near = min(front, key=lambda p: math.hypot(p[0] - 8.31, p[1] - 29.0), default=None)
+    return '"survey":' + json.dumps({"eje calle": [near]} if near else {}, separators=(",", ":"))
 
 
 def main(argv):
@@ -182,7 +247,9 @@ def main(argv):
     html = head + lib + tail
     html, n = re.subn(AROUND, "", html)
     assert n == 1 and "data:image/jpeg" not in html, "expected exactly one site.around with the aerial photo, found %d" % n
-    page = html.replace(lib, "")                               # check everything except the third-party bundle
+    html, n = re.subn(SURVEY, street_point, html)
+    assert n == 1, "expected exactly one site.survey in the plan data, found %d" % n
+    page = html.replace(lib, "")                             # check everything except the third-party bundle
     left = [(p, m.group(0), page[max(0, m.start() - 40):m.end() + 40]) for p in FORBIDDEN for m in re.finditer(p, page, re.I)]
     assert not left, "%d forbidden strings left in the demo:\n" % len(left) + "\n".join("%s -> %r in ...%s..." % x for x in left)
     renders.main()

@@ -12,9 +12,11 @@ Si la página expone window.__casaSummary(), la vista plan además compara sus n
 (SUMMARY_TOL: diferencia relativa admitida) y deja los medidos en tools/out/check/summary.json; --update reescribe la referencia.
 Variables: CHECK_OUT (otra carpeta de salida, para correr dos chequeos a la vez) y CHECK_REF (otra carpeta de referencias).
 Requiere Microsoft Edge o Chrome (variable EDGE con la ruta si no lo encuentra), Pillow y tools/out/exp_data.json.
+Antes de las vistas revisa servicio.html (check_servicio): textos prohibidos, cantidades propias de la casa y enlaces rotos.
+Cada vista informa además los segundos hasta quedar lista (solo informativo: depende de la PC y no hace fallar).
 El presupuesto de draw calls de cada vista está en VIEWS: si un cambio lo supera a propósito, subilo ahí.
 """
-import base64, functools, http.server, json, os, shutil, socket, struct, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
+import base64, functools, http.server, json, os, re, shutil, socket, struct, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get("CHECK_OUT") or os.path.join(TOOLS, "out", "check")   # CHECK_OUT: separate folder for parallel runs
@@ -40,6 +42,7 @@ VIEWS = {
     "agua":        ("", "snap=agua", None, 2000),
     "roof_open":   ("", "snap=roof:0", None, 1650),
     "solar":       ("", "snap=solar", None, 2300),
+    "seg":         ("", "snap=seg", None, 2100),
     "low_day":     ("q=low", "", DAY, 2100),
     "demo_day":    ("", "", DAY, 2100, {"page": "demo"}),
     "mobile":      ("", "", DAY, 2100, {"size": (390, 844)}),
@@ -249,21 +252,45 @@ def check_summary(b, update):
     return summary_diff(json.load(open(ref, encoding="utf-8")), got)
 
 
+# The sales page names capabilities only: a figure with a technical unit would be a number of the example house.
+HOUSE_QTY = r"\d[\d.,]*\s?(?:kWh|kW|kcal|W|A|V|L|HP|m²|m2|mm²|°C|dBm|frigor[ií]as|bocas|circuitos|paneles|tomas|ambientes|dormitorios)(?!\w)"
+LOCAL_FILE = r"[\w./-]+\.(?:html|webp|jpe?g|png|mp4)"
+
+
+def check_servicio(path=os.path.join(os.path.dirname(TOOLS), "servicio.html")):
+    """Problems of the hand-written sales page: the demo's FORBIDDEN strings, house-specific quantities, and links,
+    images or anchors that point nowhere."""
+    sys.path.insert(0, TOOLS)                           # -I leaves the script's folder out of sys.path
+    from demo import FORBIDDEN
+    html = open(path, encoding="utf-8").read()
+    body = re.sub(r"(?s)<style>.*?</style>", "", html)   # CSS sizes are not quantities
+    text = html.replace('rel="apple-touch-icon"', "")    # the one brand word that is HTML, not copy
+    out = ["servicio.html: texto prohibido %r" % m.group(0) for p in FORBIDDEN for m in re.finditer(p, text, re.I)]
+    out += ["servicio.html: cantidad propia de la casa %r" % m.group(0) for m in re.finditer(HOUSE_QTY, body)]
+    refs = re.findall(r'\b(?:href|src|poster|content)="(%s)"' % LOCAL_FILE, html)
+    refs += [u.split()[0] for srcset in re.findall(r'\bsrcset="([^"]+)"', html) for u in srcset.split(",")]
+    out += ["servicio.html: falta el archivo %s" % f for f in sorted(set(refs)) if not os.path.isfile(os.path.join(os.path.dirname(path), f))]
+    out += ["servicio.html: el enlace #%s no tiene destino" % a for a in sorted(set(re.findall(r'href="#([^"]+)"', html))) if 'id="%s"' % a not in html]
+    return out
+
+
 def run_view(b, base_url, run, query, hash_, view):
     params = [p for p in (query, "run=%d" % run) if p]
     if view:
         params.append("view=" + urllib.parse.quote(base64.b64encode(json.dumps(view).encode()).decode(), safe=""))
+    t0 = time.time()
     b.call("Page.navigate", url=base_url + "?" + "&".join(params) + ("#" + hash_ if hash_ else ""))
     problems = []
     ready = ("document.readyState === 'complete' && new URLSearchParams(location.search).get('run') === '%d'"
              " && document.getElementById('loadingOverlay').hidden" % run)
     if not b.wait(ready, 240):
         problems.append("la vista no terminó de cargar en 4 minutos")
-    time.sleep(1.5)                                     # a mode switch (HD) may start a moment after load
+    secs = time.time() - t0                             # navigation -> loading card closed (polled every 0.25 s)
+    time.sleep(1.5)                                    # a mode switch (HD) may start a moment after load
     b.wait(ready, 240)
     png, still = b.stable_png()
     draws = b.eval(COUNT_FRAME)
-    return png, still, draws, problems + ["error de consola: " + e for e in b.errors()]
+    return png, still, draws, problems + ["error de consola: " + e for e in b.errors()], secs
 
 
 def main(argv):
@@ -285,16 +312,20 @@ def main(argv):
     os.makedirs(REF, exist_ok=True)
     assert summary_diff(flat({"a": {"b": [100, "x"]}, "c": 1}), flat({"a": {"b": [100.5, "y"]}, "d": 1})) == [
         "resumen: a.b.1 era 'x' y ahora da 'y'", "resumen: c ya no está", "resumen: d es nuevo (correr con --update)"]
+    page_problems = check_servicio()
+    print("%-5s servicio.html" % ("OK" if not page_problems else "FALLA"))
+    for p in page_problems:
+        print("        -", p)
     urls = build(any(VIEWS[n][4:] and VIEWS[n][4].get("page") == "demo" for n in only))
     b = Browser(find_browser())
-    bad = 0
+    bad = int(bool(page_problems))
     try:
         for run, name in enumerate(only, 1):
             query, hash_, view, budget = VIEWS[name][:4]
             extra = VIEWS[name][4] if VIEWS[name][4:] else {}
             w, h = extra.get("size", (W, H))
             b.size(w, h)
-            png, still, draws, problems = run_view(b, urls[extra.get("page", "")], run, query, hash_, view)
+            png, still, draws, problems, secs = run_view(b, urls[extra.get("page", "")], run, query, hash_, view)
             if name == "plan":
                 problems += check_summary(b, update)
             shot = os.path.join(OUT, name + ".png")
@@ -318,14 +349,14 @@ def main(argv):
                 if pct > tol:
                     problems.append("la captura difiere %.2f%% > tolerancia %.2f%% (ver %s-diff.png)" % (pct, tol, name))
                     diff.point(lambda x: min(255, x * 4)).save(os.path.join(OUT, name + "-diff.png"))
-            print("%-5s %-12s draw calls %5s/%-5d %s%s" % ("OK" if not problems else "FALLA", name, draws, budget, verdict,
-                                                          "" if still else " (vista animada)"))
+            print("%-5s %-12s draw calls %5s/%-5d lista en %4.1f s  %s%s" % ("OK" if not problems else "FALLA", name, draws, budget, secs,
+                                                                             verdict, "" if still else " (vista animada)"))
             for p in problems:
                 print("        -", p)
             bad += bool(problems)
     finally:
         b.close()
-    print("\n%d de %d vistas con problemas" % (bad, len(only)) if bad else "\nTodo OK (%d vistas)" % len(only))
+    print("\n%d chequeos con problemas (servicio.html y %d vistas)" % (bad, len(only)) if bad else "\nTodo OK (servicio.html y %d vistas)" % len(only))
     return 1 if bad else 0
 
 

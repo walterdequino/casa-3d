@@ -75,20 +75,6 @@
   <div class="st-jumpbar">
     <select id="roomJump" aria-label="Ir adentro de un ambiente">
       <option value="">📍 Ir adentro de un ambiente…</option>
-      <option value="vestidor">Vestidor · 2,74 × 2,20 m (6,0 m²)</option>
-      <option value="bano_ppal">Baño Principal · 2,37 × 2,60 m (6,2 m²)</option>
-      <option value="dormitorio">Dormitorio Principal · 4,63 × 3,97 m (18,4 m²)</option>
-      <option value="oficina1">Oficina Daniela (Of. 1) · 3,04 × 3,02 m (9,2 m²)</option>
-      <option value="oficina2">Oficina Walter · 3,04 × 3,07 m (9,3 m²)</option>
-      <option value="bano_serv">Baño Servicio · 2,60 × 1,42 m (3,7 m²)</option>
-      <option value="pasillo">Pasillo · 0,99 × 7,77 m (7,7 m²)</option>
-      <option value="lavadero">Lavadero · 3,80 × 2,48 m (9,4 m²)</option>
-      <option value="cocina">Cocina · 4,91 × 1,73 m (8,4 m²)</option>
-      <option value="comedor">Comedor · 4,91 × 4,00 m (19,6 m²)</option>
-      <option value="estar">Estar · 4,91 × 2,54 m (12,5 m²)</option>
-      <option value="quincho">Quincho · 4,15 × 5,58 m (23,1 m²)</option>
-      <option value="cochera">Cochera Doble · 6,00 × 5,68 m (34,1 m²)</option>
-      <option value="deck">Deck Oeste · 2,00 × 4,07 m (8,1 m²)</option>
     </select>
   </div>
 
@@ -116,6 +102,7 @@
           <button id="btnShare" type="button">🔗 Compartir vista</button>
           <button id="btnShot" type="button">📷 Bajar imagen</button>
         </div>
+        <button id="btnTour" class="st-lite" type="button" title="Un paseo automático por la casa. Tocá la pantalla o una tecla para cortarlo y seguir por tu cuenta">▶ Recorrido guiado</button>
       </div>
 
       <div class="st-card">
@@ -170,6 +157,7 @@
             <button type="button" data-s="equinox" class="on">Equinoccio</button>
             <button type="button" data-s="winter">Invierno</button>
           </div>
+          <button id="btnSunDay" class="st-lite" type="button" aria-pressed="false" title="El sol del amanecer al atardecer de la época elegida, con sus sombras, en unos 20 segundos. Tocalo de nuevo o mové la hora para frenarlo">▶ Un día de sol</button>
         </div>
       </div>
 
@@ -254,11 +242,13 @@
   <button id="btnRedPlan" type="button" aria-pressed="false">📶 Red y Wi-Fi</button>
   <button id="btnAguaPlan" type="button" aria-pressed="false">💧 Sanitaria</button>
   <button id="btnSolar" type="button" aria-pressed="false">☀️ Solar</button>
-  <button id="btnRecs" type="button" aria-pressed="false" aria-controls="recsHud">💡 Recomendaciones <span class="rc-count" id="recsCount" aria-hidden="true"></span></button>
+  <button id="btnSegPlan" type="button" aria-pressed="false">🛡️ Seguridad</button>
+  <button id="btnRecs" type="button" aria-pressed="false" aria-controls="recsHud">💡 Recomendaciones <span class="rc-count ya" id="recsYa" aria-hidden="true"></span><span class="rc-count" id="recsCount" aria-hidden="true"></span></button>
   <button id="btnFpQuick" type="button" title="Alternar cámara 1ª Persona (tecla F)">🚶 1ª Persona</button>
 </nav>
 
-<div id="loadingOverlay" hidden role="status" aria-live="polite" aria-label="Cargando escena 3D">
+<!-- Shown from the first paint, before any script runs (.boot: over a realistic picture until the 3D is ready) -->
+<div id="loadingOverlay" class="show boot" role="status" aria-live="polite" aria-label="Cargando escena 3D">
   <div class="load-card">
     <div class="load-spinner" aria-hidden="true"></div>
     <h3 class="load-title" id="loadTitle">Preparando tu casa en 3D…</h3>
@@ -375,7 +365,7 @@
   </details>
 </aside>
 
-<aside id="elecHud" data-aviso="Eléctrico: propuesta de anteproyecto. La instalación la proyecta, ejecuta y certifica un instalador electricista habilitado (Ley 10.281 de Córdoba): quedan a su cargo el unifilar, la verificación de cables, la caída de tensión y el poder de corte." hidden role="region" aria-label="Plano eléctrico: tableros, circuitos, tomas y llaves">
+<aside id="elecHud" data-aviso="Eléctrico: propuesta de anteproyecto. La instalación la proyecta, ejecuta y certifica un instalador electricista habilitado (Ley 10.281 de Córdoba): quedan a su cargo el unifilar, la verificación de cables, la caída de tensión y el poder de corte." hidden role="region" aria-label="Plano eléctrico: tableros, circuitos, tomas, llaves y luces">
   <div class="eh-head">
     <div>
       <h3>⚡ Plano Eléctrico</h3>
@@ -407,7 +397,7 @@
     <option value="quincho">Quincho</option>
     <option value="cochera">Cochera Doble</option>
     <option value="deck">Deck Oeste</option>
-    <option value="exterior">Exterior (pilar, tablero solar, bomba)</option>
+    <option value="exterior">Exterior (pilar, tablero solar, bomba, luces)</option>
   </select>
 
   <div class="eh-sec"><span>Capas del plano</span><span id="elecTotalBadge">— bocas</span></div>
@@ -433,6 +423,10 @@
       <span class="eh-cnt" id="ec_llave">0</span>
     </div>
     <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="luz" checked><span class="eh-swatch" style="background:#ca8a04"></span> Bocas de iluminación (luminarias)</label>
+      <span class="eh-cnt" id="ec_luz">0</span>
+    </div>
+    <div class="eh-layer">
       <label><input type="checkbox" data-elayer="techo" checked><span class="eh-swatch" style="background:#64748b"></span> Cajas de techo (ventilador)</label>
       <span class="eh-cnt" id="ec_techo">0</span>
     </div>
@@ -448,7 +442,7 @@
   </details>
 
   <div class="eh-foot">
-    <strong>Clic</strong> en cualquier símbolo del plano para ver ficha técnica (altura NPT, circuito, amperaje y uso). Norte, Sur, Este y Oeste son los del plano: su Norte apunta al NE real (42°).
+    <strong>Clic</strong> en cualquier símbolo del plano para ver ficha técnica (altura NPT, circuito, amperaje y uso). Las bocas de iluminación salen de las luminarias del modelo 3D. Norte, Sur, Este y Oeste son los del plano: su Norte apunta al NE real (42°).
   </div>
 </aside>
 
@@ -456,7 +450,7 @@
   <div class="eh-head">
     <div>
       <h3>📶 Red / Wi-Fi</h3>
-      <div class="eh-sub">Fibra desde la L.M. · rack y router en la Oficina Walter</div>
+      <div class="eh-sub">Entrada de internet (fibra o satelital) · rack y router en la Oficina Walter</div>
     </div>
     <button class="pn-grip" type="button" title="Arrastrá para mover · doble clic: volver a su lugar" aria-label="Mover panel de red: usá las flechas (Inicio lo devuelve a su lugar)">⠿</button>
     <button class="pn-min" type="button" aria-expanded="true" title="Minimizar" aria-label="Minimizar panel de red"></button>
@@ -502,16 +496,9 @@
   <div class="eh-wifi">
     <label>
       <input id="redAp2" type="checkbox" checked>
-      <span>Incluir 2º AP Mesh PoE (Comedor / Quincho)</span>
+      <span>Incluir el 2º punto de acceso (techo del Comedor, por cable)</span>
     </label>
-    <div class="eh-wifi-bar" aria-hidden="true"></div>
-    <div class="eh-wifi-scale" aria-hidden="true">
-      <span>−42 Óptimo</span>
-      <span>−58</span>
-      <span>−67 Bueno</span>
-      <span>−75 Regular</span>
-      <span>−84 Débil</span>
-    </div>
+    <ul class="eh-wifi-legend" id="redWifiLegend" aria-label="Qué permite cada color del mapa"></ul>
     <div class="eh-wifi-stats" id="redWifiStats">Calculando atenuación por muros…</div>
     <p class="eh-wifi-note" id="redWifiNote"></p>
   </div>
@@ -621,14 +608,105 @@
   </div>
 </aside>
 
+<aside id="segHud" data-aviso="Seguridad: es una propuesta orientativa hecha sobre el plano, con equipos supuestos, y puede tener errores. No es un proyecto de seguridad: no reemplaza a un instalador de seguridad habilitado ni los requisitos de tu aseguradora, y ninguna ubicación garantiza detectar o evitar una intrusión o un incendio." hidden role="region" aria-label="Plano de seguridad: cámaras, alarma y detectores de humo">
+  <div class="eh-head">
+    <div>
+      <h3>🛡️ Seguridad</h3>
+      <div class="eh-sub">Propuesta · cámaras, alarma y detectores (supuestos en cada ficha)</div>
+    </div>
+    <button class="pn-grip" type="button" title="Arrastrá para mover · doble clic: volver a su lugar" aria-label="Mover panel de seguridad: usá las flechas (Inicio lo devuelve a su lugar)">⠿</button>
+    <button class="pn-min" type="button" aria-expanded="true" title="Minimizar" aria-label="Minimizar panel de seguridad"></button>
+    <button id="segClose" class="eh-close" type="button" aria-label="Cerrar plano de seguridad">×</button>
+  </div>
+
+  <p class="hud-note seg-caveat">Propuesta con equipos supuestos: no reemplaza a un instalador de seguridad habilitado ni lo que pida tu aseguradora, y no garantiza detectar todo.</p>
+  <div class="eh-actions">
+    <button id="segCenter" type="button" class="primary">📐 Centrar Vista Plano</button>
+    <button id="seg3d" type="button">🧊 Ver Alturas 3D</button>
+  </div>
+
+  <select id="segRoomFilter" class="eh-filter" aria-label="Filtrar plano de seguridad por ambiente">
+    <option value="">🏠 Toda la casa</option>
+  </select>
+
+  <div class="eh-sec"><span>Capas del plano</span><span id="segTotalBadge">— equipos</span></div>
+  <div class="eh-layers">
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="cam" checked><span class="eh-swatch" style="background:#be123c"></span> Cámaras (PoE)</label>
+      <span class="eh-cnt" id="sc_cam">0</span>
+    </div>
+    <div class="eh-layer">
+      <label><input id="segLayerCob" type="checkbox" checked><span class="eh-swatch" style="background:#38a6f7"></span> Campo de las cámaras (en el suelo)</label>
+      <span class="eh-cnt" id="sc_cob">—</span>
+    </div>
+    <div class="eh-layer">
+      <label><input id="segLayerPer" type="checkbox" checked><span class="eh-swatch" style="background:#eab308"></span> Franja perimetral a 1 m</label>
+      <span class="eh-cnt" id="sc_per">—</span>
+    </div>
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="contacto" checked><span class="eh-swatch" style="background:#2563eb"></span> Contactos magnéticos</label>
+      <span class="eh-cnt" id="sc_contacto">0</span>
+    </div>
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="vidrio" checked><span class="eh-swatch" style="background:#0891b2"></span> Rotura de vidrio</label>
+      <span class="eh-cnt" id="sc_vidrio">0</span>
+    </div>
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="pir" checked><span class="eh-swatch" style="background:#7c3aed"></span> Detectores de movimiento</label>
+      <span class="eh-cnt" id="sc_pir">0</span>
+    </div>
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="pirz" checked><span class="eh-swatch" style="background:#c4b5fd"></span> Sectores de movimiento</label>
+      <span class="eh-cnt" id="sc_pirz">—</span>
+    </div>
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="fuego" checked><span class="eh-swatch" style="background:#ea580c"></span> Humo y CO</label>
+      <span class="eh-cnt" id="sc_fuego">0</span>
+    </div>
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="central" checked><span class="eh-swatch" style="background:#334155"></span> Central, teclados y sirenas</label>
+      <span class="eh-cnt" id="sc_central">0</span>
+    </div>
+  </div>
+  <p class="hud-note" id="segLegend"></p>
+  <p class="hud-note" id="segPrivacy"></p>
+
+  <details class="eh-summary">
+    <summary><span>📋 Resumen y cobertura</span><span id="segSumBadge">—</span></summary>
+    <table class="eh-table">
+      <tbody id="segSumBody"></tbody>
+    </table>
+  </details>
+  <details class="eh-summary">
+    <summary><span>🔢 Zonas de la central</span><span id="segZonesBadge">—</span></summary>
+    <table class="eh-table">
+      <thead><tr><th scope="col">Zona</th><th scope="col">Tipo</th><th scope="col">Equipos</th></tr></thead>
+      <tbody id="segZonesBody"></tbody>
+    </table>
+  </details>
+  <details class="eh-summary">
+    <summary><span>📌 Supuestos y fuentes</span></summary>
+    <ul class="sl-notes" id="segNotes"></ul>
+  </details>
+
+  <div class="eh-foot">
+    <strong>Clic</strong> en cualquier símbolo para ver su ficha (altura, qué cubre, zona y supuestos).
+  </div>
+</aside>
+
 <aside id="recsHud" data-aviso="Recomendaciones: son orientativas y salen de los mismos cálculos estimados de los otros paneles. Sirven para saber qué preguntar; cada punto lo tiene que confirmar un profesional matriculado antes de decidir, comprar o construir." hidden role="region" aria-labelledby="recsTitle">
   <div class="eh-head">
     <div>
       <h3 id="recsTitle" tabindex="-1">💡 Recomendaciones</h3>
-      <div class="eh-sub" id="recsSub">Qué conviene revisar, según los cálculos del visor</div>
+      <div class="eh-sub" id="recsSub">El visor te avisa qué conviene revisar antes de construir</div>
+      <div class="eh-sub" id="recsTally"></div>
     </div>
+    <button class="pn-grip" type="button" title="Arrastrá para mover · doble clic: volver a su lugar" aria-label="Mover recomendaciones: usá las flechas (Inicio las devuelve a su lugar)">⠿</button>
+    <button class="pn-min" type="button" aria-expanded="true" title="Minimizar" aria-label="Minimizar recomendaciones"></button>
     <button id="recsClose" class="eh-close" type="button" aria-label="Cerrar recomendaciones">×</button>
   </div>
+  <div id="recsPrintHead"></div>
+  <button id="recsPrint" type="button">🖨️ Imprimir o guardar en PDF</button>
   <div id="recsList"></div>
   <div class="eh-foot">
     Cada punto sale de un número calculado en su panel: el botón lo abre. Si cambiás algo ahí (paneles, aislación, puntos de acceso), la lista se recalcula.
@@ -691,6 +769,8 @@
 </div>
 
 <script id="plan" type="application/json">__PLAN_JSON__</script>
+<!-- A script error while starting must not leave the start-up card spinning for ever over a viewer that will not come -->
+<script>addEventListener('error', () => { const o = document.querySelector('#loadingOverlay.boot'); if (o) o.hidden = true; });</script>
 <script>/*__THREE__*/</script>
 <script>
 (() => {

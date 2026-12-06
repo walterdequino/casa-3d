@@ -54,6 +54,8 @@
       r.w = cm(r.x1 - r.x0); r.d = cm(r.z1 - r.z0); r.area = Math.round(r.w * r.d * 1e4) / 1e4;
       r.dimTxt = `${num(r.w)} × ${num(r.d)} m`; r.areaTxt = `${num(r.area)} m²`;
       r.plan = r.plan.replace('{wd}', r.dimTxt); r.extra = r.extra.replace('{w}', num(r.w));
+      // "Ir adentro de un ambiente" (shell.html holds only its first, empty option): same name and measure as the Medidas tab
+      $('roomJump').add(new Option(`${r.name} · ${r.dimTxt} (${r.areaTxt})`, r.key));
     }
   }
   // Compact version of a floating label: one line of larger type on a badge just wide enough for it. fitLabel() below
@@ -74,7 +76,11 @@
     g.fillText(text, c.width / 2, 50);
     return texture(c);
   }
-  const fitData = (sp, compact) => { sp.userData.fit = { w: sp.scale.x, h: sp.scale.y, full: sp.material.map, compact, ca: compact.image.width / 96 }; };
+  // Room and opening labels live on their own layer: in HD they are drawn after the post-processing chain (25), whose
+  // antialiasing, sharpening and ambient occlusion would smear and darken their text. Picking skips sprites anyway (29).
+  const LABEL_LAYER = 2;
+  camera.layers.enable(LABEL_LAYER);
+  const fitData = (sp, compact) => { sp.layers.set(LABEL_LAYER); sp.userData.fit = { w: sp.scale.x, h: sp.scale.y, full: sp.material.map, compact, ca: compact.image.width / 96 }; };
   const roomPickMeshes = {};
   for (const r of ROOM_BOUNDS) {
     const rw = r.x1 - r.x0, rd = r.z1 - r.z0;

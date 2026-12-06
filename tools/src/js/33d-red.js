@@ -15,7 +15,7 @@
         x: RACK.x, z: RACK.z, y: RACK.y, face: 'east', dx: 0.34, dz: 0.05, size: 0.58,
         box: [0.50, 0.34, 0.32],
         title: 'Rack de Red 6U · ONT Fibra + Router Wi-Fi 6/7 Principal',
-        spec: 'ONT de fibra óptica + router Wi-Fi principal + switch PoE+ 8p 2,5G + patch panel 12p Cat6A · UPS en la toma de al lado',
+        spec: 'ONT de fibra óptica + router Wi-Fi principal + switch PoE+ 8p 2,5G + patch panel 12p Cat6A · UPS en la toma de al lado · supuesto: router fuera de gabinete metálico cerrado (dentro de uno pierde señal)',
         use: 'Núcleo de Internet y Wi-Fi de la casa, en el muro Oeste de la Oficina Walter a +1,85 m (entre el escritorio y la estantería, libre de la puerta P3 y la ventana V4) · la fibra llega desde la caja del pilar.'
       },
       {
@@ -81,7 +81,8 @@
         box: [0.22, 0.28, 0.10],
         title: 'Caja de Acometida de Fibra Óptica (pilar sobre la L.M.)',
         spec: 'Caja estanca IP65 para la bajada del proveedor, debajo del medidor de luz · caño PEAD 32 mm enterrado a −0,50 m hasta la casa',
-        use: 'Punto de entrega del proveedor: desde acá la fibra va enterrada hasta la esquina SO del Estar, sube por el muro al cielorraso y sigue hasta el ONT del rack de la Oficina Walter.'
+        use: 'Punto de entrega del proveedor: desde acá la fibra va enterrada hasta la esquina SO del Estar, sube por el muro al cielorraso y sigue hasta el ONT del rack de la Oficina Walter. '
+          + 'Nota: si el servicio es internet satelital, la antena va en el techo con vista libre del cielo y su cable baja hasta el equipo central del rack.'
       },
     ];
 
@@ -166,16 +167,29 @@
     }
     $('rc_cables').textContent = `${CAT6_ROUTES.length} tr.`;
 
-    // ---- Wi-Fi 5 GHz coverage (y 0.055 m), an ESTIMATE from a multi-wall indoor model (ITU-R P.1238 site-specific /
-    // COST 231): free-space loss at 5.5 GHz from 1 m (20·log10(5500) − 27.55 = 47.3 dB) + 20·log10(d) + a fixed loss per
-    // wall crossed, by wall type (ASSUMED, no site survey): outer steel-frame wall with foil-faced wool 25 dB (the foil is
-    // close to a metal sheet; order of ITU-R P.2109's "thermally-efficient" buildings), inner partition (metal studs +
-    // plasterboard) 8 dB, clear double glazing 4 dB. Open doorways are free. Router / AP: 20 dBm EIRP. Downlink only: a
-    // phone transmits with less power, so its uplink is weaker than the map. Furniture and people are not modelled.
-    const EIRP = 20, L1M = 20 * Math.log10(5500) - 27.55, WALL_DB = { ext: 25, part: 8, glass: 4 };
-    const AP1 = { x: RACK.x + 0.05, z: RACK.z };    // main router, in the rack
-    const AP2 = { x: 12.90, z: 24.00 };             // PoE mesh AP, Comedor ceiling
-    // Wall centrelines from the plan + the Quincho / Cochera solid wall (z 26.15)
+    // ---- Wi-Fi 5 GHz coverage (y 0.055 m), an ESTIMATE from the COST 231 multi-wall (Motley-Keenan) indoor model:
+    // free-space loss at 5.5 GHz from 1 m (20·log10(5500) − 27.55 = 47.3 dB) + 20·log10(d) + a fixed loss per wall crossed.
+    // The distance term stays free-space because the walls are counted one by one (a site-general exponent, ITU-R P.1238,
+    // already includes typical walls and would count them twice). Wall losses are ASSUMED (no site survey):
+    //  - envelope wall (heated room on ONE side only): steel frame with foil-faced glass wool, 25 dB. ITU-R P.2109-1 gives a
+    //    median building entry loss at 5.5 GHz of 16.5 dB for "traditional" buildings and 31.8 dB for "thermally-efficient"
+    //    ones (foil-backed panels); this house has foil in the walls but clear, uncoated glazing: 25 dB sits between them.
+    //  - any other wall, 8 dB: partitions (metal studs + plasterboard) and the walls with no heated side at all (the
+    //    Cochera / Quincho divider, the asador side wall, the entry wing), which have no reason to carry foil insulation.
+    //  - the same steel frame where it carries the thin stone veneer (08: east end of the Cochera / Quincho divider and
+    //    the asador's east wall; no masonry anywhere, the whole house is steel frame), 13 dB: 8 + 5 for the 4 cm veneer
+    //    taken as concrete, ITU-R P.2040-3 Table 3 (εr 5.24, σ = 0.0462·f^0.7822 = 0.175 S/m at 5.5 GHz → ≈ 125 dB/m).
+    //    Conservative: stone alone loses less (marble in the same table, ≈ 16 dB/m); the adhesive bed is closer to concrete.
+    //  - clear double glazing (no low-e), 4 dB. Open doorways are free.
+    // Router and AP: 20 dBm EIRP each (ASSUMED until the equipment is known), the router outside any closed metal cabinet.
+    // Downlink only: a phone transmits with less power, so its uplink is weaker than the map. Furniture and people are not
+    // modelled.
+    const EIRP = 20, L1M = 20 * Math.log10(5500) - 27.55, WALL_DB = { ext: 25, part: 8, stone: 13, glass: 4 };
+    const STONE = [[17.65, 26.0, 19.6, 26.3], [17.5, 20.3, 17.8, 21.35]];   // stone-clad wall stretches [x0, z0, x1, z1] (08)
+    const stoneAt = (x, z) => STONE.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3]);
+    const APS = [{ x: RACK.x + 0.05, z: RACK.z, from: 'del router', label: 'Router', right: true },   // main router, in the rack
+      { x: 12.90, z: 24.00, from: 'del AP 2', label: 'AP 2', right: false }];                     // PoE mesh AP, Comedor ceiling
+    // Wall centrelines from the plan + the Quincho / Cochera steel frame divider (z 26.15, closed full width in the 3D model, 04)
     const wifiWalls = [];
     for (const [wx, wz, ww, wd] of D.walls) {
       if (Math.max(ww, wd) < 0.25) continue;      // ignore tiny corner stubs
@@ -186,7 +200,7 @@
     for (const [ox, oz, ow, od, , , glazed] of D.openings) {   // glazing: its centreline, flagged (5th value)
       if (glazed) wifiWalls.push(ow >= od ? [ox, oz + od / 2, ox + ow, oz + od / 2, 1] : [ox + ow / 2, oz, ox + ow / 2, oz + od, 1]);
     }
-    // A wall is a partition where both of its sides are inside the heated house; otherwise it is envelope
+    // Heated rooms decide the wall type: one heated side = envelope, two or none = no foil
     const heated = ROOM_BOUNDS.filter(r => r.sec === 'Interior');
     const indoors = (x, z) => heated.some(r => x > r.x0 - 0.2 && x < r.x1 + 0.2 && z > r.z0 - 0.2 && z < r.z1 + 0.2);
     // Footprint (roof outlines + Deck Oeste) clips the map to the house
@@ -201,93 +215,260 @@
       const t = (qpx * r2z - qpz * r2x) / denom;
       if (t <= 0.02 || t >= 0.98) return 0;
       const u = (qpx * r1z - qpz * r1x) / denom;
-      return u >= 0 && u <= 1 ? t : 0;
+      return u >= 0 && u < 1 ? t : 0;             // half-open: a ray through the joint of two wall pieces counts once
     }
-    function rssiFromAp(ap, x, z) {
+    // dBm from one AP at (x, z); `tally` (optional) counts the walls crossed by type
+    function rssiFromAp(ap, x, z, tally) {
       let loss = 0;
       for (const w of wifiWalls) {
         const t = segsIntersect(ap.x, ap.z, x, z, w[0], w[1], w[2], w[3]);
         if (!t) continue;
-        if (w[4]) { loss += WALL_DB.glass; continue; }
-        const px = ap.x + t * (x - ap.x), pz = ap.z + t * (z - ap.z), ox = w[1] === w[3] ? 0 : 0.35, oz = 0.35 - ox;
-        loss += indoors(px + ox, pz + oz) && indoors(px - ox, pz - oz) ? WALL_DB.part : WALL_DB.ext;
+        let k = 'glass';
+        if (!w[4]) {
+          const px = ap.x + t * (x - ap.x), pz = ap.z + t * (z - ap.z), ox = w[1] === w[3] ? 0 : 0.35, oz = 0.35 - ox;
+          k = indoors(px + ox, pz + oz) + indoors(px - ox, pz - oz) === 1 ? 'ext' : stoneAt(px, pz) ? 'stone' : 'part';
+        }
+        loss += WALL_DB[k];
+        if (tally) tally[k]++;
       }
       return EIRP - L1M - 20 * Math.log10(Math.max(1, Math.hypot(x - ap.x, z - ap.z))) - loss;
     }
-    const rssiAt = (x, z, useAp2) => useAp2 ? Math.max(rssiFromAp(AP1, x, z), rssiFromAp(AP2, x, z)) : rssiFromAp(AP1, x, z);
-    function rssiToRgba(dbm) {                     // emerald (−42) → lime (−58) → amber (−67) → orange (−75) → crimson (−84)
-      const stops = [[-42, 16, 185, 129, 148], [-58, 132, 204, 22, 138], [-67, 245, 158, 11, 142], [-75, 249, 115, 22, 150], [-84, 239, 68, 68, 156]];
-      if (dbm >= stops[0][0]) return stops[0].slice(1);
-      for (let i = 0; i < stops.length - 1; i++) {
-        const a = stops[i], b = stops[i + 1];
-        if (dbm >= b[0]) { const t = (a[0] - dbm) / (a[0] - b[0]); return a.slice(1).map((v, k) => Math.round(v + (b[k + 1] - v) * t)); }
+
+    // ---- Per-AP maps, computed once on first use. Straight rays give knife-sharp shadows and window "beams"; a real edge
+    // blurs over about one Fresnel zone (√(λ·d) ≈ 0.5 m at 5 m), so each map is box-averaged in power over ±0.24 m.
+    // ponytail: the blur stands in for diffraction; a ray-tracing / UTD model would replace it. ----
+    const hmX0 = 8.15, hmX1 = 19.75, hmZ0 = 5.45, hmZ1 = 32.15, hmW = 148, hmH = 340, NPX = hmW * hmH, BLUR = 3;
+    const pxX = px => hmX0 + (px + 0.5) / hmW * (hmX1 - hmX0), pxZ = py => hmZ0 + (py + 0.5) / hmH * (hmZ1 - hmZ0);
+    const inside = new Uint8Array(NPX), apDbm = APS.map(() => new Float32Array(NPX));
+    function boxSum(src, horiz) {                  // ±BLUR px running sum along rows or columns
+      const out = new Float32Array(NPX), [len, lines, step, jump] = horiz ? [hmW, hmH, 1, hmW] : [hmH, hmW, hmW, 1];
+      for (let l = 0; l < lines; l++) for (let i = 0; i < len; i++) {
+        let s = 0;
+        for (let j = Math.max(0, i - BLUR); j <= Math.min(len - 1, i + BLUR); j++) s += src[l * jump + j * step];
+        out[l * jump + i * step] = s;
       }
-      return stops[stops.length - 1].slice(1);
+      return out;
     }
-    const hmX0 = 8.15, hmX1 = 19.75, hmZ0 = 5.45, hmZ1 = 32.15, hmW = 148, hmH = 340;
-    const [hmCanvas, hmCtx] = sheet(hmW, hmH);
+    let mapsReady = false;
+    function computeMaps() {
+      if (mapsReady) return;
+      mapsReady = true;
+      for (let py = 0, i = 0; py < hmH; py++) for (let px = 0; px < hmW; px++, i++) inside[i] = inFootprint(pxX(px), pxZ(py)) ? 1 : 0;
+      const den = boxSum(boxSum(inside, true), false);
+      APS.forEach((ap, k) => {
+        const mw = new Float32Array(NPX);          // mW, footprint pixels only: the average never leaks in from outside
+        for (let py = 0, i = 0; py < hmH; py++) for (let px = 0; px < hmW; px++, i++) if (inside[i]) mw[i] = 10 ** (rssiFromAp(ap, pxX(px), pxZ(py)) / 10);
+        const num = boxSum(boxSum(mw, true), false);
+        for (let i = 0; i < NPX; i++) apDbm[k][i] = inside[i] ? 10 * Math.log10(num[i] / den[i]) : -200;
+      });
+    }
+    const dbmAt = (i, useAp2) => useAp2 ? Math.max(apDbm[0][i], apDbm[1][i]) : apDbm[0][i];
+
+    // ---- What each level allows: usual rules of thumb (−67 dBm for video calls, −70 for browsing, −80 for a bare
+    // connection that drops), not a standard; the grade names are what the Recomendaciones panel reads ----
+    const BANDS = [[-67, 'Óptimo', 'videollamadas y streaming'], [-70, 'Bueno', 'navegar y mensajes'],
+      [-80, 'Regular', 'lento, puede cortarse'], [-Infinity, 'Débil', 'sin servicio confiable']];
+    const bandOf = v => BANDS.findIndex(b => v >= b[0]);
+    const grade = v => BANDS[bandOf(v)][1];
+    const RAMP = [[-50, 16, 185, 129], [-66, 34, 197, 94], [-69, 190, 200, 20], [-75, 245, 158, 11], [-80, 239, 96, 46], [-88, 220, 38, 38]];
+    function rampRgb(dbm) {
+      if (dbm >= RAMP[0][0]) return RAMP[0].slice(1);
+      for (let i = 0; i < RAMP.length - 1; i++) {
+        const a = RAMP[i], b = RAMP[i + 1];
+        if (dbm >= b[0]) { const t = (a[0] - dbm) / (a[0] - b[0]); return [1, 2, 3].map(k => Math.round(a[k] + (b[k] - a[k]) * t)); }
+      }
+      return RAMP[RAMP.length - 1].slice(1);
+    }
+    const dbmTxt = v => String(Math.round(v)).replace('-', '−');
+    $('redWifiLegend').innerHTML = BANDS.map(([lo, , words], i) => {
+      const hi = i ? BANDS[i - 1][0] : 0, mid = i ? (lo === -Infinity ? hi - 6 : (hi + lo) / 2) : lo + 8;
+      const range = !i ? `${dbmTxt(lo)} dBm o más` : lo === -Infinity ? `menos de ${dbmTxt(hi)}` : `${dbmTxt(hi)} a ${dbmTxt(lo)}`;
+      return `<li><i style="background:rgb(${rampRgb(mid)})"></i><b>${range}</b> ${words}</li>`;
+    }).join('');
+
+    // ---- Each room is graded by the signal that 90 % of its floor gets (the 10th percentile of its map pixels), not by
+    // its worst corner: one shadowed strip should not paint a whole room red ----
+    function roomStats(useAp2) {
+      computeMaps();
+      return ROOM_BOUNDS.map(r => {
+        const px0 = Math.ceil((r.x0 - hmX0) / (hmX1 - hmX0) * hmW - 0.5), px1 = Math.floor((r.x1 - hmX0) / (hmX1 - hmX0) * hmW - 0.5);
+        const py0 = Math.ceil((r.z0 - hmZ0) / (hmZ1 - hmZ0) * hmH - 0.5), py1 = Math.floor((r.z1 - hmZ0) / (hmZ1 - hmZ0) * hmH - 0.5);
+        const pts = [];
+        for (let py = py0; py <= py1; py++) for (let px = px0; px <= px1; px++) {
+          const i = py * hmW + px;
+          if (inside[i]) pts.push([dbmAt(i, useAp2), px, py]);
+        }
+        pts.sort((a, b) => a[0] - b[0]);
+        const [v, px, py] = pts[Math.floor(0.1 * (pts.length - 1))], p10 = Math.round(v);
+        const nWeak = pts.findIndex(p => p[0] >= BANDS[1][0]), [, wx, wy] = pts[Math.floor(Math.max(0, nWeak) / 2)];   // below −70: share and middle spot
+        return { key: r.key, name: r.name, r, p10, grade: grade(p10), x: pxX(px), z: pxZ(py), weak: nWeak < 0 ? 1 : nWeak / pts.length, wx: pxX(wx), wz: pxZ(wy) };
+      });
+    }
+    // Why a room (or a strip of it) is weak: the walls between the AP that serves that spot best and the spot itself
+    const showWhy = s => s.p10 < BANDS[1][0] || s.weak >= 0.05;
+    const WALL_WORDS = { ext: ['muro exterior con foil', 'muros exteriores con foil'], part: ['tabique o muro sin foil', 'tabiques o muros sin foil'],
+      stone: ['muro con revestimiento de piedra', 'muros con revestimiento de piedra'], glass: ['vidrio', 'vidrios'] };
+    function whyWeak(s, useAp2) {
+      const all = s.p10 < BANDS[1][0], x = all ? s.x : s.wx, z = all ? s.z : s.wz;
+      const ap = APS[useAp2 && rssiFromAp(APS[1], x, z) > rssiFromAp(APS[0], x, z) ? 1 : 0];
+      const tally = { ext: 0, part: 0, stone: 0, glass: 0 }, d = Math.hypot(x - ap.x, z - ap.z);
+      rssiFromAp(ap, x, z, tally);
+      const walls = Object.keys(tally).filter(t => tally[t]).map(t => `${tally[t]} ${WALL_WORDS[t][tally[t] > 1 ? 1 : 0]} (−${tally[t] * WALL_DB[t]} dB)`);
+      return `<b>${s.name}</b>: ${all ? 'su parte más floja' : `el ${Math.round(100 * s.weak)} % del piso baja de ${dbmTxt(BANDS[1][0])} dBm; esa zona`} queda a `
+        + `${d.toFixed(1).replace('.', ',')} m ${ap.from}, ${walls.length ? `con ${walls.join(' + ')} en el medio` : 'sin muros en el medio: pesa la distancia'}.`;
+    }
+    // Rooms where a basic link is enough (the car, a phone passing by): the Recomendaciones panel flags them only
+    // when even that fails
+    const BASIC = new Set(['vestidor', 'bano_ppal', 'bano_serv', 'pasillo', 'lavadero', 'cochera', 'deck']);
+
+    // ---- Map texture: the per-pixel colours, scaled ×4 with smoothing, plus the AP markers and each room's value ----
+    const [loCanvas, loCtx] = sheet(hmW, hmH), SC = 4, [hmCanvas, hmCtx] = sheet(hmW * SC, hmH * SC);
+    const PPM = hmW * SC / (hmX1 - hmX0), cx = x => (x - hmX0) * PPM, cz = z => (z - hmZ0) / (hmZ1 - hmZ0) * hmH * SC;   // ≈ 51 px per metre
     const hmTex = new THREE.CanvasTexture(hmCanvas);
     hmTex.colorSpace = THREE.SRGBColorSpace;
     hmTex.minFilter = hmTex.magFilter = THREE.LinearFilter;
-    const hmMesh = new THREE.Mesh(new THREE.PlaneGeometry(hmX1 - hmX0, hmZ1 - hmZ0),
-      new THREE.MeshBasicMaterial({ map: hmTex, transparent: true, depthWrite: false, toneMapped: false }));
+    const hmGeo = new THREE.PlaneGeometry(hmX1 - hmX0, hmZ1 - hmZ0);
+    const hmMesh = new THREE.Mesh(hmGeo, new THREE.MeshBasicMaterial({ map: hmTex, transparent: true, depthWrite: false, toneMapped: false }));
     hmMesh.rotation.x = -Math.PI / 2;
     hmMesh.position.set((hmX0 + hmX1) / 2, 0.055, (hmZ0 + hmZ1) / 2);
     hmMesh.renderOrder = 2;
     LAYERS.wifi.add(noPick(hmMesh));
-    function apRings(cx, cz, hex) {                // flat emission rings (y 0.064 m)
-      const g = new THREE.Group();
-      const mat = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
-      for (const [r0, r1] of [[0.45, 0.52], [1.15, 1.21], [2.05, 2.10]]) {
-        const ring = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 36), mat);
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.set(cx, 0.064, cz);
-        ring.renderOrder = 3;
-        g.add(ring);
-      }
-      return noPick(g);
+    function pill(text, x, z, align, dot) {        // rounded white tag on the floor, text 0.28 m tall
+      const g = hmCtx, h = 0.40 * PPM;
+      g.font = `750 ${Math.round(0.28 * PPM)}px system-ui, "Segoe UI", Arial, sans-serif`;
+      const w = g.measureText(text).width + (dot ? 0.42 : 0.2) * PPM, x0 = align === 'left' ? cx(x) : align === 'right' ? cx(x) - w : cx(x) - w / 2;
+      g.fillStyle = 'rgba(255,255,255,0.88)';
+      g.strokeStyle = 'rgba(20,43,59,0.45)';
+      g.lineWidth = 2;
+      g.beginPath();
+      if (g.roundRect) g.roundRect(x0, cz(z) - h / 2, w, h, h / 2); else g.rect(x0, cz(z) - h / 2, w, h);
+      g.fill();
+      g.stroke();
+      if (dot) { g.fillStyle = dot; g.beginPath(); g.arc(x0 + 0.2 * PPM, cz(z), 0.1 * PPM, 0, 7); g.fill(); }
+      g.fillStyle = '#142b3b';
+      g.textBaseline = 'middle';
+      g.textAlign = 'left';
+      g.fillText(text, x0 + (dot ? 0.34 : 0.1) * PPM, cz(z) + 1);
     }
-    const ap2Rings = apRings(AP2.x, AP2.z, 0x0d9488);
-    LAYERS.wifi.add(apRings(AP1.x, AP1.z, 0x9333ea), ap2Rings);
-    $('redWifiNote').textContent = 'Estimación, no medición, y solo de bajada (router → equipo): el celular transmite con menos potencia, '
-      + 'así que la subida es más débil que lo pintado. Modelo multipared de interiores (ITU-R P.1238 / COST 231) a 5,5 GHz, router y AP de 20 dBm (potencia supuesta). '
-      + `Pérdida supuesta por cruce, sin ensayo en obra: muro exterior de steel frame con lana y foil de aluminio ${WALL_DB.ext} dB, `
-      + `tabique interior ${WALL_DB.part} dB, vidrio DVH claro ${WALL_DB.glass} dB. Muebles y personas restan unos dB más.`;
 
-    const ZONES = [['Privada (Of.1/2 · Dorm.)', [[15.0, 13.8], [15.0, 17.2], [15.0, 10.4]]],
-      ['Social (Coc. · Com. · Estar)', [[10.5, 21.4], [10.8, 24.2], [10.5, 27.6]]], ['Quincho &amp; Cochera', [[15.5, 23.2], [16.5, 28.5]]]];
-    // A zone is as good as its worst point (dBm are logarithmic: they are never averaged)
-    const zoneMin = (pts, useAp2) => Math.round(Math.min(...pts.map(([x, z]) => rssiAt(x, z, useAp2))));
-    const grade = v => v >= -58 ? 'Óptimo' : v >= -67 ? 'Bueno' : v >= -74 ? 'Regular' : 'Débil';
-    function updateWifiHeatmap() {
-      const useAp2 = $('redAp2').checked;
-      const img = hmCtx.createImageData(hmW, hmH), data = img.data;
-      for (let py = 0; py < hmH; py++) {
-        const z = hmZ0 + (py + 0.5) / hmH * (hmZ1 - hmZ0);
-        for (let px = 0; px < hmW; px++) {
-          const x = hmX0 + (px + 0.5) / hmW * (hmX1 - hmX0), off = (py * hmW + px) * 4;
-          if (!inFootprint(x, z)) { data[off + 3] = 0; continue; }
-          const [r, g, b, a] = rssiToRgba(rssiAt(x, z, useAp2));
-          data[off] = r; data[off + 1] = g; data[off + 2] = b; data[off + 3] = a;
+    // ---- Signal waves: rings run out from each AP across the map and dim as they cross walls, because each ring is weighted
+    // by that AP's own estimated signal at every point. One shader plane (one draw call) over the heat map, redrawn at
+    // ≤ 30 fps while the layer is open and the page was touched in the last 20 s; with reduced motion and in automated
+    // captures it is a fixed frame, so the screenshot checks stay stable ----
+    const sigData = new Uint8Array(NPX * 4), sigTex = new THREE.DataTexture(sigData, hmW, hmH);
+    sigTex.minFilter = sigTex.magFilter = THREE.LinearFilter;
+    const STILL = AUTOMATED || REDUCED_MOTION;
+    const waveMat = new THREE.ShaderMaterial({
+      uniforms: { uSig: { value: sigTex }, uTime: { value: STILL ? 2.2 : 0 }, uOn2: { value: 1 },
+        uAp: { value: APS.map(a => new THREE.Vector2(a.x, a.z)) } },
+      vertexShader: 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform sampler2D uSig; uniform float uTime, uOn2; uniform vec2 uAp[2]; varying vec2 vUv;
+        float ring(vec2 p, vec2 ap, float s) {             // crests 1.8 m apart moving out at 1.4 m/s
+          float d = distance(p, ap);
+          return pow(0.5 + 0.5 * cos(6.2832 * (d - 1.4 * uTime) / 1.8), 10.0) * s * smoothstep(0.15, 0.6, d);
         }
+        void main() {
+          vec4 sig = texture2D(uSig, vUv);
+          vec2 p = vec2(${hmX0.toFixed(2)} + vUv.x * ${(hmX1 - hmX0).toFixed(2)}, ${hmZ1.toFixed(2)} - vUv.y * ${(hmZ1 - hmZ0).toFixed(2)});
+          float a = max(ring(p, uAp[0], sig.r), uOn2 * ring(p, uAp[1], sig.g)) * sig.b;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(1.0, 1.0, 1.0, 0.62 * a);
+        }`,
+      transparent: true, depthWrite: false,
+    });
+    // ---- Data pulses on the Cat6A runs, out from the rack to every outlet, AP and camera, on the rings' clock: the cable
+    // materials brighten a crest every 2 m moving at 1.2 m/s (no extra meshes, no extra draw calls). Distance from the
+    // rack = up the riser, then plan (Manhattan) distance + the drop; the runs are square and head away from the rack, so
+    // it follows each cable except for a 22 cm jog back where a run leaves the x 13,48 trunk ----
+    cableMat.onBeforeCompile = ap2Mat.onBeforeCompile = sh => {
+      sh.uniforms.uTime = waveMat.uniforms.uTime;
+      sh.vertexShader = 'varying vec3 vNetW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvNetW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = 'uniform float uTime;\nvarying vec3 vNetW;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        float netM = abs(vNetW.x - ${RACK.x.toFixed(2)}) + abs(vNetW.z - ${RACK.z.toFixed(2)});
+        float netS = netM < 0.04 ? vNetW.y - ${RACK.top.toFixed(3)} : ${(cableY - RACK.top).toFixed(3)} + netM + abs(vNetW.y - ${cableY.toFixed(3)});
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), 0.85 * pow(0.5 + 0.5 * cos(6.2832 * (netS - 1.2 * uTime) / 2.0), 8.0));`);
+    };
+    const waveMesh = new THREE.Mesh(hmGeo, waveMat);
+    waveMesh.rotation.x = -Math.PI / 2;
+    waveMesh.position.set((hmX0 + hmX1) / 2, 0.06, (hmZ0 + hmZ1) / 2);
+    waveMesh.renderOrder = 3;
+    LAYERS.wifi.add(noPick(waveMesh));
+    let waveRaf = 0, waveT0 = 0, waveLast = 0, lastInput = 0;
+    function waveStep(now) {
+      waveRaf = 0;
+      if (!plan.isActive() || !(LAYERS.wifi.visible || LAYERS.cables.visible) || document.hidden || now - lastInput > 20000) return;   // closed, both layers off or idle: stop
+      if (now - waveLast > 33) { waveLast = now; waveMat.uniforms.uTime.value = (now - waveT0) / 1000; render(); }
+      waveRaf = requestAnimationFrame(waveStep);
+    }
+    const kickWaves = () => {
+      lastInput = performance.now();
+      if (!STILL && !waveRaf && plan.isActive()) waveRaf = requestAnimationFrame(waveStep);
+    };
+    for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'change']) addEventListener(ev, kickWaves, { passive: true });   // change: a layer switched back on
+
+    $('redWifiNote').textContent = 'Cómo se calcula: modelo de interiores de varios muros (COST 231) a 5 GHz, solo de bajada (del router al equipo: '
+      + 'el celular transmite con menos potencia, así que su subida es más débil que lo pintado). Supuestos, sin medición en obra: '
+      + `router y AP de ${EIRP} dBm (falta el modelo del equipo); equipo fuera de gabinete metálico cerrado: dentro de uno pierde señal. `
+      + `Toda la casa es steel frame: muro exterior con lana y foil ${WALL_DB.ext} dB; tabique o muro sin foil ${WALL_DB.part} dB, también el de la cochera `
+      + `y el quincho, que no separa ambientes calefaccionados; donde ese muro y el lateral del asador llevan revestimiento fino de piedra (4 cm), `
+      + `${WALL_DB.stone} dB: a la piedra con su pegamento se le da la atenuación del hormigón (ITU-R P.2040), y la piedra sola resta menos; vidrio DVH claro ${WALL_DB.glass} dB. `
+      + 'Cada ambiente se califica por la señal que recibe el 90 % de su piso, no por su peor rincón. Los cortes de color son referencias habituales, '
+      + 'no una norma: cada equipo responde distinto. El modelo va en línea recta y no suma rebotes: la sombra de un tramo de muro angosto '
+      + '(una franja) sale más marcada que en la realidad. Muebles y personas restan unos dB más.';
+
+    function updateWifiHeatmap() {
+      computeMaps();
+      const useAp2 = $('redAp2').checked;
+      const img = loCtx.createImageData(hmW, hmH), data = img.data;
+      for (let py = 0, i = 0; py < hmH; py++) for (let px = 0; px < hmW; px++, i++) {
+        const o = i * 4, s = (hmH - 1 - py) * hmW * 4 + px * 4;   // the data texture runs bottom-up
+        if (!inside[i]) { data[o + 3] = 0; sigData[s + 2] = 0; continue; }
+        const [r, g, b] = rampRgb(dbmAt(i, useAp2));
+        data[o] = r; data[o + 1] = g; data[o + 2] = b; data[o + 3] = 150;
+        for (let k = 0; k < 2; k++) sigData[s + k] = Math.max(0, Math.min(255, (apDbm[k][i] + 85) / 40 * 255));   // −85 → 0, −45 → 1
+        sigData[s + 2] = 255;
       }
-      hmCtx.putImageData(img, 0, 0);
-      hmTex.needsUpdate = true;
-      ap2Rings.visible = ap2Cable.visible = useAp2;
+      loCtx.putImageData(img, 0, 0);
+      hmCtx.clearRect(0, 0, hmCanvas.width, hmCanvas.height);
+      hmCtx.imageSmoothingEnabled = true;
+      hmCtx.imageSmoothingQuality = 'high';
+      hmCtx.drawImage(loCanvas, 0, 0, hmCanvas.width, hmCanvas.height);
+      const stats = roomStats(useAp2);
+      // each room's value under its name tag (05/33: names at the room centre, ~0.25 m each side); skipped where it won't fit
+      for (const s of stats) if (s.r.x1 - s.r.x0 >= 1.4 && s.r.z1 - s.r.z0 >= 1.64) pill(`${dbmTxt(s.p10)} dBm`, (s.r.x0 + s.r.x1) / 2, (s.r.z0 + s.r.z1) / 2 + 0.62, 'center', `rgb(${rampRgb(s.p10)})`);
+      APS.forEach((ap, k) => {
+        if (k && !useAp2) return;
+        hmCtx.fillStyle = '#ffffff'; hmCtx.strokeStyle = '#0f3d3a'; hmCtx.lineWidth = 0.05 * PPM;
+        hmCtx.beginPath(); hmCtx.arc(cx(ap.x), cz(ap.z), 0.13 * PPM, 0, 7); hmCtx.fill(); hmCtx.stroke();
+        pill(ap.label, ap.x + (ap.right ? 0.24 : -0.24), ap.z, ap.right ? 'left' : 'right');
+      });
+      hmTex.needsUpdate = sigTex.needsUpdate = true;
+      waveMat.uniforms.uOn2.value = useAp2 ? 1 : 0;
+      ap2Cable.visible = useAp2;
       for (const e of plan.entries) if (e.pt.isAp2) {
         e.badgeMat.opacity = useAp2 ? 1.0 : 0.30;
         e.stemMat.opacity = useAp2 ? 0.78 : 0.22;
       }
-      // Weakest point of each of the 3 zones
-      $('redWifiStats').innerHTML = ZONES.map(([name, pts]) => { const v = zoneMin(pts, useAp2); return `<div><strong>${name}:</strong> punto más débil ${String(v).replace('-', '−')} dBm (${grade(v)})</div>`; }).join('');
+      const weak = stats.filter(showWhy), coch = stats.find(s => s.key === 'cochera');
+      $('redWifiStats').innerHTML = '<p class="eh-wifi-h">Por ambiente: señal que recibe el 90 % del piso</p><div class="eh-wifi-rooms">'
+        + stats.map(s => `<span><i style="background:rgb(${rampRgb(s.p10)})"></i>${s.name}</span><b>${dbmTxt(s.p10)}</b>`).join('') + '</div>'
+        + weak.map(s => `<p class="eh-wifi-why">${whyWeak(s, useAp2)}</p>`).join('')
+        + (coch && showWhy(coch) ? '<p class="eh-wifi-why">En la cochera, para el auto o un celular suele alcanzar: piden poco y muchos '
+          + 'usan 2,4 GHz, que llega más lejos que los 5 GHz de este mapa. La cámara de la cochera va por cable.</p>' : '');
+      waveT0 = performance.now();                  // the waves start from the APs
+      kickWaves();
       render();
     }
     $('redAp2').addEventListener('change', updateWifiHeatmap);
 
-    // Deterministic numbers for window.__casaSummary (33e-fan.js): both access points on
-    plan.summary = () => ({ redPoints: NET_POINTS.length, redCat6Runs: CAT6_ROUTES.length, redWifiPrivadaDbm: zoneMin(ZONES[0][1], true),
-      redWifiSocialDbm: zoneMin(ZONES[1][1], true), redWifiQuinchoCocheraDbm: zoneMin(ZONES[2][1], true) });
-    // Values for the "Recomendaciones" panel (33g-recs.js): each zone's weakest point with the access points switched on in the HUD
-    plan.facts = () => { const ap2 = $('redAp2').checked; return { ap2, zones: ZONES.map(([name, pts]) => { const dbm = zoneMin(pts, ap2); return { name, dbm, grade: grade(dbm) }; }) }; };
+    // Deterministic numbers for window.__casaSummary (33e-fan.js): each room's 90 % value with both access points on
+    plan.summary = () => ({ redPoints: NET_POINTS.length, redCat6Runs: CAT6_ROUTES.length,
+      redWifiP10Dbm: Object.fromEntries(roomStats(true).map(s => [s.key, s.p10])) });
+    // Values for the "Recomendaciones" panel (33g-recs.js), with the access points switched on in the HUD: every room where
+    // video calls are expected, and the basic-use rooms only when even a basic link fails
+    plan.facts = () => {
+      const ap2 = $('redAp2').checked;
+      return { ap2, zones: roomStats(ap2).filter(s => !BASIC.has(s.key) || s.grade === 'Débil').map(({ name, p10, grade }) => ({ name, p10, grade })) };
+    };
     return plan;
   })();
