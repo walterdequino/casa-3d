@@ -508,7 +508,7 @@
   const frameHooks = [];
   let queued = false, hqParams = { on: false, exposure: 0.9, bloom: 0.32, thresh: 0.85, ao: 0.72 };
   function render() {                           // render on demand: no idle GPU use
-    if (queued) return;
+    if (queued || renderer.xr.isPresenting) return;   // a headset session draws its own frames (36-xr.js)
     queued = true;
     requestAnimationFrame(() => {
       queued = false;
