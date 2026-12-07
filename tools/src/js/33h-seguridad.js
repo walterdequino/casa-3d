@@ -5,9 +5,12 @@
   // detectors, smoke detectors and the panel are placed by hand on real walls. A camera's view is cast as rays against the
   // walls and the closed doors and windows with segHitsBox() (29b-doors.js), clipped at the lot line (inLot, 06) and drawn
   // on the ground. Every equipment figure is an ASSUMPTION until the equipment is chosen; no money anywhere.
+  // Cameras outside only (default), inside only or both (#segCamMode, saved in this browser): everything that counts
+  // cameras follows, and each change tells the network plan (redPlan.setCams: runs and rack) and fires 'casa:seg-change'
+  // for the others (Recomendaciones, the electrical plan), which read facts().
   // ============================================================================
   // `var`, not const: 33g-recs.js comes earlier in the bundle and builds its list once while the page loads; it reads
-  // segPlan as undefined then and skips this layer, and the list is refreshed at the end of this file.
+  // segPlan as undefined then and skips this layer, and the 'casa:seg-change' fired at the end of this file refreshes it.
   var segPlan = (() => {
     const btn = $('btnSegPlan'), hud = $('segHud');
     const n1 = v => v.toFixed(1).replace('.', ','), n0 = v => String(Math.round(v));
@@ -21,10 +24,17 @@
       central:  { color: '#334155', hex: 0x334155, shape: 'square',  label: 'Central de alarma' },
     });
 
-    // ---- Equipment: ASSUMPTIONS until bought (the panel says "supuesto") ----
+    // ---- Equipment: ASSUMPTIONS until chosen (the panel says "supuesto") ----
     // Camera: 4 MP sensor, 2560 px across; 2,8 mm lens ≈ 100° × 54°; tilted so the top of the picture sits 5° under the
     // horizon; infrared reach 30 m; at +2,40 m (walls are 2,60 m) on a 0,12 m bracket; 4 Mb/s each, 30 days of recording.
-    const CAM = { px: 2560, hfov: 100, vfov: 54, top: 5, ir: 30, y: 2.40, arm: 0.12, mbps: 4, days: 30 };
+    // PoE: IEEE 802.3af class 3, up to 15,4 W per switch port (12,95 W reach the camera), the most a PoE (not PoE+) camera
+    // may ask for: its budget until its data sheet gives the real figure. Recorders come in 4, 8, 16 and 32 channels.
+    const CAM = { px: 2560, hfov: 100, vfov: 54, top: 5, ir: 30, y: 2.40, arm: 0.12, mbps: 4, days: 30, poeW: 15.4 }, NVR_CH = [4, 8, 16, 32];
+    const POE_SRC = `${String(CAM.poeW).replace('.', ',')} W por cámara, el máximo de la clase 3 de IEEE 802.3af en el puerto del switch: supuesto hasta elegir la cámara, cuya ficha da el consumo real`;
+    const MODES = { ext: 'Solo exteriores', int: 'Solo interiores', both: 'Ambas' }, MKEY = storeKey('seg');
+    let mode = 'ext';                                // the owner does not expect to want cameras indoors
+    try { const s = JSON.parse(localStorage.getItem(MKEY)); if (s && MODES[s.mode]) mode = s.mode; } catch (e) { /* storage blocked */ }
+    const useExt = () => mode !== 'int', useIn = () => mode !== 'ext', camOn = c => (c.inside ? useIn() : useExt());
     // Pixel density on the target, EN 62676-4:2015 (= IEC 62676-4:2014; values checked in a camera maker's public summary of
     // the standard, not in its text): detection 25 px/m, identification 250 px/m (IEC 62676-4:2025 keeps 250 px/m to identify).
     // The scene is 2·d·tan(hfov/2) wide at distance d, so a level of L px/m reaches d = px / (2·L·tan(hfov/2)), measured to
@@ -32,7 +42,7 @@
     const tanH = Math.tan(CAM.hfov / 2 * RAD), D_ID = CAM.px / (2 * 250 * tanH), D_DET = CAM.px / (2 * 25 * tanH);
     const RANGE = Math.min(D_DET, CAM.ir), FACE = 1.6, LOW = Math.tan((CAM.top + CAM.vfov) * RAD);
     const PIR = { y: 2.30, fov: 90, r: 12 }, GB_R = 6;                 // m: wide-angle PIR and glass-break reach (ASSUMED)
-    const BIG_GLASS = 2;                                               // m²: glazing this large gets a glass-break detector (criterion of this proposal)
+    const BIG_GLASS = 2;                                               // m²: a glazed opening this large (the whole opening) gets a glass-break detector (criterion of this proposal)
     // Standby current on battery, mA, and the panel's 12 V battery (ASSUMED typical figures, until the data sheets)
     const MA = { central: 80, teclado: 30, pir: 15, vidrio: 20, humo: 0.1, sirenaExt: 15, comunicador: 60 }, BAT = { ah: 7, use: 0.8 };
 
@@ -44,7 +54,9 @@
       bb.setFromObject(mesh);
       if (bb.min.y < 1 && bb.max.y > 1.8) BLOCK.push([bb.min.x - wp.x, bb.min.z - wp.z, bb.max.x - wp.x, bb.max.z - wp.z]);
     }
-    for (const [x, z, w, d, , , , type] of D.openings) if (type) BLOCK.push([x, z, x + w, z + d]);
+    // (each opening 3 cm longer at both jambs: segHitsBox trims every box by 1,2 cm, which left a seam a ray could slip
+    // through where an opening meets its wall)
+    for (const [x, z, w, d, , , , type] of D.openings) if (type) BLOCK.push(w > d ? [x - 0.03, z, x + w + 0.03, z + d] : [x, z - 0.03, x + w, z + d + 0.03]);
     const blocked = (ax, az, bx, bz) => BLOCK.some(b => segHitsBox(ax, az, bx, bz, b));
     // How far a ray gets before a wall or, with lot, the lot line: bisection to 1 cm on the walls it crosses
     function reach(x, z, dx, dz, R, lot) {
@@ -68,7 +80,7 @@
     const rackRoom = roomName('oficina2');
 
     // ---- Exterior openings, from the plan: one side in a heated room, the other outdoors (galleries and deck count as
-    // outdoors). `out`: a point 0,7 m in front of it on the outside, where a camera should see someone. ----
+    // outdoors). `out` / `inn`: a point 0,7 m in front of it outside / inside, where a camera should see someone. ----
     const EXT = [];
     D.openings.forEach(([x, z, w, d, sill, head, glazed, type], idx) => {
       if (!type) return;
@@ -78,7 +90,7 @@
       if (inside[0] === inside[1]) return;
       const i = inside[0] ? 0 : 1, t = D.types[type], outRoom = rooms[1 - i];
       EXT.push({ idx, type, t, door: type[0] === 'P', glazed: !!glazed, area: t.w * t.h, x, z, w, d, sill, head, ax, i,
-        room: rooms[i].key, out: sides[1 - i], label: `${type} ${roomName(rooms[i].key)}${outRoom ? ` → ${roomName(outRoom.key)}` : ''}` });
+        room: rooms[i].key, out: sides[1 - i], inn: sides[i], label: `${type} ${roomName(rooms[i].key)}${outRoom ? ` → ${roomName(outRoom.key)}` : ''}` });
     });
     // Two of a kind in the same wall (the plan names both alike): tell them apart by where they sit
     const twins = EXT.map(o => EXT.filter(q => q.label === o.label));
@@ -100,7 +112,7 @@
         why: 'En la columna Suroeste de la cochera, mirando al Noroeste: ve el camino a la puerta principal P1, la fachada del Estar que da al frente y las ventanas del Estar hacia la cochera. La cara de quien toca timbre la ve el videoportero del plano de Red.' },
       { id: 'cam_cochera', code: 'C2', room: 'cochera', x: 18.72, z: 26.252, face: 'south', yaw: 180,
         title: 'Cámara C2 · Cochera y entrada de autos',
-        why: 'En el muro del fondo de la cochera, arriba de la boca Cat6A que el plano de Red reserva para una cámara: ve la cochera, los autos y la entrada hasta la calle.' },
+        why: 'En el muro del fondo de la cochera: ve la cochera, los autos y la entrada hasta la calle.' },
       { id: 'cam_so', code: 'C3', room: 'exterior', x: 8.314, z: 28.70, face: 'west', yaw: 310,
         title: 'Cámara C3 · Lateral Oeste',
         why: 'En la esquina Suroeste del Estar, mirando al Noroeste: ve la fachada Oeste con la puerta ventana del comedor y el costado Oeste del lote.' },
@@ -119,7 +131,19 @@
       { id: 'cam_porche', code: 'C8', room: 'exterior', x: 12.24, z: 29.30, face: 'east', yaw: 135,
         title: 'Cámara C8 · Porche de entrada',
         why: 'En el muro lateral Oeste del porche de la puerta principal, mirando al Sureste: identifica la cara de quien se acerca por el frente y ve el costado Oeste de la cochera, donde quedaba un tramo ciego. Con el lote y la cochera abiertos, el frente es por donde cualquiera llega hasta la puerta.' },
+      // Indoors (a PROPOSAL, only with «Solo interiores» or «Ambas»): the ways in and the circulation an intruder has to
+      // cross, the entrance, the social area and the corridor; never a bedroom, a bathroom, the dressing room or the offices
+      { id: 'cam_in_ingreso', code: 'CI1', room: 'estar', inside: true, x: 13.389, z: 26.45, face: 'west', yaw: 225,
+        title: 'Cámara interior CI1 · Ingreso y estar',
+        why: 'En el muro Este del estar, entre el ventanal al quincho y las ventanas a la cochera, mirando al Suroeste: identifica la cara de quien entra por la puerta principal P1 y ve el estar.' },
+      { id: 'cam_in_social', code: 'CI2', room: 'cocina', inside: true, x: 9.70, z: 20.454, face: 'south', yaw: 160,
+        title: 'Cámara interior CI2 · Comedor y cocina',
+        why: 'En el muro Norte de la cocina, mirando al Sur, un poco hacia el Este: ve el comedor con sus dos puertas ventana PV1 (al exterior y al quincho) y, al fondo, el estar hasta la puerta principal; de la cocina ve solo una parte.' },
+      { id: 'cam_in_pasillo', code: 'CI3', room: 'pasillo', inside: true, x: 13.402, z: 12.80, face: 'west', yaw: 190,
+        title: 'Cámara interior CI3 · Pasillo',
+        why: 'En el extremo Norte del pasillo, de espaldas a la puerta del dormitorio, mirando a lo largo hacia el Sur: ve la puerta ventana PV2 del deck y a quien va de la zona social a los dormitorios u oficinas. Las puertas de los ambientes las ve de costado, sin mirar hacia adentro.' },
     ];
+    const EXT_CAMS = CAMS.filter(c => !c.inside), IN_CAMS = CAMS.filter(c => c.inside);
     const K = 49, NS = 24;                           // rays across a camera's field, samples along each ray
     for (const c of CAMS) {
       const [nx, nz] = FACE_N[c.face];
@@ -163,7 +187,7 @@
       const key = `${Math.round(x * 20)},${Math.round(z * 20)}`;
       if (ringAt.has(key)) return ringAt.get(key);
       if (inGrown(x, z) || !inLot(x, z)) return -1;
-      const hits = CAMS.map(cm => sees(cm, x, z));
+      const hits = EXT_CAMS.map(cm => sees(cm, x, z));
       ringAt.set(key, RING.length);
       return RING.push({ x, z, side, hits, det: hits.filter(Boolean).length, id: hits.includes(2) }) - 1;
     };
@@ -190,7 +214,7 @@
     const sumLen = test => LINKS.reduce((s, [i, j, len]) => s + (test(RING[i], RING[j]) ? len : 0), 0);
     const ringM = sumLen(() => true), pct = m => (ringM ? 100 * m / ringM : 0);
     const cover = { det: pct(sumLen((p, q) => p.det && q.det)), id: pct(sumLen((p, q) => p.id && q.id)), two: pct(sumLen((p, q) => p.det > 1 && q.det > 1)) };
-    for (const c of CAMS) { const k = CAMS.indexOf(c); c.ringM = sumLen((p, q) => p.hits[k] && q.hits[k]); }
+    EXT_CAMS.forEach((c, k) => { c.ringM = sumLen((p, q) => p.hits[k] && q.hits[k]); });
     // Blind stretches: runs of samples no camera sees, longer than 0,5 m, named after the nearest room
     const nearestRoom = (x, z) => ROOM_BOUNDS.reduce((best, r) => {
       const dd = Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1));
@@ -217,7 +241,20 @@
       BLIND.push({ len, side, near: r ? roomName(r.key) : 'la casa', x: cx, z: cz });
     });
     BLIND.sort((a, b) => b.len - a.len);
-    for (const o of EXT) o.cams = CAMS.filter(c => sees(c, ...o.out)).map(c => c.code);
+    for (const o of EXT) {
+      o.extCams = EXT_CAMS.filter(c => sees(c, ...o.out)).map(c => c.code);
+      o.inCams = IN_CAMS.filter(c => sees(c, ...o.inn)).map(c => c.code);
+    }
+    const seenBy = o => [...(useExt() ? o.extCams : []), ...(useIn() ? o.inCams : [])];
+    // What the indoor cameras see: the share of each room's floor (0,25 m grid, doors closed), each camera and all of them
+    const indoor = ROOM_BOUNDS.filter(r => r.sec === 'Interior');
+    const floorSeen = cams => indoor.map(r => {
+      let n = 0, s = 0;
+      for (let x = r.x0 + 0.125; x < r.x1; x += 0.25) for (let z = r.z0 + 0.125; z < r.z1; z += 0.25) { n++; if (cams.some(c => sees(c, x, z))) s++; }
+      return { key: r.key, name: roomName(r.key), pct: 100 * s / n };
+    }).filter(r => r.pct >= 5);
+    for (const c of IN_CAMS) c.rooms = floorSeen([c]);
+    const IN_ROOMS = floorSeen(IN_CAMS), roomsTxt = rs => join(rs.map(r => `${r.name} (${n0(r.pct)} %)`));
 
     // ---- The rest of the devices ----
     const SEG_ZONES = {};                            // key -> { n, name, kind }, numbered in order of first use
@@ -317,11 +354,23 @@
     for (const key of [...new Set(POINTS.map(p => p.room))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b))) {
       $('segRoomFilter').append(new Option(roomName(key), key));
     }
+    // pointPlan shows every point of the room filter: the cameras left out by the choice are hidden again and the counts
+    // redone (its first refresh runs before `entries` is filled; setMode() refreshes once it is)
+    let entries = [];
     const plan = pointPlan({ btn, hud, id: 'seg', cnt: 'sc', flag: 'isSeg', plan: 'Seguridad', unit: 'equipos', points: POINTS,
       cats: ['cam', 'contacto', 'pir', 'vidrio', 'fuego', 'central'], extra: ['pirz'], onOpen() {
         if (matchMedia('(max-width: 720px)').matches && !$('panel').classList.contains('collapsed')) $('btnPanelCollapse').click();   // the sheet's header stays in view
+      }, onRefresh() {
+        let n = 0, cams = 0;
+        for (const e of entries) {
+          if (e.pt.kind === 'cam' && !camOn(e.pt.cam)) e.group.visible = false;
+          if (e.group.visible) { n++; cams += e.pt.kind === 'cam'; }
+        }
+        $('sc_cam').textContent = cams;
+        $('segTotalBadge').textContent = `${n} equipos`;
       } });
     const { LAYERS } = plan;
+    entries = plan.entries;
 
     // ---- Drawn on the ground: camera fields (darker where they identify) and the perimeter strip (gold seen, red blind:
     // both stand out on the white drawing and on the grass). Two copies: flat on the drawing in Plano (planView) and on
@@ -336,9 +385,9 @@
       g.setIndex(idx);
       return g;
     };
-    function groundLayer(yAt, lift) {
+    function conesOf(cams, yAt, lift) {
       const pos = [], col = [], idx = [];
-      for (const c of CAMS) {
+      for (const c of cams) {
         const base = pos.length / 3;
         for (const r of c.rays) for (let j = 0; j < NS; j++) {
           const t = j / (NS - 1), d = r.near + Math.max(0, r.far - r.near) * t * t;   // finer near the camera, where identification ends
@@ -351,7 +400,12 @@
           for (let j = 0; j < NS - 1; j++) { const a = base + k * NS + j, b = a + NS; idx.push(a, b, a + 1, a + 1, b, b + 1); }
         }
       }
-      const cones = new THREE.Mesh(geom(pos, col, idx), vtxMat());
+      const m = new THREE.Mesh(geom(pos, col, idx), vtxMat());
+      m.renderOrder = 3;
+      return m;
+    }
+    function groundLayer(yAt, lift) {               // outdoor and indoor fields apart: the camera choice shows one, the other or both
+      const cones = conesOf(EXT_CAMS, yAt, lift), inCones = conesOf(IN_CAMS, yAt, lift);
       const rp = [], rc = [], ri = [];                // the strip: one 0,24 m ribbon quad per link
       for (const [i, j] of LINKS) {
         const p = RING[i], q = RING[j], l = Math.hypot(q.x - p.x, q.z - p.z), nx = -(q.z - p.z) / l * 0.12, nz = (q.x - p.x) / l * 0.12;
@@ -360,11 +414,11 @@
         ri.push(b, b + 1, b + 2, b + 2, b + 1, b + 3);
       }
       const strip = new THREE.Mesh(geom(rp, rc, ri), vtxMat());
-      cones.renderOrder = 3; strip.renderOrder = 4;
+      strip.renderOrder = 4;
       const g = new THREE.Group();
-      g.add(cones, strip);
+      g.add(cones, inCones, strip);
       g.visible = false;
-      return { g, cones, strip };
+      return { g, cones, inCones, strip };
     }
     // The raised planters of the realistic model (22-exterior-lights.js, tagged 'Paisajismo · Contención') stand above the
     // surveyed ground next to the house: in Realista the drawing rides on their soil instead of being buried in them
@@ -381,10 +435,11 @@
     const flat = groundLayer(() => 0, 0.07), terrain = groundLayer(drawY, 0.12);
     planView.add(noPick(flat.g));
     realView.add(noPick(terrain.g));
-    const syncGround = () => {
+    const syncGround = () => {                       // the strip is the outdoor cameras' measure: with none, it is not drawn
       flat.g.visible = terrain.g.visible = !hud.hidden;
-      flat.cones.visible = terrain.cones.visible = $('segLayerCob').checked;
-      flat.strip.visible = terrain.strip.visible = $('segLayerPer').checked;
+      flat.cones.visible = terrain.cones.visible = $('segLayerCob').checked && useExt();
+      flat.inCones.visible = terrain.inCones.visible = $('segLayerCob').checked && useIn();
+      flat.strip.visible = terrain.strip.visible = $('segLayerPer').checked && useExt();
       render();
     };
     new MutationObserver(syncGround).observe(hud, { attributes: true, attributeFilter: ['hidden'] });
@@ -403,39 +458,47 @@
       LAYERS.pirz.add(noPick(m));
     }
 
-    // ---- Wiring, recording and backup ----
-    const net = (typeof redPlan === 'object' && redPlan && redPlan.points) || [];   // the network plan is being revised: read it defensively
-    const camC2 = CAMS.find(c => c.id === 'cam_cochera');
-    // Its other PoE devices take switch ports too (the cochera outlet it reserves for a camera is C2 itself)
-    const netPoe = net.filter(p => p.code !== 'HUB' && /PoE/.test(`${p.title} ${p.spec}`) && Math.hypot(p.x - camC2.x, p.z - camC2.z) > 0.6);
+    // ---- Wiring, recording and backup. The network plan's other PoE devices (AP, door phone) share the rack's switch:
+    // redPlan.setCams() counts the rack (33d), tally() the cameras on ----
+    const netPoe = redPlan.points.filter(p => p.poeW);
     const netName = p => ({ AP2: 'el punto de acceso Wi-Fi del techo', CAM: 'el videoportero de la puerta principal' }[p.code] || 'otro equipo PoE');
-    const hub = net.find(p => p.code === 'HUB'), swPorts = (hub && +((`${hub.spec}`.match(/PoE\+?\s*(\d+)\s*p/i) || [])[1])) || null;
-    const poe = { cams: CAMS.length, other: netPoe.map(netName), need: CAMS.length + netPoe.length, switchPorts: swPorts };
-    const storageTB = CAMS.length * CAM.mbps * 86400 * CAM.days / 8 / 1e6;
     const cnt = k => POINTS.filter(p => p.kind === k).length, centralCnt = id => POINTS.filter(p => p.id.startsWith(id)).length;
     const mA = MA.central + MA.comunicador + MA.sirenaExt + MA.teclado * centralCnt('seg_tec') + MA.pir * cnt('pir') + MA.vidrio * cnt('vidrio') + MA.humo * cnt('fuego');
     const batteryH = BAT.ah * BAT.use / (mA / 1000);
+    const ALARM_SRC = `Consumo en reposo a 12 V de la central, el comunicador, los teclados, la sirena exterior y los detectores, con los valores típicos supuestos de la tabla de la central (${n0(mA)} mA); no incluye la carga de la batería ni las sirenas sonando (supuesto hasta tener las fichas).`;
     const elecIds = new Set(((typeof elecPlan === 'object' && elecPlan && elecPlan.points) || []).map(p => p.id));
     const backup = { hours: batteryH, mA, tcc: elecIds.has('tcc'), ups: elecIds.has('of2_ups') };
+    function tally() {
+      const n = CAMS.filter(camOn).length, rack = redPlan.rack;
+      return { n, rack, poeW: n * CAM.poeW, tb: n * CAM.mbps * 86400 * CAM.days / 8 / 1e6, ch: NVR_CH.find(c => c >= n) || n,
+        poe: { cams: n, other: netPoe.map(netName), need: rack.poePorts, switchPorts: rack.have.sw } };
+    }
 
     // ---- Cards: what it is, why there, height, what it covers; the plan's own wording replaces pointPlan's notes ----
     const PROP = 'Propuesta orientativa: no reemplaza a un instalador de seguridad habilitado ni lo que pida la aseguradora, y ninguna ubicación garantiza detectar todo.';
     const whereTo = c => (c.street && c.neighbour ? 'la calle y un lote vecino' : c.street ? 'la calle' : 'un lote vecino');
     const zoneTxt = p => (p.zone ? `Zona ${p.zone.n} de la central · ${p.zone.name} (${p.zone.kind}).` : '');
     const wire = `Cable de alarma desde la central (${rackRoom}), por cañería.`;
+    const IN_PRIV = 'las cámaras interiores graban la vida diaria de la casa. Conviene que lo sepan quienes viven, trabajan o la visitan y, si el equipo lo permite, que graben solo con la alarma armada. Esta propuesta no pone cámaras en dormitorios, baños, vestidor ni oficinas; con una puerta abierta, revisar que no se vea hacia adentro y, si hace falta, usar una máscara de privacidad.';
+    const camLine = o => {                           // who sees an exterior opening, with the cameras of the current choice
+      const say = (list, where) => (list.length ? `${where} la ve${list.length > 1 ? 'n las cámaras' : ' la cámara'} ${join(list)}` : `${where} no la ve ninguna cámara`);
+      const t = [...(useExt() ? [say(o.extCams, 'afuera')] : []), ...(useIn() ? [say(o.inCams, 'adentro')] : [])].join('; ');
+      return `${t[0].toUpperCase()}${t.slice(1)}.`;
+    };
     const notesFor = p => {
       const h = `Altura de montaje: +${num(p.y)} m sobre el piso`;
       if (p.kind === 'cam') {
-        const c = p.cam, seen = EXT.filter(o => o.cams.includes(c.code)).map(o => o.label);
+        const c = p.cam, seen = EXT.filter(o => (c.inside ? o.inCams : o.extCams).includes(c.code)).map(o => o.label);
         return [
-          'Qué es: cámara IP fija con infrarrojo, alimentada y conectada por un cable de red (PoE).',
+          `Qué es: cámara IP fija con infrarrojo${c.inside ? ', interior (propuesta: solo con «Solo interiores» o «Ambas»)' : ''}, alimentada y conectada por un cable de red (PoE).`,
           `Por qué acá: ${c.why}`,
           `${h}, en la cara ${FACE_TXT[c.face]} ${c.on || 'del muro'}, con un soporte de ${n0(CAM.arm * 100)} cm; mira al ${dirName(c.yaw)} del plano.${c.drop > 0.5 ? ` El terreno al pie está ~${n1(c.drop)} m bajo el piso: queda a ~${n1(CAM.y + c.drop)} m del suelo, lo que agranda la franja que no ve y la aleja de las caras.` : ''}`,
           `Qué cubre: campo horizontal de ${CAM.hfov}° (supuesto). Identifica una cara hasta ~${n1(D_ID)} m y detecta a una persona hasta ~${n0(RANGE)} m (EN 62676-4: 250 y 25 píxeles por metro; la detección la corta el infrarrojo supuesto de ${CAM.ir} m). No ve una franja de ~${c.nearTxt} m al pie de su muro. En el plano: más oscuro donde identifica, claro donde detecta.`,
-          `Ve desde afuera: ${seen.length ? join(seen) : 'ninguna puerta ni ventana exterior'}. Cubre ${n1(c.ringM)} m de la franja perimetral a 1 m de la fachada.`,
-          `Conexión: Cat6A con PoE hasta el rack de ${rackRoom}; graba en el grabador (NVR) del rack.`,
-          ...(c.beyond < RANGE ? [`Privacidad: su imagen sigue más allá del límite del lote, hacia ${whereTo(c)}, desde ~${n0(c.beyond)} m. Configurá máscaras de privacidad o bajá el ángulo para no grabar la propiedad vecina ni la vía pública más de lo que permitan las normas locales. En el plano la cobertura se corta en ese límite.`] : []),
-          `Supuestos: cámara de ${CAM.px} píxeles de ancho (4 MP), lente de 2,8 mm (~${CAM.hfov}° × ${CAM.vfov}°), el borde de arriba de la imagen ${CAM.top}° bajo el horizonte y alcance infrarrojo de ${CAM.ir} m. Todo cambia con el equipo que se compre.`,
+          c.inside ? `Ve desde adentro: ${seen.length ? join(seen) : 'ninguna puerta ni ventana exterior'}. Del piso ve ${roomsTxt(c.rooms)}, con las puertas cerradas.`
+            : `Ve desde afuera: ${seen.length ? join(seen) : 'ninguna puerta ni ventana exterior'}. Cubre ${n1(c.ringM)} m de la franja perimetral a 1 m de la fachada.`,
+          `Conexión: Cat6A con PoE hasta el rack de ${rackRoom} (${POE_SRC}); graba en el grabador (NVR) del rack.`,
+          ...(c.inside ? [`Privacidad: ${IN_PRIV}`] : c.beyond < RANGE ? [`Privacidad: su imagen sigue más allá del límite del lote, hacia ${whereTo(c)}, desde ~${n0(c.beyond)} m. Configurá máscaras de privacidad o bajá el ángulo para no grabar la propiedad vecina ni la vía pública más de lo que permitan las normas locales. En el plano la cobertura se corta en ese límite.`] : []),
+          `Supuestos: cámara de ${CAM.px} píxeles de ancho (4 MP), lente de 2,8 mm (~${CAM.hfov}° × ${CAM.vfov}°), el borde de arriba de la imagen ${CAM.top}° bajo el horizonte y alcance infrarrojo de ${CAM.ir} m. Todo cambia con el equipo que se elija.`,
           PROP,
         ];
       }
@@ -445,13 +508,13 @@
           `Qué es: contacto magnético (imán en la hoja, sensor en el marco): avisa a la central cuando la ${o.door ? 'puerta' : 'ventana'} se abre.`,
           `Por qué acá: es una abertura exterior (${o.type}, ${o.t.name.toLowerCase()} de ${num(o.t.w)} × ${num(o.t.h)} m, planilla de aberturas); en esta propuesta todas llevan contacto.`,
           `${h}, en el marco del lado de adentro, arriba. ${/corrediza/i.test(o.t.name) ? 'Va en la hoja que corre (cuál corre es un supuesto: si corren las dos, lleva dos contactos).' : 'Del lado que abre (a confirmar con el proveedor de aberturas).'}`,
-          o.cams.length ? `Afuera la ve${o.cams.length > 1 ? 'n las cámaras' : ' la cámara'} ${join(o.cams)}.` : 'Afuera no la ve ninguna cámara de esta propuesta.',
+          camLine(o),
           zoneTxt(p), wire, PROP,
         ];
       }
       if (p.kind === 'vidrio') return [
         'Qué es: detector acústico de rotura de vidrio: avisa si rompen el vidrio sin abrir la hoja, cosa que el contacto magnético no ve.',
-        `Por qué acá: ${join(p.glass.map(o => `${o.type} (${num(o.area)} m² de vidrio)`))} en ${roomName(p.room)}; esta propuesta pone uno por ambiente con vidrios de ${BIG_GLASS} m² o más.`,
+        `Por qué acá: ${join(p.glass.map(o => `${o.label}, vano de ${num(o.area)} m²`))}; esta propuesta pone uno por ambiente con vanos vidriados de ${BIG_GLASS} m² o más.`,
         `${h}, en el cielorraso, corrido del centro hacia el lado opuesto al vidrio. El punto más lejano del vidrio queda a ~${n1(p.far)} m (alcance supuesto ${GB_R} m${p.far > GB_R ? ': NO alcanza, hace falta otro detector' : ''}).`,
         'Si las mascotas son perros: según el modelo y su sensibilidad, un ladrido fuerte cerca puede dar una falsa alarma; se corrige bajando la sensibilidad o alejándolo de donde suele estar el perro.',
         zoneTxt(p), wire, PROP,
@@ -487,62 +550,96 @@
         zoneTxt(p), wire, PROP,
       ].filter(Boolean);
     };
-    for (const e of plan.entries) {
-      const info = e.group.userData.info;
-      info.cat = `Seguridad · ${PLAN_CAT[e.pt.cat].label}`;
-      info.notes = [`Ambiente: ${roomName(e.pt.room)}`, ...notesFor(e.pt)];
-    }
+    const cards = () => {
+      for (const e of entries) {
+        const info = e.group.userData.info;
+        info.cat = `Seguridad · ${PLAN_CAT[e.pt.cat].label}`;
+        info.notes = [`Ambiente: ${roomName(e.pt.room)}`, ...notesFor(e.pt)];
+      }
+    };
 
-    // ---- HUD texts ----
+    // ---- HUD texts: the fixed ones once, the ones that count cameras on each change of the choice (paint) ----
     const camLen = n1(D_ID);
     $('sc_cob').textContent = `${n0(RANGE)} m`;
-    $('sc_per').textContent = `${n0(cover.det)} %`;
     $('sc_pirz').textContent = `${PIR.fov}°`;
     $('segLegend').innerHTML = `<span class="eh-swatch" style="background:#1d4fd9"></span> identifica una cara (≥ 250 px/m, ~${camLen} m) · `
       + `<span class="eh-swatch" style="background:#38a6f7"></span> detecta a una persona (≥ 25 px/m, hasta ${n0(RANGE)} m) · `
       + '<span class="eh-swatch" style="background:#eab308"></span> franja a 1 m vista · <span class="eh-swatch" style="background:#dc2626"></span> punto ciego. '
       + 'Coberturas sobre el terreno, cortadas por muros y aberturas cerradas y en el límite del lote; no cuentan árboles, autos ni muebles.';
-    const uncovered = EXT.filter(o => !o.cams.length);
-    const garage = EXT.filter(o => o.label.includes(`→ ${roomName('cochera')}`)), garageCams = [...new Set(garage.flatMap(o => o.cams))];
-    const rows = [
-      ['Cámaras', `${CAMS.length}, cableadas con PoE`],
-      ['Contactos magnéticos', `${cnt('contacto')}: todas las puertas y ventanas exteriores`],
-      ['Movimiento · rotura de vidrio', `${cnt('pir')} · ${cnt('vidrio')}`],
-      ['Humo y CO', `${cnt('fuego')} detectores (${SMOKE.filter(s => s.co).length} con CO)`],
-      ['Central · teclados · sirenas', `1 · ${centralCnt('seg_tec')} · ${centralCnt('seg_sir')}`],
-      ['Franja perimetral a 1 m', `${n0(ringM)} m: detección ${n1(cover.det)} % · identificación ${n1(cover.id)} % · vista por 2 o más cámaras ${n1(cover.two)} %`],
-      ['Puntos ciegos (más de 0,5 m)', BLIND.length ? BLIND.map(b => `${n1(b.len)} m junto a ${b.near} (lado ${b.side})`).join(' · ') : 'ninguno'],
-      ['Aberturas exteriores vistas por una cámara', `${EXT.length - uncovered.length} de ${EXT.length}${uncovered.length ? `; sin cámara: ${join(uncovered.map(o => o.label))}` : ''}`],
-      ['Puertos PoE', `${poe.cams} cámaras${poe.other.length ? ` + ${poe.other.length} del plano de Red (${join(poe.other)})` : ''} = ${poe.need}; `
-        + (poe.switchPorts ? `el switch del rack tiene ${poe.switchPorts} (dato del plano de Red)${poe.need > poe.switchPorts ? ': no alcanza, hace falta un grabador con PoE propio o un switch más grande' : ''}` : 'sin dato del switch en el plano de Red')],
-      ['Grabación', `≈ ${n1(storageTB)} TB = ${CAMS.length} cámaras × ${CAM.mbps} Mb/s × 86.400 s × ${CAM.days} días ÷ 8 (supuestos: grabación continua, H.265 a 4 MP). Grabador de 8 canales o más en el rack de ${rackRoom}, o al lado si no entra.`],
-      ['Respaldo', `central ~${n0(batteryH)} h con su batería (supuesto); cámaras y grabador dependen de la UPS del rack${backup.ups ? '' : ' (no figura en el plano eléctrico)'}, de capacidad sin definir`],
-      ['Inalámbricos', 'ninguno: todo va por cable (la casa está por hacerse y la cañería se deja prevista).'],
-      ['Lote y cochera abiertos', 'Sin cercos ni portones, nada frena a nadie antes de llegar a la casa: la primera línea es la casa misma. Por eso todas las aberturas exteriores llevan contacto, las cámaras cuidan la franja a 1 m de la fachada y conviene luz exterior en las fachadas que miran (encendida de noche o con sensor de movimiento; criterio de esta propuesta). '
-        + `Lo que da a la cochera cuenta como exterior: ${join(garage.map(o => o.label))}, con contacto y ${garageCams.length ? `vistas por ${join(garageCams)}` : 'sin cámara'}${garage.some(o => o.door) ? '' : '; no hay puerta de la cochera a la casa'}.`],
-      ['Mascotas', 'Detectores de movimiento inmunes a mascotas, hasta el peso que declare el fabricante del modelo elegido. La inmunidad baja las falsas alarmas pero no las elimina: con mascotas sueltas adentro conviene apoyarse en los contactos y la rotura de vidrio y armar «En casa», que deja afuera el movimiento.'],
-    ];
-    $('segSumBody').innerHTML = rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('');
-    $('segSumBadge').textContent = `${n0(cover.det)} % perímetro`;
+    const garage = EXT.filter(o => o.label.includes(`→ ${roomName('cochera')}`));
     const zones = Object.values(SEG_ZONES);
     $('segZonesBadge').textContent = `${zones.length} zonas`;
     $('segZonesBody').innerHTML = zones.map(z => `<tr><td><strong>${z.n}</strong> ${z.name}</td><td>${z.kind}</td><td>${z.devs.length}</td></tr>`).join('');
-    const beyondCams = CAMS.filter(c => c.beyond < RANGE), many = beyondCams.length > 1;
-    $('segPrivacy').textContent = 'Privacidad: las cámaras no deben apuntar a la propiedad de los vecinos ni grabar la vía pública más de lo que permitan las normas locales. '
-      + (beyondCams.length ? `En el plano las coberturas se cortan en el límite del lote, pero la imagen real sigue: ${join(beyondCams.map(c => `${c.code} (hacia ${whereTo(c)})`))} ${many ? 'ven' : 've'} más allá y ${many ? 'necesitan' : 'necesita'} máscaras de privacidad, que se configuran en la cámara o en el grabador.` : '');
+    // The outdoor cameras whose picture goes past the lot line, grouped by where to: "hacia la calle, C1 y C2; ..."
+    const beyondCams = EXT_CAMS.filter(c => c.beyond < RANGE), beyondBy = {};
+    for (const c of beyondCams) (beyondBy[whereTo(c)] = beyondBy[whereTo(c)] || []).push(c.code);
+    const beyondTxt = `${beyondCams.length === EXT_CAMS.length ? `las ${beyondCams.length}` : `${beyondCams.length} de las ${EXT_CAMS.length}`} cámaras exteriores ${beyondCams.length > 1 ? 'ven' : 've'} más allá del límite del lote: `
+      + Object.entries(beyondBy).map(([w, cs]) => `hacia ${w}, ${join(cs)}`).join('; ');
+    const extWord = n => `${n} ${n > 1 ? 'exteriores' : 'exterior'}`, inWord = n => `${n} ${n > 1 ? 'interiores' : 'interior'}`;
+    function paint(t) {
+      const ext = useExt(), inn = useIn(), uncovered = EXT.filter(o => !seenBy(o).length), gc = new Set(garage.flatMap(seenBy));
+      const garageCams = CAMS.map(c => c.code).filter(c => gc.has(c));
+      const rows = [
+        ['Cámaras', `${mode === 'both' ? `${t.n}: ${extWord(EXT_CAMS.length)} y ${inWord(IN_CAMS.length)} (propuesta)` : ext ? extWord(t.n) : `${inWord(t.n)} (propuesta)`}, cableadas con PoE`],
+        ['Contactos magnéticos', `${cnt('contacto')}: todas las puertas y ventanas exteriores`],
+        ['Movimiento · rotura de vidrio', `${cnt('pir')} · ${cnt('vidrio')}`],
+        ['Humo y CO', `${cnt('fuego')} detectores (${SMOKE.filter(s => s.co).length} con CO)`],
+        ['Central · teclados · sirenas', `1 · ${centralCnt('seg_tec')} · ${centralCnt('seg_sir')}`],
+        ['Franja perimetral a 1 m', ext ? `${n0(ringM)} m: detección ${n1(cover.det)} % · identificación ${n1(cover.id)} % · vista por 2 o más cámaras ${n1(cover.two)} %`
+          : `${n0(ringM)} m: sin cámaras exteriores, no la ve ninguna (las suman «Solo exteriores» o «Ambas»)`],
+        ...(ext ? [['Puntos ciegos (más de 0,5 m)', BLIND.length ? BLIND.map(b => `${n1(b.len)} m junto a ${b.near} (lado ${b.side})`).join(' · ') : 'ninguno']] : []),
+        ...(inn ? [['Qué ven las interiores', `del piso, ${roomsTxt(IN_ROOMS)}, con las puertas cerradas; desde adentro, ${join(EXT.filter(o => o.inCams.length).map(o => o.label)) || 'ninguna abertura exterior'}`]] : []),
+        ['Aberturas exteriores vistas por una cámara', `${EXT.length - uncovered.length} de ${EXT.length}${uncovered.length ? `; sin cámara: ${join(uncovered.map(o => o.label))}` : ''}`],
+        ['Puertos PoE', `${t.n} cámaras${t.poe.other.length ? ` + ${t.poe.other.length} del plano de Red (${join(t.poe.other)})` : ''} = ${t.rack.poePorts}, `
+          + `hasta ${n0(t.rack.poeW)} W de PoE; las cámaras, ${n1(t.poeW)} W (${POE_SRC}). Lo previsto en el rack ${t.rack.ok ? 'alcanza' : 'no alcanza'}: la cuenta está en Red y Wi-Fi.`],
+        ['Grabación', `≈ ${n1(t.tb)} TB = ${t.n} cámaras × ${CAM.mbps} Mb/s × 86.400 s × ${CAM.days} días ÷ 8 (supuestos: grabación continua, H.265 a 4 MP). Grabador de ${t.ch} canales o más en el rack de ${rackRoom}, o al lado si no entra.`],
+        ['Respaldo', `central ~${n0(batteryH)} h con su batería (supuesto); cámaras y grabador dependen de la UPS del rack${backup.ups ? '' : ' (no figura en el plano eléctrico)'}, de capacidad sin definir`],
+        ['Inalámbricos', 'ninguno: todo va por cable (la casa está por hacerse y la cañería se deja prevista).'],
+        ['Lote y cochera abiertos', `Sin cercos ni portones, nada frena a nadie antes de llegar a la casa: la primera línea es la casa misma. Por eso todas las aberturas exteriores llevan contacto, ${ext ? 'las cámaras cuidan la franja a 1 m de la fachada' : 'aunque sin cámaras exteriores nadie graba la franja a 1 m de la fachada,'} y conviene luz exterior en las fachadas que miran (encendida de noche o con sensor de movimiento; criterio de esta propuesta). `
+          + `Lo que da a la cochera cuenta como exterior: ${join(garage.map(o => o.label))}, con contacto y ${garageCams.length ? `vistas por ${join(garageCams)}` : 'sin cámara'}${garage.some(o => o.door) ? '' : '; no hay puerta de la cochera a la casa'}.`],
+        ['Mascotas', 'Detectores de movimiento inmunes a mascotas, hasta el peso que declare el fabricante del modelo elegido. La inmunidad baja las falsas alarmas pero no las elimina: con mascotas sueltas adentro conviene apoyarse en los contactos y la rotura de vidrio y armar «En casa», que deja afuera el movimiento.'],
+      ];
+      $('segSumBody').innerHTML = rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('');
+      $('segSumBadge').textContent = ext ? `${n0(cover.det)} % perímetro` : `${inWord(t.n)}`;
+      $('sc_per').textContent = ext ? `${n0(cover.det)} %` : '—';
+      $('segPrivacy').textContent = `Privacidad: ${[...(ext ? ['las cámaras no deben apuntar a la propiedad de los vecinos ni grabar la vía pública más de lo que permitan las normas locales.'] : []),
+        ...(ext && beyondCams.length ? [`${beyondTxt[0].toUpperCase()}${beyondTxt.slice(1)}. En el plano su cobertura se corta en ese límite, pero la imagen real sigue: necesitan máscaras de privacidad, que se configuran en la cámara o en el grabador.`] : []),
+        ...(inn ? [ext ? `${IN_PRIV[0].toUpperCase()}${IN_PRIV.slice(1)}` : IN_PRIV] : [])].join(' ')}`;
+    }
     const NOTES = [
       `Cámaras (supuesto): 4 MP, ${CAM.px} píxeles de ancho, lente de 2,8 mm con ~${CAM.hfov}° × ${CAM.vfov}°, a +${num(CAM.y)} m, el borde de arriba de la imagen ${CAM.top}° bajo el horizonte, infrarrojo de ${CAM.ir} m.`,
+      `Cámaras interiores (propuesta, solo con «Solo interiores» o «Ambas»): ${IN_CAMS.length}, en el ingreso, la zona social y el pasillo, que es por donde se entra y se circula; nunca en dormitorios, baños, vestidor ni oficinas. La misma cámara supuesta que afuera; su campo se corta en muros, aberturas y puertas cerradas.`,
       `Identificación y detección: EN 62676-4:2015 (IEC 62676-4:2014) pide 250 píxeles por metro para identificar y 25 para detectar. Con esa cámara: identifica hasta ~${n1(D_ID)} m y detectaría hasta ~${n0(D_DET)} m, cortado acá por el infrarrojo. Distancias medidas hasta una cara a 1,6 m del suelo; valores verificados en el resumen de la norma de un fabricante, no en su texto oficial.`,
-      'Franja perimetral: una línea a 1 m de la fachada, alrededor de techos y deck, dentro del lote. Cuenta como vista si alguna cámara ve el suelo en ese punto. El perímetro del lote entero no se cubre con cámaras en esta propuesta.',
+      'Franja perimetral: una línea a 1 m de la fachada, alrededor de techos y deck, dentro del lote. Cuenta como vista si alguna cámara exterior ve el suelo en ese punto. El perímetro del lote entero no se cubre con cámaras en esta propuesta.',
+      `Alimentación PoE (supuesto): ${POE_SRC}. El AP y el videoportero del plano de Red suman sus propios puertos; la cuenta del switch y del patch panel está en Red y Wi-Fi.`,
       `Movimiento (supuesto): detectores inmunes a mascotas, sector de ${PIR.fov}° y ${PIR.r} m a +${num(PIR.y)} m. El peso que ignoran y la altura de montaje dependen del modelo elegido; que un animal que trepa o se acerca al detector igual puede dispararlo lo advierten guías de instalación de detectores inmunes a mascotas.`,
-      `Rotura de vidrio (supuesto): alcance de ${GB_R} m; uno por ambiente con vidrios de ${BIG_GLASS} m² o más (criterio de esta propuesta). Que un ladrido fuerte cerca puede dispararlo, según el modelo y su sensibilidad, lo advierten guías de soporte de empresas de alarmas.`,
+      `Rotura de vidrio (supuesto): alcance de ${GB_R} m; uno por ambiente con vanos vidriados de ${BIG_GLASS} m² o más, medidos con el marco (criterio de esta propuesta). Que un ladrido fuerte cerca puede dispararlo, según el modelo y su sensibilidad, lo advierten guías de soporte de empresas de alarmas.`,
       'Humo: NFPA 72 (2022) art. 29.8.1.1 (cada dormitorio, fuera del área de dormitorios a menos de 6,4 m de su puerta y uno por nivel), a 3 m o más del anafe y a 0,9 m o más de la puerta de un baño con ducha; verificado en un resumen municipal de la norma. CO: criterio de esta propuesta (no hay gas en la casa; ver la ficha).',
       `Batería de la central (supuesto): ${BAT.ah} Ah a 12 V, usando el ${n0(BAT.use * 100)} %. Consumo en reposo supuesto, mA: central ${MA.central}, comunicador ${MA.comunicador}, sirena exterior ${MA.sirenaExt}, cada teclado ${MA.teclado}, cada detector de movimiento ${MA.pir}, de vidrio ${MA.vidrio}, de humo ${String(MA.humo).replace('.', ',')}. Horas = Ah × ${n0(BAT.use * 100)} % ÷ consumo.`,
-      `Grabación (supuesto): ${CAM.mbps} Mb/s por cámara, continua, ${CAM.days} días. TB = cámaras × Mb/s × 86.400 × días ÷ 8 ÷ 1.000.000.`,
+      `Grabación (supuesto): ${CAM.mbps} Mb/s por cámara, continua, ${CAM.days} días. TB = cámaras × Mb/s × 86.400 × días ÷ 8 ÷ 1.000.000. Grabadores en sus tamaños habituales: ${join(NVR_CH.map(String))} canales.`,
       'No cuentan: árboles, autos, muebles del quincho ni la luz de noche (sin infrarrojo o con luz de frente la imagen empeora).',
     ];
     const ul = $('segNotes');
     for (const t of NOTES) ul.appendChild(Object.assign(document.createElement('li'), { textContent: t }));
+
+    // ---- The camera choice: network runs and rack (33d), texts, cards, symbols and fields on the ground ----
+    function setMode(m) {
+      mode = m;
+      $('segCamMode').value = m;
+      redPlan.setCams(CAMS.map(c => ({ id: c.id, x: c.x, z: c.z, y: CAM.y, w: CAM.poeW, on: camOn(c) })));
+      paint(tally());
+      cards();
+      plan.refresh();
+      syncGround();
+      const sel = entries.find(e => e.group === selTarget);   // an open card follows the change, or closes with its camera
+      if (sel) { if (sel.group.visible) showInspector(sel.group, sel.group.userData.info, true); else clearSelection(); }
+    }
+    $('segCamMode').addEventListener('change', e => {
+      setMode(e.target.value);
+      try { localStorage.setItem(MKEY, JSON.stringify({ mode })); } catch (err) { /* storage blocked */ }
+      dispatchEvent(new CustomEvent('casa:seg-change'));
+    });
+    setMode(mode);
 
     // ---- For the other modules ----
     const r1 = v => Math.round(v * 10) / 10;
@@ -552,18 +649,28 @@
       if (e) showInspector(e.group, e.group.userData.info, true);
       else hud.querySelector('details.eh-summary').open = true;
     };
-    // Window.__casaSummary (33e-fan.js): the design is fixed, so are these numbers
-    plan.summary = () => ({ segCamaras: CAMS.length, segSensores: cnt('contacto') + cnt('pir') + cnt('vidrio'), segHumoCO: cnt('fuego'),
-      segZonas: zones.length, segCoberturaPerimetro: r1(cover.det), segIdentificacionPerimetro: r1(cover.id), segPerimetroM: r1(ringM),
-      segPuntosCiegos: BLIND.length, segPuntosCiegosM: r1(BLIND.reduce((s, b) => s + b.len, 0)), segAberturasSinCamara: uncovered.length,
-      segPuertosPoe: poe.need, segGrabacionTB: r1(storageTB), segAutonomiaH: r1(batteryH) });
-    // The "Recomendaciones" panel (33g-recs.js)
-    plan.facts = () => ({
-      openings: EXT.map(o => ({ label: o.label, door: o.door, cams: o.cams, id: `mg_${o.idx}` })),
-      cover, ringM, blind: BLIND.map(({ len, side, near }) => ({ len, side, near })), poe, storageTB, backup,
-      privacy: CAMS.filter(c => c.beyond < RANGE).map(c => ({ code: c.code, id: c.id, from: c.beyond })),
-    });
+    // Window.__casaSummary (33e-fan.js): the numbers of the current camera choice (the checks run the default one)
+    plan.summary = () => {
+      const t = tally(), ext = useExt();
+      return { segCamaras: t.n, segSensores: cnt('contacto') + cnt('pir') + cnt('vidrio'), segHumoCO: cnt('fuego'),
+        segZonas: zones.length, segCoberturaPerimetro: ext ? r1(cover.det) : 0, segIdentificacionPerimetro: ext ? r1(cover.id) : 0, segPerimetroM: r1(ringM),
+        segPuntosCiegos: ext ? BLIND.length : null, segPuntosCiegosM: r1(ext ? BLIND.reduce((s, b) => s + b.len, 0) : ringM),
+        segAberturasSinCamara: EXT.filter(o => !seenBy(o).length).length, segPuertosPoe: t.rack.poePorts, segPoeW: r1(t.poeW),
+        segGrabacionTB: r1(t.tb), segAutonomiaH: r1(batteryH) };
+    };
+    // The "Recomendaciones" panel (33g-recs.js) and the electrical plan (33-elec.js): cams, poeW and alarmW for the
+    // current choice, with their assumptions in poeSrc / alarmSrc
+    plan.facts = () => {
+      const t = tally(), ext = useExt(), inn = useIn();
+      return {
+        mode, ext, int: inn, cams: t.n, extCams: ext ? EXT_CAMS.length : 0, inCams: inn ? IN_CAMS.length : 0,
+        poeW: r1(t.poeW), poeCamW: CAM.poeW, poeSrc: POE_SRC, alarmW: r1(12 * mA / 1000), alarmSrc: ALARM_SRC,
+        openings: EXT.map(o => ({ label: o.label, door: o.door, cams: seenBy(o), id: `mg_${o.idx}` })),
+        cover, ringM, blind: BLIND.map(({ len, side, near }) => ({ len, side, near })), poe: t.poe, rack: t.rack, storageTB: t.tb, channels: t.ch, backup,
+        privacy: ext ? beyondCams.map(c => ({ code: c.code, id: c.id, from: c.beyond, where: whereTo(c) })) : [], privacyTxt: ext ? beyondTxt : '',
+        inRooms: inn ? IN_ROOMS.map(({ name, pct }) => ({ name, pct })) : [], inIds: IN_CAMS.map(c => c.id),
+      };
+    };
     return plan;
   })();
-  try { recsPanel.refresh(); }                      // the dock count, now with this layer's rules (33g-recs.js counted without them)
-  catch (e) { console.warn('Recomendaciones: no se pudo calcular la lista', e); }
+  dispatchEvent(new CustomEvent('casa:seg-change'));   // Recomendaciones (33g) and the plans built before this one, with the saved choice

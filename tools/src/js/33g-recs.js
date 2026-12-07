@@ -83,7 +83,7 @@
         // ---- Clima, invierno: radiant floor and boiler at the design temperature ----
         const d = HV.design, eq = HV.equip;
         if (!d.ins) add('Calefacción', 'ya', `La losa radiante está sin aislación bajo los caños: ${kw(d.down)} de los ${kw(d.house * 1000)} de diseño se van a la tierra.`,
-          'El calor que baja al terreno se paga y no calienta la casa.', 'Poner EPS de 50 mm y banda perimetral bajo el contrapiso (EN 1264-4 pide R ≥ 1,25 m²K/W).', 'Ver en Clima', openHvac('heat'));
+          'El calor que baja al terreno se pierde y no calienta la casa.', 'Poner EPS de 50 mm y banda perimetral bajo el contrapiso (EN 1264-4 pide R ≥ 1,25 m²K/W).', 'Ver en Clima', openHvac('heat'));
         const short = Object.entries(d.rooms).map(([k, v]) => ({ name: HV.roomName[k], lack: v.Q - v.cap, Q: v.Q })).filter(r => r.lack > LIM.floorShort).sort((a, b) => b.lack - a.lack);
         if (short.length) add('Calefacción', 'rev',
           `La losa radiante sola no alcanza en ${join(short.map(r => `${r.name} (le faltan ${n0(r.lack)} W de ${n0(r.Q)})`))} el día más frío de diseño (${tDes}): en total ${kw(d.short)}.`,
@@ -100,13 +100,13 @@
         else if (r2(d.margin) > d.boiler) add('Calefacción', 'rev', `La caldera de ${d.boiler} kW cubre la demanda (${n1(d.house, 2)} kW) pero sin el margen del 10 % (${n1(d.margin, 2)} kW).`,
           'Sin margen, cualquier pérdida que la estimación no vio deja corta la calefacción.', 'Verificar la potencia con el balance térmico del instalador.', 'Ver en Clima', openHvac('heat'));
         else if (d.boiler / d.margin > LIM.boilerOver) add('Calefacción', 'dato',
-          `La caldera presupuestada es de ${d.boiler} kW y la estimación da ${n1(d.margin, 2)} kW con margen (${n1(HV.both, 2)} kW sumando el quincho): es ${n1(d.boiler / d.margin)} veces lo estimado.`,
+          `La caldera que propone el instalador es de ${d.boiler} kW y la estimación da ${n1(d.margin, 2)} kW con margen (${n1(HV.both, 2)} kW sumando el quincho): es ${n1(d.boiler / d.margin)} veces lo estimado.`,
           `Una caldera más grande no calienta mejor, pero pide más corriente cada vez que enciende (${n1(boilerAmps(eq.boiler))} A por fase) y eso agranda la instalación eléctrica.`,
           'Pedirle al instalador su balance térmico y preguntar si un modelo menor alcanza, o qué otra cosa contempla esa potencia.',
           'Ver en Clima', openHvac('heat'));
         const floorRooms = Object.keys(d.rooms).length + (d.quincho ? 1 : 0);
         if (eq.thermostats < floorRooms) add('Calefacción', 'dato',
-          `El presupuesto trae ${eq.thermostats} termostatos de ambiente (central de ${eq.zones} zonas) y hay ${floorRooms} ambientes con losa.`,
+          `La propuesta del instalador trae ${eq.thermostats} termostatos de ambiente (central de ${eq.zones} zonas) y hay ${floorRooms} ambientes con losa.`,
           'Los ambientes que comparten termostato no se regulan por separado: uno puede quedar más caliente o más frío que el otro.',
           'Definir con el instalador qué ambientes agrupa cada termostato (por ejemplo, los que tienen sol y uso parecidos).',
           'Ver en Clima', openHvac('heat'));
@@ -125,7 +125,7 @@
         const EL = elecPlan.facts(), ph = a => a.map(v => Math.round(v)).join(' · ');
         if (Math.max(...EL.dFree) > EL.iga) add('Electricidad', Math.max(...EL.dShed) > EL.iga ? 'ya' : 'rev',
           `La demanda de cálculo da ${ph(EL.dFree)} A por fase (${ph(EL.dShed)} A con relé de prioridad) y el interruptor general supuesto (sin definir) es de ${EL.iga} A: hasta ${n1(Math.max(...EL.dFree) / EL.iga)} veces ese valor.`,
-          'Si la instalación queda chica, la térmica general salta al prender varias cosas juntas; y la potencia que se contrata define la acometida y el medidor.',
+          'Si la instalación queda chica, la térmica general salta al prender varias cosas juntas; y la potencia que se pide a la distribuidora define la acometida y el medidor.',
           'Lo tienen que resolver el electricista matriculado y la distribuidora: pedir más potencia, redefinir el interruptor general y la acometida, o poner un gestor de cargas que no deje sumar caldera, anafe y aires.',
           'Ver el tablero', openElec('tp_main'));
         const rcd = EL.rcdAmps.map((v, i) => [i + 1, v]).filter(([, v]) => Math.round(v * 10) / 10 > EL.rcdRating);
@@ -133,6 +133,14 @@
           `Por ${rcd.length > 1 ? 'los diferenciales de las fases' : 'el diferencial de la fase'} ${join(rcd.map(([i, v]) => `L${i} (${n1(v)} A)`))} pasa más corriente que los ${EL.rcdRating} A supuestos.`,
           'Un diferencial de calibre menor que su carga se recalienta y dura poco.', 'Que el electricista defina su calibre o reparta los circuitos en más diferenciales.',
           'Ver el tablero', openElec('tp_main'));
+        const luzOver = EL.luz ? EL.luz.circuits.filter(c => c.bocas > EL.luz.max) : [];
+        if (luzOver.length || (EL.luz && EL.luz.unassigned)) add('Electricidad', 'rev',
+          [luzOver.length ? `${join(luzOver.map(c => `${c.id} tiene ${c.bocas} bocas de luz`))} y el máximo por circuito de iluminación es ${EL.luz.max}` : '',
+            EL.luz.unassigned ? `${EL.luz.unassigned} bocas de luz no tienen circuito asignado` : ''].filter(Boolean).join('; ') + '.',
+          'Un circuito con más bocas de las que admite la norma no se puede certificar.', 'Que el electricista reparta las bocas en más circuitos de iluminación.', 'Ver el tablero', openElec('tp_main'));
+        if (EL.tp && EL.tp.modules > EL.tp.prev) add('Electricidad', 'dato',
+          `Con ${EL.tp.circuits} circuitos el tablero principal ocupa ${EL.tp.used} módulos y, con el 20 % de reserva que pide la norma, necesita un gabinete de ${EL.tp.modules}: uno de ${EL.tp.prev} ya no alcanza.`,
+          'El tamaño del gabinete define el hueco en el muro del lavadero.', 'Confirmar el gabinete con el electricista, o si la iluminación pasa a un tablero seccional.', 'Ver el tablero', openElec('tp_main'));
         for (const p of EL.pending) add(PEND, 'rev', `${p.title}. ${p.text}.`,
           'Figura sin definir en el plano eléctrico: mientras no se decida, el plano solo reserva el lugar.', 'Definirlo con el electricista antes de cerrar el tablero.', 'Ver su ficha', openElec(p.id));
       });
@@ -143,7 +151,7 @@
         if (!P.okPump) add('Agua', P.req - P.hAv > LIM.pumpM ? 'ya' : 'rev', `La bomba no alcanza en el uso de todos los días (2 duchas y una canilla): hacen falta ${n1(P.req, 2)} m de presión y da ${n1(P.hAv, 2)} m (faltan ${n1(r2(P.req) - r2(P.hAv), 2)} m).`,
           'Con dos duchas abiertas el agua sale con poca presión en la más lejana.', 'Elegir la bomba con su curva real: un escalón más de potencia o cañería de impulsión más gruesa.', 'Ver en Sanitaria', openAgua(''));
         else if (P.tight) add('Agua', 'rev', `La bomba alcanza justo en el uso de todos los días: sobran ${n1(r2(P.hAv) - r2(P.req), 2)} m de presión.`,
-          'Con tan poco resto, una flor de ducha más exigente o un filtro sucio ya se notan.', 'Verificar con la curva de la bomba que se compre.', 'Ver en Sanitaria', openAgua(''));
+          'Con tan poco resto, una flor de ducha más exigente o un filtro sucio ya se notan.', 'Verificar con la curva de la bomba que se elija.', 'Ver en Sanitaria', openAgua(''));
         if (!P.okNorm) add('Agua', 'rev',
           `Con el caudal que pide la norma (${n0(P.qNorm * 60)} L/min) hacen falta ${n1(P.reqN)} m de presión y la bomba ${P.hN > 0 ? `da ${n1(P.hN)} m` : 'no llega a ese caudal'}.`,
           'La norma supone varios artefactos abiertos a la vez; es lo que revisa quien firma la instalación.', 'Para cumplir: impulsión de mayor diámetro y una bomba más grande; lo define el sanitarista.',
@@ -155,7 +163,7 @@
           `El termotanque de ${AG.heater.nominalL} L rinde ${AG.heater.v40L} L de agua tibia: unos ${n0(W.showerMin)} min de ducha, o ${n0(W.showerMinEach)} min cada una si se usan ${W.showers} a la vez. Después tarda ${AG.heater.firstMin} min para otra ducha y ${hm(W.heatMin)} en recuperarse entero.`,
           'Si se termina el agua caliente hay que esperar: con visitas o duchas seguidas se nota.', 'Ver con el instalador si conviene un termotanque de más litros o más potencia, o escalonar las duchas.',
           'Ver en Sanitaria', openAgua('lavadero'));
-        if (!AG.heaterFits) add('Agua caliente', 'ya', `El termotanque presupuestado (${n1(AG.heater.w, 2)} × ${n1(AG.heater.d, 2)} × ${n1(AG.heater.h, 2)} m) no entra en el módulo técnico dibujado.`,
+        if (!AG.heaterFits) add('Agua caliente', 'ya', `El termotanque que propone el instalador (${n1(AG.heater.w, 2)} × ${n1(AG.heater.d, 2)} × ${n1(AG.heater.h, 2)} m) no entra en el módulo técnico dibujado.`,
           'Si no entra, cambia el mueble o cambia el lugar del equipo.', 'Revisar medidas con el instalador y el carpintero.', 'Ver en Sanitaria', openAgua('lavadero'));
         if (AG.rad && AG.rad.maxDp > LIM.loopKpa) add('Calefacción', 'rev', `Un circuito de la losa pierde ${n1(AG.rad.maxDp)} kPa, más de los ${LIM.loopKpa} kPa que se toman como tope.`,
           'Un circuito muy largo no recibe el caudal que necesita y ese ambiente calienta menos.', 'Partir ese circuito en dos.', 'Ver en Sanitaria', openAgua(''));
@@ -180,9 +188,9 @@
           'Es energía que los paneles podrían dar y el inversor recorta porque no tiene a dónde mandarla.',
           'Considerar el trámite de Usuario-Generador con medidor bidireccional, o llevar consumos al mediodía (termotanque, lavarropas, lavavajillas).', 'Ver en Solar', openSolar);
         add('Energía solar', 'dato', `Los paneles cubren el ${n1(100 * SO.cover, 0)} % del consumo del año; los otros ${n0(SO.I)} kWh se toman de la red.`,
-          'Da la medida de cuánto baja lo que se le compra a la distribuidora.', 'Comparar con 8, 9 o 10 paneles en el panel Solar.', 'Ver en Solar', openSolar);
+          'Da la medida de cuánta energía se sigue tomando de la red cada año.', 'Comparar con 8, 9 o 10 paneles en el panel Solar.', 'Ver en Solar', openSolar);
         if (SO.stale) add('Energía solar', 'rev', `Las tablas solares de esta opción están ${SO.staleTxt}.`,
-          'Los números del año no reflejan todavía la caldera y el termotanque del presupuesto.', 'Tomarlos como orden de magnitud hasta que se recalcule el modelo horario.', 'Ver en Solar', openSolar);
+          'Los números del año no reflejan todavía la caldera y el termotanque que propone el instalador.', 'Tomarlos como orden de magnitud hasta que se recalcule el modelo horario.', 'Ver en Solar', openSolar);
       });
 
       // ---- Puertas: what each leaf meets on its way to 90° (29b-doors.js), with the walls and furniture as modelled ----
@@ -210,18 +218,25 @@
           'Ver los barridos', () => { if (!$('doorSweeps').checked) $('doorSweeps').click(); });
       });
 
-      // ---- Seguridad: the proposal's cameras, sensors and panel (33h-seguridad.js). segPlan is declared after this file,
-      // with var: while the page loads it is still undefined, the layer is skipped and 33h refreshes the list once built ----
+      // ---- Seguridad: the proposal's cameras, sensors and panel (33h-seguridad.js), with the cameras of its current choice
+      // (outside, inside or both). segPlan is declared after this file, with var: while the page loads it is still
+      // undefined, the layer is skipped and the 'casa:seg-change' 33h fires once built refreshes the list ----
       layer('Seguridad', () => {
         if (!segPlan) return;
         const SG = segPlan.facts(), openSeg = id => () => segPlan.open(id), S = 'Seguridad';
+        const from = SG.ext && SG.int ? ' ni desde afuera ni desde adentro' : SG.ext ? ' desde afuera' : ' desde adentro';
         const doors = SG.openings.filter(o => o.door && !o.cams.length), wins = SG.openings.filter(o => !o.door && !o.cams.length);
         if (doors.length) add(S, 'rev',
-          `${join(doors.map(o => o.label))}: ${doors.length > 1 ? 'son puertas exteriores que ninguna cámara de la propuesta ve' : 'es una puerta exterior que ninguna cámara de la propuesta ve'} desde afuera.`,
+          `${join(doors.map(o => o.label))}: ${doors.length > 1 ? 'son puertas exteriores que ninguna cámara de la propuesta ve' : 'es una puerta exterior que ninguna cámara de la propuesta ve'}${from}.`,
           'Por las puertas se entra y se sale: sin cámara no queda imagen de quién lo hizo, aunque la alarma avise.',
           'Considerar girar o sumar una cámara que la vea, o aceptar que la vigila solo su contacto magnético.',
           'Ver en Seguridad', openSeg(doors[0].id));
-        if (SG.blind.length || wins.length) {
+        if (!SG.ext) add(S, 'dato',
+          `Sin cámaras exteriores (elegido «Solo interiores»): ninguna cámara ve la franja a 1 m alrededor de la casa (${n0(SG.ringM)} m)${wins.length ? ` ni ${wins.length > 1 ? `${wins.length} ventanas exteriores` : 'una ventana exterior'} (${join(wins.map(o => o.label))})` : ''}.`,
+          'Las cámaras interiores graban a quien ya entró; de quien se acerca o fuerza una abertura no queda imagen, aunque la alarma avise al abrirla o romper el vidrio.',
+          'Si se quiere imagen de afuera, elegir «Ambas» o «Solo exteriores» en Seguridad.',
+          'Ver en Seguridad', openSeg());
+        else if (SG.blind.length || wins.length) {
           const tot = SG.blind.reduce((s, b) => s + b.len, 0), big = SG.blind[0], low = SG.cover.det < LIM.segCover;
           add(S, low ? 'rev' : 'dato',
             `Las cámaras ven el ${n1(SG.cover.det, 0)} % de una franja a 1 m alrededor de la casa (${n0(SG.ringM)} m)${low ? `, menos del ${LIM.segCover} % que este visor toma como meta (criterio propio, no una norma)` : ''}.`
@@ -231,12 +246,13 @@
             'Mirar los tramos en rojo del plano: a veces alcanza con girar una cámara; si no, sumar una. Árboles, autos y muebles, que el cálculo no cuenta, pueden tapar más.',
             'Ver en Seguridad', openSeg());
         }
-        const P = SG.poe;
-        if (P.switchPorts && P.need > P.switchPorts) add(S, 'rev',
-          `Las ${P.cams} cámaras${P.other.length ? `, más ${join(P.other)} (plano de Red),` : ''} piden ${P.need} puertos PoE, y el switch del rack tiene ${P.switchPorts}.`,
-          'Una cámara sin puerto PoE necesita su propia fuente y un enchufe al lado.',
-          'Considerar un grabador (NVR) con puertos PoE propios para las cámaras, o un switch con más puertos. Con las fichas de las cámaras, verificar también la potencia PoE total.',
-          'Ver en Seguridad', openSeg('seg_central'));
+        const R = SG.rack;
+        if (!R.ok) add(S, 'rev',
+          `Red y Seguridad, bocas y puertos: con ${R.cams} cámaras llegan ${R.jacks} cables Cat6A al rack y hay ${R.poePorts} equipos PoE (cámaras, AP y videoportero) que piden hasta ${n0(R.poeW)} W. `
+            + `Lo previsto, un switch de ${R.have.sw} puertos PoE+ y un patch panel de ${R.have.patch}, no alcanza: con ${R.spare} libres de reserva hacen falta un patch panel de ${R.patch} bocas y un switch de ${R.sw} puertos con ${R.poeNeed} PoE o más.`,
+          'Un cable sin boca en el patch panel queda suelto, y una cámara sin puerto PoE necesita su propia fuente y un enchufe al lado.',
+          'Elegir el switch y el patch panel con esta cuenta, o un grabador (NVR) con puertos PoE propios para las cámaras. Con las fichas de los equipos, confirmar la potencia PoE total.',
+          'Ver en Red / Wi-Fi', openRed);
         const B = SG.backup;
         add(S, B.ups ? 'dato' : 'rev',
           `Con un corte de luz la central de alarma sigue ~${n0(B.hours)} h con su batería (cálculo con consumos y batería supuestos), pero las cámaras, el grabador y el switch dependen de la UPS del rack, cuya capacidad no está definida${B.tcc ? '; el Tablero de Cargas Críticas del plano eléctrico también es una propuesta sin definir' : ''}.`,
@@ -244,10 +260,15 @@
           'Elegir la UPS sumando el consumo del grabador, el switch y las cámaras según sus fichas, o llevarlos a la salida de respaldo del inversor si se arma ese tablero.',
           'Ver en Seguridad', openSeg('seg_central'));
         if (SG.privacy.length) add(S, 'dato',
-          `${join(SG.privacy.map(c => c.code))} ${SG.privacy.length > 1 ? 'ven' : 've'} más allá del límite del lote (la calle o un lote vecino); en el plano su cobertura se corta en ese límite.`,
+          `${SG.privacyTxt[0].toUpperCase()}${SG.privacyTxt.slice(1)}. En el plano su cobertura se corta en ese límite.`,
           'Grabar la propiedad vecina o la vía pública más de lo que permiten las normas locales puede traer reclamos.',
           'Al instalarlas, configurar máscaras de privacidad en cada cámara o en el grabador y ajustar su ángulo.',
           'Ver en Seguridad', openSeg(SG.privacy[0].id));
+        if (SG.int) add(S, 'dato',
+          `Las ${SG.inCams} cámaras interiores (propuesta) ven del piso ${join(SG.inRooms.map(r => `${r.name} (${n0(r.pct)} %)`))}, con las puertas cerradas; ninguna está en dormitorios, baños, vestidor ni oficinas.`,
+          'Graban la vida diaria de la casa: a quienes viven, trabajan o la visitan.',
+          'Avisarles que están y, si el equipo lo permite, que graben solo con la alarma armada. Con una puerta abierta, revisar que no se vea hacia adentro de otro ambiente.',
+          'Ver en Seguridad', openSeg(SG.inIds[0]));
       });
 
       // Grouped by area in the order the areas first appear; inside an area, the most urgent first
@@ -304,6 +325,7 @@
     $('reset').addEventListener('click', () => setActive(false));
     // A change in any panel (panels count, EPS, access point, reserve option...) moves the list: recount once things settle
     let timer = 0;
+    addEventListener('casa:seg-change', refresh);   // the camera choice in Seguridad (33h): also once when it is built
     for (const type of ['change', 'click']) document.addEventListener(type, e => {
       if (!e.target.closest || !e.target.closest('#hvacHud, #elecHud, #redHud, #aguaHud, #solarHud')) return;
       clearTimeout(timer);

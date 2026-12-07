@@ -504,8 +504,8 @@
     font-size: 11.5px; font-weight: 550; color: #1c2a33; cursor: pointer;
   }
   .eh-layer label input { width: 14px; height: 14px; margin: 0; accent-color: #1e5c7a; flex: none; }
-  .eh-swatch {
-    width: 11px; height: 11px; border-radius: 3px; flex: none;
+  .eh-swatch {                                   /* inline-block: also a colour square inside running text (#segLegend) */
+    display: inline-block; vertical-align: -1px; width: 11px; height: 11px; border-radius: 3px; flex: none;
     border: 1px solid rgb(0 0 0 / .22); box-shadow: inset 0 1px 0 rgb(255 255 255 / .35);
   }
   .eh-cnt {
@@ -886,8 +886,8 @@
   @media (max-width: 720px) {
     #panel { width: calc(100vw - 24px); max-height: 62dvh; }
     /* the buttons outgrow a phone: the dock scrolls sideways (no bar; swipe, or Tab brings a button into view) */
-    #actionDock { bottom: 10px; padding: 5px 6px; gap: 4px; }
-    #actionDock button { padding: 6px 9px; font-size: 11px; }
+    #actionDock { bottom: 8px; padding: 2px 4px; gap: 4px; }   /* top 54 px up: under #navBadge (58) and the sheets (62) */
+    #actionDock button { min-height: 40px; padding: 0 10px; font-size: 11px; }   /* a finger-sized target */
     #navBadge { bottom: 58px; font-size: 11px; left: 0; right: 0; margin-inline: auto; width: fit-content; transform: none; white-space: normal; text-align: center; border-radius: 14px; }
     :is(#hvacHud, #elecHud, #redHud, #aguaHud, #solarHud, #segHud, #recsHud) { top: auto; bottom: 62px; width: calc(100vw - 24px); max-height: 48dvh; }
     #recsHud { max-height: 62dvh; }                /* a list to read, with no plan behind it to keep in view */

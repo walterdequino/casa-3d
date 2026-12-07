@@ -156,6 +156,22 @@ SANITIZE = [
     ("re?", r"ESTIMATED \(REHAU\)", "ESTIMATED"),
     ("re?", r"\(Isover(\s*//\s*)Rolac Plata, EPD S-P-\d+\)", r"(manufacturer\1EPD)"),
     ("re?", r"(?i)\s*\b(?:tipo )?rotoplas\b", ""),             # plan text painted on the floor: "Tanque de Agua Tipo …"
+    ("re?", r"(?i)\bacqua system\b", "manufacturer"),
+    ("re?", r"(?i)\bpresscontrol\b", "control de presión"),
+    ("re?", r" \(tipo Rowa Tango\)", ""),
+    ("re?", r"(?i)\browa\b(?: tango)?", "presurizadora"),
+    ("re?", r" \(tipo CHIKO\)", ""),
+    ("re?", r" ?\bCHNT/Eastron\b", ""),
+    ("re?", r"(?i)\b(?:chnt|chint|eastron)\b", "medidor"),
+    ("re?", r" Dolby Atmos\b", ""),
+    ("re?", r"(?i)\bdolby\b(?: atmos)?", ""),
+    ("re?", r"\b(w?)[Pp]s5(G|Unit|BlueLed|CoreMat|WhiteMat)\b", r"\1Game\2"),   # variable names of the games console
+    ("re?", r"its brochure FOLLETO-CALDERA-ELECTRICA-ADVANCE\.pdf", "its brochure"),
+    ("re?", r"Detroit/Los Angeles ", ""),                          # the car's wheel and badge names
+    ("re?", r"(?i)\blion\b ?", ""),
+    ("re?", r"Dominguez, Kleissl & Luvall 2011, Solar Energy 85: 2244-2255", "a published field study"),
+    ("re?", r" por CiDi\b", ""),                                   # the province's online service
+    ("re?", r"en el área AySA", "en algunas áreas de servicio"),     # a utility
     ("re?", r" \(Reglamento de Comercialización[^()]*\)", " (según su reglamento de suministro)"),
     ("re?", r"(?i)\breglamento de comercialización\b(?: §[\d.]+)?", "reglamento de la distribuidora"),
     # the owner's purchase status and internal to-do notes: the demo shows "equipo previsto" and plain assumptions
@@ -197,7 +213,9 @@ FORBIDDEN = [r"walter", r"daniela", r"\bdani\b", r"dequino", r"marcsuar", r"abes
              r"\bdeye\b", r"SG0\dLP", r"\bjinko", r"JKM\d", r"\bariston\b", r"\bvelis\b", r"\bflowing\b", r"\bpedrollo\b",
              r"\bPKm\b", r"\basua\b", r"\bdimar\b", r"grundfos", r"awaduct", r"luz ?desing", r"LDV\d", r"\balisio\b",
              r"\bLG C4\b", r"\bapple\b", r"playstation", r"\bPS5\b", r"dualsense",
-             r"\bclimalit\b", r"\bvasa\b", r"\brehau\b", r"\btecnoperfiles\b", r"\bisover\b", r"saint-gobain", r"rotoplas",
+             r"\bclimalit\b", r"\bvasa\b", r"\brehau\b", r"\btecnoperfiles\b", r"\bisover\b", r"saint-gobain", r"rotoplas", r"\bacqua\b",
+             r"presscontrol", r"\browa\b", r"\bchiko\b", r"\bchnt\b", r"\bchint\b", r"eastron", r"\bdolby\b", r"folleto-caldera",
+             r"\bdetroit\b", r"los angeles", r"\blion\b", r"kleissl", r"luvall", r"\bcidi\b", r"\baysa\b",
              # internal notes, purchase status, the utility's rulebook, absolute altitude in the plan data
              r"presupuest", r"nada comprad", r"nothing bought", r"de recalcular", r"supuesto anterior", r"\.stale\b",
              r"reglamento de comercializaci", r'"datum"', r'"floor":\s*-?[1-9]', r"(?<![\d.,])6[78]\d[.,]\d+ ?m\b"]

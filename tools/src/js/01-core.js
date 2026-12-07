@@ -109,7 +109,7 @@
 
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   } catch (e) {
     document.body.classList.add('no-gl');         // styles.css hides the menu, the dock and the compass: nothing would answer
     $('error').hidden = false;

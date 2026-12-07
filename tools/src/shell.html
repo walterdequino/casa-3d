@@ -400,7 +400,7 @@
     <option value="exterior">Exterior (pilar, tablero solar, bomba, luces)</option>
   </select>
 
-  <div class="eh-sec"><span>Capas del plano</span><span id="elecTotalBadge">— bocas</span></div>
+  <div class="eh-sec"><span>Capas del plano</span><span id="elecTotalBadge">— puntos</span></div>
   <div class="eh-layers" id="elecLayerList">
     <div class="eh-layer">
       <label><input type="checkbox" data-elayer="tablero" checked><span class="eh-swatch" style="background:#e11d48"></span> Tableros (TP · TS · TCC · pilar)</label>
@@ -423,7 +423,7 @@
       <span class="eh-cnt" id="ec_llave">0</span>
     </div>
     <div class="eh-layer">
-      <label><input type="checkbox" data-elayer="luz" checked><span class="eh-swatch" style="background:#ca8a04"></span> Bocas de iluminación (luminarias)</label>
+      <label><input type="checkbox" data-elayer="luz" checked><span class="eh-swatch" style="background:#ca8a04"></span> Bocas de iluminación (rótulo: su circuito)</label>
       <span class="eh-cnt" id="ec_luz">0</span>
     </div>
     <div class="eh-layer">
@@ -442,7 +442,7 @@
   </details>
 
   <div class="eh-foot">
-    <strong>Clic</strong> en cualquier símbolo del plano para ver ficha técnica (altura NPT, circuito, amperaje y uso). Las bocas de iluminación salen de las luminarias del modelo 3D. Norte, Sur, Este y Oeste son los del plano: su Norte apunta al NE real (42°).
+    <strong>Clic</strong> en cualquier símbolo del plano para ver ficha técnica (altura NPT, circuito, amperaje y uso). Las bocas de iluminación salen de las luminarias del modelo 3D y llevan el número de su circuito. Norte, Sur, Este y Oeste son los del plano: su Norte apunta al NE real (42°).
   </div>
 </aside>
 
@@ -469,19 +469,22 @@
     <option value="dormitorio">Dormitorio Principal</option>
     <option value="comedor">Comedor (AP2 PoE)</option>
     <option value="estar">Estar / Living (TV y portero)</option>
-    <option value="cochera">Cochera Doble (cámara)</option>
     <option value="exterior">Exterior (caja de fibra en la L.M.)</option>
   </select>
 
   <div class="eh-sec"><span>Capas del plano</span><span id="redTotalBadge">— puntos</span></div>
   <div class="eh-layers">
     <div class="eh-layer">
-      <label><input type="checkbox" data-elayer="net" checked><span class="eh-swatch" style="background:#9333ea"></span> Bocas Cat6A · rack · AP · cámaras</label>
+      <label><input type="checkbox" data-elayer="net" checked><span class="eh-swatch" style="background:#9333ea"></span> Bocas Cat6A · rack · AP · videoportero</label>
       <span class="eh-cnt" id="rc_net">0</span>
     </div>
     <div class="eh-layer">
       <label><input type="checkbox" data-elayer="cables" checked><span class="eh-swatch" style="background:#7c3aed"></span> Cañerías Cat6A</label>
       <span class="eh-cnt" id="rc_cables">0</span>
+    </div>
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="camaras" checked><span class="eh-swatch" style="background:#be123c"></span> Cat6A de las cámaras (Seguridad)</label>
+      <span class="eh-cnt" id="rc_camaras">0</span>
     </div>
     <div class="eh-layer">
       <label><input type="checkbox" data-elayer="fibra" checked><span class="eh-swatch" style="background:#f59e0b"></span> Bajada de fibra (L.M. → rack)</label>
@@ -492,6 +495,7 @@
       <span class="eh-cnt">5 GHz</span>
     </div>
   </div>
+  <p class="hud-note" id="redRack"></p>
 
   <div class="eh-wifi">
     <label>
@@ -508,7 +512,7 @@
   </div>
 </aside>
 
-<aside id="aguaHud" data-aviso="" hidden role="region" aria-label="Plano sanitario: agua fría y caliente, cisterna, cloaca, ventilaciones y pluvial">
+<aside id="aguaHud" data-aviso="" hidden role="region" aria-label="Plano sanitario: agua fría y caliente, cisterna, cloaca con sus caños de venteo y pluvial">
   <div class="eh-head">
     <div>
       <h3>💧 Instalación Sanitaria</h3>
@@ -628,6 +632,11 @@
   <select id="segRoomFilter" class="eh-filter" aria-label="Filtrar plano de seguridad por ambiente">
     <option value="">🏠 Toda la casa</option>
   </select>
+  <select id="segCamMode" data-keep class="eh-filter" aria-label="Qué cámaras incluir">
+    <option value="ext">📹 Cámaras: solo exteriores</option>
+    <option value="int">📹 Cámaras: solo interiores (propuesta)</option>
+    <option value="both">📹 Cámaras: ambas, exteriores e interiores</option>
+  </select>
 
   <div class="eh-sec"><span>Capas del plano</span><span id="segTotalBadge">— equipos</span></div>
   <div class="eh-layers">
@@ -694,7 +703,7 @@
   </div>
 </aside>
 
-<aside id="recsHud" data-aviso="Recomendaciones: son orientativas y salen de los mismos cálculos estimados de los otros paneles. Sirven para saber qué preguntar; cada punto lo tiene que confirmar un profesional matriculado antes de decidir, comprar o construir." hidden role="region" aria-labelledby="recsTitle">
+<aside id="recsHud" data-aviso="Recomendaciones: son orientativas y salen de los mismos cálculos estimados de los otros paneles. Sirven para saber qué preguntar; cada punto lo tiene que confirmar un profesional matriculado antes de decidir, elegir equipos o construir." hidden role="region" aria-labelledby="recsTitle">
   <div class="eh-head">
     <div>
       <h3 id="recsTitle" tabindex="-1">💡 Recomendaciones</h3>

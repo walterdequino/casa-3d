@@ -384,17 +384,20 @@
   }
 
   // ============================================================================
-  // ELECTRICAL PLAN (power only): TP, TS, TCC (proposal), pilar, circuits C1-C16 + CFV, outlets, split feeds, switches, ceiling boxes
-  // and one lighting outlet per luminaire of the 3D model
+  // ELECTRICAL PLAN (power only): TP, TS, TCC (proposal), pilar, circuits C1a-C18d + CFV, outlets, split feeds, switches, ceiling
+  // boxes and one lighting outlet per luminaire of the 3D model
   // ============================================================================
   const elecPlan = (() => {
     const btn = $('btnElecPlan'), hud = $('elecHud');
 
-    // Circuit directory for the TP panelboard summary table. ph: phase, assigned to balance the three and to keep the
-    // daytime loads on L1, the single-phase solar inverter's phase. va: design demand. General circuits (gen) by
-    // AEA 90364-7-771: IUG 150 VA per outlet × 0,66 (15 outlets assumed), TUG 2.200 VA, TUE 3.300 VA; dedicated loads at
-    // rated power (splits: frigorías × 1,163 / COP 3,3 as in 32-hvac.js; pump input: ESTIMATE). mod: DIN modules when not
-    // a bipolar breaker (2); the boiler and the hob carry a 4P breaker + 4P RCD, the pump and the solar feed a 2P + 2P.
+    // Circuit directory for the TP panelboard summary table. ph: phase, assigned to balance the three (demand with and
+    // without the priority relay, and the phase RCDs) and to keep the daytime loads on L1, the single-phase solar
+    // inverter's phase. va: design demand. General circuits (gen) by AEA 90364-7-771: IUG (luz) at most 15 outlets each
+    // (771.7.6; 770.6.6 a) I in the 2017 edition), 150 VA per outlet × 0,66 (771.9.1) on the outlets counted below, or the
+    // model's LED watts if higher; TUG 2.200 VA, TUE 3.300 VA; dedicated loads at rated power (splits: frigorías × 1,163 /
+    // COP 3,3 as in 32-hvac.js; pump input: ESTIMATE). fix: always-on load counted in full on top of a general circuit
+    // (C16: the network rack and the alarm, set by calc()). mod: DIN modules when not a bipolar breaker (2); the boiler and
+    // the hob carry a 4P breaker + 4P RCD, the pump and the solar feed a 2P + 2P.
     // C14 and C17 take the quoted boiler and water heater (heatEquip() in 32-hvac.js, manufacturer data). Boiler: Ib =
     // P / (√3 · 380 V) per phase. Cable: the first section of BOILER_CABLE whose admissible current (AEA 90364-7-771,
     // embedded conduit, 3 loaded conductors, the same table as the ~25 A of 4 mm²: APPROXIMATE, to be verified) covers the
@@ -403,10 +406,15 @@
     const EQ = heatEquip(), BOILER_A = boilerAmps(EQ.boiler), DHW_A = EQ.dhw.watts / EQ.dhw.volts;
     const BOILER_BRK = [16, 20, 25, 32, 40, 50, 63].find(a => a >= BOILER_A);
     const BOILER_CABLE = [[4, 25], [6, 32], [10, 44], [16, 59]].find(([mm, iz]) => iz > BOILER_BRK && mm >= EQ.boiler.cableMin);
+    const IUG_MAX = 15;
     const CIRCUITS = [
-      { id: 'C1',   ph: 'L2', gen: 1, va: 1485, name: 'Iluminación Privada',      spec: '1,5 mm² · C10A' },
-      { id: 'C2',   ph: 'L2', gen: 1, va: 1485, name: 'Iluminación Social',       spec: '1,5 mm² · C10A' },
-      { id: 'C3',   ph: 'L3', gen: 1, va: 1485, name: 'Ilum. Quincho/Cochera',    spec: '1,5 mm² · C10A' },
+      { id: 'C1a',  ph: 'L2', gen: 1, luz: 1, name: 'Ilum. Dormitorio, Vestidor y Baño Ppal.', spec: '1,5 mm² · C10A' },
+      { id: 'C1b',  ph: 'L2', gen: 1, luz: 1, name: 'Ilum. Pasillo y Baño Servicio', spec: '1,5 mm² · C10A' },
+      { id: 'C1c',  ph: 'L3', gen: 1, luz: 1, name: 'Ilum. Oficinas',           spec: '1,5 mm² · C10A' },
+      { id: 'C2a',  ph: 'L2', gen: 1, luz: 1, name: 'Ilum. Lavadero y Cocina',  spec: '1,5 mm² · C10A' },
+      { id: 'C2b',  ph: 'L2', gen: 1, luz: 1, name: 'Ilum. Comedor y Estar',    spec: '1,5 mm² · C10A' },
+      { id: 'C3a',  ph: 'L1', gen: 1, luz: 1, name: 'Ilum. Quincho',            spec: '1,5 mm² · C10A' },
+      { id: 'C3b',  ph: 'L2', gen: 1, luz: 1, name: 'Ilum. Cochera',            spec: '1,5 mm² · C10A' },
       { id: 'C4',   ph: 'L2', gen: 1, va: 2200, name: 'Tomas Uso Gral Privada',   spec: '2,5 mm² · C16A' },
       { id: 'C5',   ph: 'L3', gen: 1, va: 2200, name: 'Tomas Uso Gral Social',    spec: '2,5 mm² · C16A' },
       { id: 'C6',   ph: 'L1', gen: 1, va: 2200, name: 'Heladera Exclusivo',       spec: '2,5 mm² · C16A' },
@@ -422,39 +430,65 @@
       { id: 'C13',  ph: 'L3', gen: 1, va: 3300, name: 'Tomas Cochera IP55',       spec: '2,5 mm² · C20A' },
       { id: 'C14',  ph: '3F', va: EQ.boiler.kw * 1000, mod: 8, name: `Caldera Eléctrica ${EQ.boiler.kw} kW`, spec: `4×${BOILER_CABLE[0]} mm² · 4P C${BOILER_BRK}A + ID` },
       { id: 'C15',  ph: 'L2', va: 550, mod: 4, name: 'Bomba ½ HP Cisterna',       spec: '2,5 mm² · C10A + ID' },
-      { id: 'C16',  ph: 'L1', gen: 1, va: 2200, name: 'Tomas Oficinas',           spec: '2,5 mm² · C16A' },
+      { id: 'C16',  ph: 'L1', gen: 1, va: 2200, fix: 0, name: 'Tomas Oficinas + rack de red y alarma', spec: '2,5 mm² · C16A' },
       { id: 'C17',  ph: 'L1', va: EQ.dhw.watts, name: `Termotanque Eléctrico ${EQ.dhw.nominalL} L`, spec: '2,5 mm² · C16A' },
+      // Outdoor lighting on circuits of its own, as AEA 90364-7-770 (770.6.6 a)) recommends for outdoor places
+      { id: 'C18a', ph: 'L3', gen: 1, luz: 1, name: 'Ilum. Ext. Frente, Acceso y Rampa', spec: '1,5 mm² · C10A' },
+      { id: 'C18b', ph: 'L3', gen: 1, luz: 1, name: 'Ilum. Ext. Columnas Cochera y Sendero Este', spec: '1,5 mm² · C10A' },
+      { id: 'C18c', ph: 'L2', gen: 1, luz: 1, name: 'Ilum. Ext. Fachadas Este y Norte', spec: '1,5 mm² · C10A' },
+      { id: 'C18d', ph: 'L3', gen: 1, luz: 1, name: 'Ilum. Ext. Fachada Oeste, Deck y Sendero Oeste', spec: '1,5 mm² · C10A' },
       { id: 'CFV',  ph: 'L1', va: 0, mod: 4, name: 'Tablero Solar TS',            spec: '2×6 mm² · 2P C32A + ID' },
     ];
+    const LUZ_CIRCS = CIRCUITS.filter(c => c.luz), C16 = CIRCUITS.find(c => c.id === 'C16');
     // Design current per phase, A at 220 V: general circuits × 0,7 (AEA simultaneity for the top electrification grade),
-    // dedicated loads in full. shed: with the proposed priority relay the boiler waits while the hob draws, so a phase
-    // sees the larger of the two and not their sum.
+    // dedicated and always-on (fix) loads in full. shed: with the proposed priority relay the boiler waits while the hob
+    // draws, so a phase sees the larger of the two and not their sum.
     const IGA = 40;                                       // A: the rating foreseen so far for the IGA and for each phase's RCD; NOT settled
     const demand = shed => ['L1', 'L2', 'L3'].map(p => {
       let gen = 0, ded = 0, hob = 0, boil = 0;
       for (const c of CIRCUITS) {
         if (c.ph !== '3F' && !c.ph.includes(p)) continue;
-        const va = c.va / (c.ph === '3F' ? 3 : c.ph.split('+').length);
+        const n = c.ph === '3F' ? 3 : c.ph.split('+').length, va = c.va / n;
+        ded += (c.fix || 0) / n;
         if (c.id === 'C8') hob = va; else if (c.id === 'C14') boil = va; else if (c.gen) gen += va; else ded += va;
       }
       return (0.7 * gen + ded + (shed ? Math.max(hob, boil) : hob + boil)) / 220;
     });
-    // Through each phase's 2P RCD: that phase's single-phase circuits without an RCD of their own ("+ ID" in spec), same
-    // criterion as demand()
-    const rcdAmps = ['L1', 'L2', 'L3'].map(p => CIRCUITS.filter(c => c.ph === p && !c.spec.includes('+ ID'))
-      .reduce((s, c) => s + (c.gen ? 0.7 : 1) * c.va, 0) / 220);
     const a1 = v => v.toFixed(1).replace('.', ','), range = a => `${Math.round(Math.min(...a))}–${Math.round(Math.max(...a))} A`;
-    const dFree = demand(false), dShed = demand(true);
-    const rcdOver = rcdAmps.map((v, i) => (Math.round(v * 10) / 10 > IGA ? `L${i + 1}` : '')).filter(Boolean);
-    const rcdTxt = `por los diferenciales de fase pasan ${rcdAmps.map(a1).join(' · ')} A (L1 · L2 · L3, demanda de cálculo)`
-      + (rcdOver.length ? `: el de ${IGA} A supuesto queda chico en ${rcdOver.join(' y ')}` : `: entran en ${IGA} A`);
-    const igaTxt = Math.max(...dShed) > IGA
-      ? `a definir por el instalador: la demanda de cálculo da ${range(dFree)} por fase (${range(dShed)} con relé de prioridad) y supera los ${IGA} A / 4×10 mm² supuestos (sin definir)`
-      : `${IGA} A / 4×10 mm² supuestos, sin definir (demanda de cálculo ${range(dShed)} por fase con relé de prioridad), a confirmar por el instalador`;
+    // Always-on loads of C16 (the UPS outlet of the rack, of2_ups, where the alarm panel also plugs in), W ≈ VA: ONT,
+    // router, switch and recorder without PoE (RACK_W, ASSUMED until there are datasheets), the PoE of the network plan's
+    // devices (AP, door camera), and the security plan's camera PoE and alarm. redPlan and segPlan (33d, 33h) are
+    // evaluated after this file and may lack these fields: read lazily, 0 when missing.
+    const RACK_W = 60;
+    const segLoad = () => {
+      let f = {}, net = 0;
+      try {
+        net = ((typeof redPlan !== 'undefined' && redPlan && redPlan.points) || []).reduce((s, p) => s + (+p.poeW || 0), 0);
+        f = (typeof segPlan !== 'undefined' && segPlan && segPlan.facts && segPlan.facts()) || {};
+      } catch (e) { /* still building */ }
+      return { net, poe: +f.poeW || 0, alarm: +f.alarmW || 0, cams: Array.isArray(f.cams) ? f.cams.length : +f.cams || 0 };
+    };
+    // Phase demand, the phase RCDs (that phase's single-phase circuits without an RCD of their own, "+ ID" in spec, same
+    // criterion as demand()) and the texts quoting them; calc() reruns when the security plan changes
+    let seg, dFree, dShed, rcdAmps, rcdTxt, igaTxt;
+    function calc() {
+      seg = segLoad();
+      C16.fix = RACK_W + seg.net + seg.poe + seg.alarm;
+      dFree = demand(false); dShed = demand(true);
+      rcdAmps = ['L1', 'L2', 'L3'].map(p => CIRCUITS.filter(c => c.ph === p && !c.spec.includes('+ ID'))
+        .reduce((s, c) => s + (c.gen ? 0.7 : 1) * c.va + (c.fix || 0), 0) / 220);
+      const rcdOver = rcdAmps.map((v, i) => (Math.round(v * 10) / 10 > IGA ? `L${i + 1}` : '')).filter(Boolean);
+      rcdTxt = `por los diferenciales de fase pasan ${rcdAmps.map(a1).join(' · ')} A (L1 · L2 · L3, demanda de cálculo)`
+        + (rcdOver.length ? `: el de ${IGA} A supuesto queda chico en ${rcdOver.join(', ').replace(/, (L\d)$/, ' y $1')}` : `: entran en ${IGA} A`);
+      igaTxt = Math.max(...dShed) > IGA
+        ? `a definir por el instalador: la demanda de cálculo da ${range(dFree)} por fase (${range(dShed)} con relé de prioridad) y supera los ${IGA} A / 4×10 mm² supuestos (sin definir)`
+        : `${IGA} A / 4×10 mm² supuestos, sin definir (demanda de cálculo ${range(dShed)} por fase con relé de prioridad), a confirmar por el instalador`;
+    }
     // Board size: IGA 4P (4) + SPD 3F+N (4) + one 2P RCD per phase (6) + priority relay and its contactor (3) + the
-    // circuits, plus 20 % spare (AEA), rounded up to a standard enclosure
-    const TP_USED = 17 + CIRCUITS.reduce((s, c) => s + (c.mod || 2), 0);
-    const TP_MODS = [36, 48, 54, 72, 96, 120, 144].find(m => m >= 1.2 * TP_USED);
+    // circuits, with at least 20 % of the enclosure free (AEA 90364-7-770, 770.16.4), rounded up to a standard enclosure.
+    // TP_PREV: the enclosure that was enough with 3 lighting circuits.
+    const TP_USED = 17 + CIRCUITS.reduce((s, c) => s + (c.mod || 2), 0), TP_PREV = 96;
+    const TP_MODS = [36, 48, 54, 72, 96, 120, 144].find(m => m >= TP_USED / 0.8);
 
     // ---- Electrical inventory (power) ----
     // Coordinates verified against ROOM_BOUNDS, D.openings & 3D furniture in tools/src/js/.
@@ -463,11 +497,11 @@
     const ELEC_POINTS = [
       // === TABLERO PRINCIPAL (TP) ===
       {
-        id: 'tp_main', room: 'lavadero', cat: 'tablero', code: 'TP', circ: 'C1',
+        id: 'tp_main', room: 'lavadero', cat: 'tablero', code: 'TP', circ: 'TP',
         x: 12.26, z: 19.02, y: 1.55, face: 'west', dx: -0.22, dz: -0.05, size: 0.56,
         box: [0.55, 0.80, 0.14],
         title: `Tablero Principal (TP) · ${TP_MODS} Módulos DIN`,
-        spec: `IGA 4P (trifásico 3×380/220 V) y acometida: ${igaTxt} · 3× ID 2P 30mA Clase A (uno por fase), calibre a definir por el instalador: ${rcdTxt} · además ID 4P ${BOILER_BRK >= 40 ? 63 : 40}A/30mA caldera + ID 4P 25A/30mA anafe + ID 2P 25A/30mA bomba + ID 2P 40A/30mA solar · SPD Tipo 2 · ${CIRCUITS.length} circuitos (térmicas bipolares; tetrapolares en caldera y anafe) · relé de prioridad caldera/anafe (propuesta) · ${TP_USED} módulos ocupados + 20 % de reserva · PAT < 5 Ω`,
+        get spec() { return `IGA 4P (trifásico 3×380/220 V) y acometida: ${igaTxt} · 3× ID 2P 30mA Clase A (uno por fase), calibre a definir por el instalador: ${rcdTxt} · además ID 4P ${BOILER_BRK >= 40 ? 63 : 40}A/30mA caldera + ID 4P 25A/30mA anafe + ID 2P 25A/30mA bomba + ID 2P 40A/30mA solar · SPD Tipo 2 · ${CIRCUITS.length} circuitos, ${LUZ_CIRCS.length} de ellos de iluminación (térmicas bipolares; tetrapolares en caldera y anafe) · relé de prioridad caldera/anafe (propuesta) · ${TP_USED} módulos ocupados + al menos 20 % de reserva (AEA 770.16.4) = gabinete de ${TP_MODS} módulos${TP_MODS > TP_PREV ? `: no entra en uno de ${TP_PREV}, el que alcanzaba con 3 circuitos de iluminación (o se pasa la iluminación a un tablero seccional: lo define el instalador)` : ''} · PAT < 5 Ω`; },
         use: 'Centro de distribución en muro Este de Lavadero (eje geométrico de cargas: Cocina, Oficinas, Dormitorio, Living y Cochera, oculto de zona social).'
       },
 
@@ -506,7 +540,7 @@
         x: 4.74, z: 33.52, y: groundAt(4.74, 33.52) + 1.30, face: 'south', dx: 0, dz: 0.40, size: 0.56,
         box: [0.40, 0.55, 0.20],
         title: 'Pilar de Luz EPEC · Medidor Trifásico + Tablero de Acometida',
-        spec: `Caja de medidor trifásico 3×380/220 V + caja de toma + IGA 4P + jabalina · acometida subterránea (≈ 25 m, estimado) hasta el TP del Lavadero · calibre del IGA y sección de la acometida: ${igaTxt}`,
+        get spec() { return `Caja de medidor trifásico 3×380/220 V + caja de toma + IGA 4P + jabalina · acometida subterránea (≈ 25 m, estimado) hasta el TP del Lavadero · calibre del IGA y sección de la acometida: ${igaTxt}`; },
         use: 'Trifásico porque la caldera eléctrica supera los 5 kW que EPEC da en monofásico (Reglamento de Comercialización §1.3) · verificar que el pilar ya construido admita el medidor trifásico · sin medidor bidireccional: el inversor solar trabaja con inyección cero.'
       },
 
@@ -558,10 +592,10 @@
         use: 'Alimentación superior oculta para Split Inverter 3500 fg sobre puerta P3 (cañería a azotea).'
       },
       {
-        id: 'of1_sw', room: 'oficina1', cat: 'llave', code: 'L2', circ: 'C1',
+        id: 'of1_sw', room: 'oficina1', cat: 'llave', code: 'L2', circ: 'C1c',
         x: 13.60, z: 14.48, y: 1.15, face: 'east', dx: 0.24, dz: -0.05,
         title: 'Llave 2 Puntos Ingreso Oficina Daniela (junto a P3)',
-        spec: 'Circuito C1 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C1c · 1,5 mm² · +1,15 m NPT',
         use: 'Colgante lineal sobre escritorio + 2 spots trimless de cielorraso.'
       },
 
@@ -616,10 +650,10 @@
         use: 'Unidad interior Split Grafito 3500 fg a +2,20..2,49 m (condensadora en azotea).'
       },
       {
-        id: 'of2_sw', room: 'oficina2', cat: 'llave', code: 'L2', circ: 'C1',
+        id: 'of2_sw', room: 'oficina2', cat: 'llave', code: 'L2', circ: 'C1c',
         x: 13.59, z: 17.66, y: 1.15, face: 'east', dx: 0.24, dz: -0.05,
         title: 'Llave 2 Puntos Ingreso Oficina Walter (junto a P3)',
-        spec: 'Circuito C1 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C1c · 1,5 mm² · +1,15 m NPT',
         use: 'Colgante lineal Up/Down UGR<19 + spots techo + LED indirecto TV/estantería.'
       },
 
@@ -660,17 +694,17 @@
         use: 'Alimentación Split 3500 fg ultra silencioso (+2,18..2,48 m · condensadora en azotea).'
       },
       {
-        id: 'dor_sw_s', room: 'dormitorio', cat: 'llave', code: 'L3', circ: 'C1',
+        id: 'dor_sw_s', room: 'dormitorio', cat: 'llave', code: 'L3', circ: 'C1a',
         x: 13.34, z: 12.42, y: 1.15, face: 'north', dx: 0.02, dz: -0.26,
         title: 'Llave 3 Puntos Ingreso Dormitorio (junto a P2 Pasillo)',
-        spec: 'Circuito C1 · 1,5 mm² · Combinada con ambas cabeceras',
+        spec: 'Circuito C1a · 1,5 mm² · Combinada con ambas cabeceras',
         use: 'Colgante doble aro LED + veladores + tira LED respaldo/cortinero.'
       },
       {
-        id: 'dor_sw_n', room: 'dormitorio', cat: 'llave', code: 'L1', circ: 'C1',
+        id: 'dor_sw_n', room: 'dormitorio', cat: 'llave', code: 'L1', circ: 'C1a',
         x: 13.26, z: 8.49, y: 1.15, face: 'south', dx: -0.02, dz: 0.26,
         title: 'Llave Acceso Vestidor (junto a P2 Norte)',
-        spec: 'Circuito C1 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C1a · 1,5 mm² · +1,15 m NPT',
         use: 'Prendido rápido de luz general del Vestidor al ingresar.'
       },
 
@@ -683,10 +717,10 @@
         use: 'Plancha a vapor vertical, aspiradora o cargador junto a banqueta.'
       },
       {
-        id: 'ves_sw', room: 'vestidor', cat: 'llave', code: 'L2', circ: 'C1',
+        id: 'ves_sw', room: 'vestidor', cat: 'llave', code: 'L2', circ: 'C1a',
         x: 15.13, z: 7.82, y: 1.15, face: 'west', dx: -0.24, dz: 0.02,
         title: 'Llave 2 Puntos Vestidor (junto a P2 Baño)',
-        spec: 'Circuito C1 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C1a · 1,5 mm² · +1,15 m NPT',
         use: 'Spots CRI 95 pasillo + tiras LED interiores placares y espejo.'
       },
 
@@ -699,17 +733,17 @@
         use: 'Secador de pelo, planchita o cepillo eléctrico junto a vanitory Este (>60 cm de ducha).'
       },
       {
-        id: 'bp_led', room: 'bano_ppal', cat: 'toma10', code: 'LED', circ: 'C1',
+        id: 'bp_led', room: 'bano_ppal', cat: 'toma10', code: 'LED', circ: 'C1a',
         x: 17.67, z: 7.36, y: 1.65, face: 'west', dx: -0.26, dz: -0.04,
         title: 'Caja Oculta Espejo LED IP44 (Baño Principal)',
-        spec: 'Circuito C1 · 1,5 mm² · Punto oculto tras espejo + driver bajo vanitory',
+        spec: 'Circuito C1a · 1,5 mm² · Punto oculto tras espejo + driver bajo vanitory',
         use: 'Alimentación 220V/12V para espejo retroiluminado LED y desempañador.'
       },
       {
-        id: 'bp_sw', room: 'bano_ppal', cat: 'llave', code: 'L2', circ: 'C1',
+        id: 'bp_sw', room: 'bano_ppal', cat: 'llave', code: 'L2', circ: 'C1a',
         x: 15.34, z: 7.82, y: 1.15, face: 'east', dx: 0.24, dz: 0.04,
         title: 'Llave 2 Puntos Ingreso Baño Principal (junto a P2)',
-        spec: 'Circuito C1 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C1a · 1,5 mm² · +1,15 m NPT',
         use: 'Spots techo IP44 + espejo LED / LED bajo vanitory.'
       },
 
@@ -722,17 +756,17 @@
         use: 'Secador de pelo / afeitadora junto a vanitory Norte.'
       },
       {
-        id: 'bs_led', room: 'bano_serv', cat: 'toma10', code: 'LED', circ: 'C1',
+        id: 'bs_led', room: 'bano_serv', cat: 'toma10', code: 'LED', circ: 'C1b',
         x: 13.95, z: 18.95, y: 1.68, face: 'south', dx: 0.04, dz: 0.14,
         title: 'Caja Oculta Espejo Circular LED (Baño Servicio)',
-        spec: 'Circuito C1 · 1,5 mm² · Punto oculto tras espejo Ø 70 cm',
+        spec: 'Circuito C1b · 1,5 mm² · Punto oculto tras espejo Ø 70 cm',
         use: 'Retroiluminación LED cálida del espejo circular y tira inferior vanitory.'
       },
       {
-        id: 'bs_sw', room: 'bano_serv', cat: 'llave', code: 'L2', circ: 'C1',
+        id: 'bs_sw', room: 'bano_serv', cat: 'llave', code: 'L2', circ: 'C1b',
         x: 13.58, z: 19.48, y: 1.15, face: 'east', dx: 0.28, dz: 0.02,
         title: 'Llave 2 Puntos Ingreso Baño Servicio (junto a P2)',
-        spec: 'Circuito C1 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C1b · 1,5 mm² · +1,15 m NPT',
         use: 'Spots techo IP44 + espejo LED.'
       },
 
@@ -745,17 +779,17 @@
         use: 'Base de aspiradora robot o limpieza a mitad del pasillo de 7,77 m.'
       },
       {
-        id: 'pas_sw_n', room: 'pasillo', cat: 'llave', code: 'L2', circ: 'C1',
+        id: 'pas_sw_n', room: 'pasillo', cat: 'llave', code: 'L2', circ: 'C1b',
         x: 12.44, z: 13.55, y: 1.15, face: 'east', dx: 0.24, dz: 0,
         title: 'Llave Combinada Pasillo Norte',
-        spec: 'Circuito C1 · 1,5 mm² · Combinada 2 vías + balizas',
+        spec: 'Circuito C1b · 1,5 mm² · Combinada 2 vías + balizas',
         use: 'Control de 4 spots trimless y balizas de zócalo desde extremo Dormitorio/Oficina 1.'
       },
       {
-        id: 'pas_sw_s', room: 'pasillo', cat: 'llave', code: 'L2', circ: 'C1',
+        id: 'pas_sw_s', room: 'pasillo', cat: 'llave', code: 'L2', circ: 'C1b',
         x: 13.38, z: 19.35, y: 1.15, face: 'west', dx: -0.24, dz: 0,
         title: 'Llave Combinada Pasillo Sur + Deck Oeste',
-        spec: 'Circuito C1 · 1,5 mm² · Combinada 2 vías + salida Deck PV2',
+        spec: 'Circuito C1b · 1,5 mm² · Combinada 2 vías + salida Deck PV2',
         use: 'Control de pasillo desde acceso Cocina/Comedor (muro sólido Norte de P2 Baño Servicio) y apliques Deck Oeste.'
       },
 
@@ -782,10 +816,10 @@
         use: 'Radiador secarropa slim vertical negro mate en pared Oeste.'
       },
       {
-        id: 'lav_sw', room: 'lavadero', cat: 'llave', code: 'L2', circ: 'C2',
+        id: 'lav_sw', room: 'lavadero', cat: 'llave', code: 'L2', circ: 'C2a',
         x: 12.25, z: 19.39, y: 1.15, face: 'west', dx: -0.24, dz: 0.14,
         title: 'Llave 2 Puntos Ingreso Lavadero (junto a P2)',
-        spec: 'Circuito C2 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C2a · 1,5 mm² · +1,15 m NPT',
         use: 'Plafón/spots techo + tira LED bajo alacena.'
       },
 
@@ -840,10 +874,10 @@
         use: 'Horno eléctrico chico de apoyo (45–50 L · +0,95 m) + microondas común de apoyo (+1,55 m).'
       },
       {
-        id: 'coc_sw', room: 'cocina', cat: 'llave', code: 'L3', circ: 'C2',
+        id: 'coc_sw', room: 'cocina', cat: 'llave', code: 'L3', circ: 'C2a',
         x: 12.40, z: 21.08, y: 1.15, face: 'east', dx: 0.28, dz: 0.08,
         title: 'Llave 3 Puntos Cocina (mocheta paso Este)',
-        spec: 'Circuito C2 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C2a · 1,5 mm² · +1,15 m NPT',
         use: 'Riel magnético 48V + LED bajo alacena/vitrina vidrio acanalado + LED zócalo flotante.'
       },
 
@@ -863,10 +897,10 @@
         use: 'Toma auxiliar en zona Comedor / transición Quincho.'
       },
       {
-        id: 'com_sw', room: 'comedor', cat: 'llave', code: 'L2', circ: 'C2',
+        id: 'com_sw', room: 'comedor', cat: 'llave', code: 'L2', circ: 'C2b',
         x: 13.37, z: 25.45, y: 1.15, face: 'west', dx: -0.28, dz: 0.18,
         title: 'Llave 2 Puntos Comedor / Apertura Quincho (junto a PV1)',
-        spec: 'Circuito C2 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C2b · 1,5 mm² · +1,15 m NPT',
         use: 'Colgante lineal LED 1,60 m sobre mesa 8 personas + 4 spots Comedor.'
       },
 
@@ -907,10 +941,10 @@
         use: 'Split Inverter 6000 fg (+2,18..2,50 m) cubriendo todo el Estar y Comedor.'
       },
       {
-        id: 'est_sw', room: 'estar', cat: 'llave', code: 'L3', circ: 'C2',
+        id: 'est_sw', room: 'estar', cat: 'llave', code: 'L3', circ: 'C2b',
         x: 12.02, z: 28.83, y: 1.15, face: 'north', dx: -0.05, dz: -0.28,
         title: 'Llave 3 Puntos Ingreso Principal (junto a P1)',
-        spec: 'Circuito C2 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C2b · 1,5 mm² · +1,15 m NPT',
         use: 'Colgante doble aro Estar + garganta LED cielorraso + luces exteriores frente/ingreso.'
       },
 
@@ -944,19 +978,19 @@
         use: 'Ventilador exterior, calefactor portátil o equipo de música junto al carro bar.'
       },
       {
-        id: 'qui_sw', room: 'quincho', cat: 'llave', code: 'L4', circ: 'C3',
+        id: 'qui_sw', room: 'quincho', cat: 'llave', code: 'L4', circ: 'C3a',
         x: 13.58, z: 25.48, y: 1.15, face: 'east', dx: 0.28, dz: 0,
         title: 'Llaves 4 Puntos IP55 Quincho (junto a PV1)',
-        spec: 'Circuito C3 · 1,5 mm² · Caja estanca IP55 · +1,15 m NPT',
+        spec: 'Circuito C3a · 1,5 mm² · Caja estanca IP55 · +1,15 m NPT',
         use: 'Colgantes isla + luz asador + colgante lineal comedor + apliques/LED muro Sur + corte del ventilador de techo (su control remoto va en el soporte de pared al lado, z 25,70).'
       },
 
       {
-        id: 'qui_fan', room: 'quincho', cat: 'techo', code: 'VT', circ: 'C3',
+        id: 'qui_fan', room: 'quincho', cat: 'techo', code: 'VT', circ: 'C3a',
         x: 15.55, z: 23.66, y: 2.56, face: 'ceil', dx: 0, dz: 0,
         box: [0.10, 0.04, 0.10],
         title: 'Boca de Techo Ventilador DC 52" · Caja Octogonal con Gancho (Quincho)',
-        spec: 'Circuito C3 · 1,5 mm² · Caja octogonal reforzada para ventilador con gancho (apta ≥ 15 kg) · Cielorraso +2,56 m',
+        spec: 'Circuito C3a · 1,5 mm² · Caja octogonal reforzada para ventilador con gancho (apta ≥ 15 kg) · Cielorraso +2,56 m',
         use: 'Ventilador de techo entre isla y mesa (x 15,55 · z 23,66) · fase cortada por el 4º módulo de la llave del Quincho · velocidad, giro y temporizador por control remoto.'
       },
 
@@ -969,10 +1003,10 @@
         use: 'Hidrolavadora, aspiradora vehicular, compresor y herramientas eléctricas.'
       },
       {
-        id: 'coc_sw_g', room: 'cochera', cat: 'llave', code: 'L2', circ: 'C3',
+        id: 'coc_sw_g', room: 'cochera', cat: 'llave', code: 'L2', circ: 'C3b',
         x: 13.59, z: 28.72, y: 1.15, face: 'east', dx: 0.28, dz: 0,
         title: 'Llave 2 Puntos IP55 Cochera + Bolardos Rampa',
-        spec: 'Circuito C3 · 1,5 mm² · Estanco IP55 + sensor crepuscular/movimiento',
+        spec: 'Circuito C3b · 1,5 mm² · Estanco IP55 + sensor crepuscular/movimiento',
         use: 'Líneas LED cielorraso lapacho + cenefa frontal + apliques + placa dirección LED "283".'
       },
 
@@ -989,10 +1023,11 @@
     // ---- Lighting outlets: one per luminaire of the 3D model, read from the scene (no coordinate is retyped here) ----
     // Fixtures: the tagged objects of realView filed under "Iluminación · <zona>", plus the backlit / LED-line pieces filed
     // under other categories. LED strips: LED_STRIPS (08-zones-fixtures.js). Zone: the ZONES entry whose lens material the
-    // fixture carries. Power: only when the fixture's own card gives a single W figure; if it gives none or several the
-    // point shows no W of its own, just the zone total (ZONES[zone].watts). Circuit: the one of the room's switches;
-    // outdoors only where a switch's `use` names the lights (SW_EXT), otherwise left to the installer. The floor lamp is
-    // plugged into an outlet (est_sofa): not a lighting outlet.
+    // fixture carries. Power: the fixture's own card when it gives a single W figure; the W of the zone total
+    // (ZONES[zone].watts) that no card gives go to the zone's fixtures without a figure (ASSUMED), or are spread over all of
+    // them. Circuit: by zone (LUZ_CIRC), contiguous groups of at most IUG_MAX outlets; the façade and the garden paths split
+    // by side (plan x 13: the house's long axis; z 28,5: the street front). Switch: the room's, outdoors the one whose `use`
+    // names the lights (SW_EXT). The floor lamp is plugged into an outlet (est_sofa): not a lighting outlet.
     const LUZ_TYPES = [   // [name pattern, type, plan code, mounting (a faceNames key or its text)]
       [/^Spot/, 'Spot embutido', 'SP', 'ceil'],
       [/^Aplique/, 'Aplique de pared', 'AP', 'en pared'],
@@ -1008,6 +1043,10 @@
       ['deck', /^Aplique/, 'pas_sw_s'], ['rampa', /^Bolardo/, 'coc_sw_g'], ['fachada', /^Placa/, 'coc_sw_g'],
       ['fachada', /Fachada Sur|Acceso Principal/, 'est_sw'],
     ];
+    const LUZ_CIRC = { dormitorio: 'C1a', vestidor: 'C1a', bano_ppal: 'C1a', pasillo: 'C1b', bano_serv: 'C1b', oficina1: 'C1c', oficina2: 'C1c',
+      lavadero: 'C2a', cocina: 'C2a', comedor: 'C2b', estar: 'C2b', quincho: 'C3a', cochera: 'C3b', rampa: 'C18a', deck: 'C18d',
+      jardin: L => (L.x < 13 ? 'C18d' : 'C18b'),
+      fachada: L => (/Columna|Muro Piedra Cochera/.test(L.name) ? 'C18b' : L.z > 28.5 ? 'C18a' : L.x < 13 ? 'C18d' : 'C18c') };
     const zoneOfMat = new Map(Object.values(ZONES).flatMap(Z => [[Z.lensMat, Z], [Z.ledMat, Z]]));
     const lamps = [];
     world.updateMatrixWorld(true);
@@ -1021,63 +1060,96 @@
       const [, type, code, face] = LUZ_TYPES.find(([re]) => re.test(i.name));
       const w = [...new Set(i.notes.join(' ').match(/\d+ W\b/g))];
       lamps.push({ Z, type, code, face, name: i.name, x: c.x, y: (i.y0 + i.y1) / 2, z: c.z, box: [i.w, i.h, i.d],
-        watts: w.length === 1 ? `${w[0]} LED (ficha del modelo 3D)` : '' });
+        own: w.length === 1 ? parseInt(w[0], 10) : 0, watts: w.length === 1 ? `${w[0]} LED (ficha del modelo 3D)` : '' });
     });
     for (const s of LED_STRIPS) {
       const Z = ZONES[s.zoneKey];
       lamps.push({ Z, type: 'Tira LED', code: 'TL', face: 'tira embutida', name: `Tira LED ${num(s.len)} m (${Z.name})`,
-        x: s.x, y: s.y, z: s.z, box: [s.len, 0.018, 0.018], watts: `${s.watts} W LED (largo × W/m del modelo 3D)` });
+        x: s.x, y: s.y, z: s.z, box: [s.len, 0.018, 0.018], own: s.watts, watts: `${s.watts} W LED (largo × W/m del modelo 3D)` });
     }
-    const luzByZone = {};
-    for (const L of lamps) luzByZone[L.Z.key] = (luzByZone[L.Z.key] || 0) + 1;
+    const zoneW = {};    // per zone: [W given by the fixtures' own cards, fixtures without a figure, fixtures]
+    for (const L of lamps) { const z = zoneW[L.Z.key] = zoneW[L.Z.key] || [0, 0, 0]; z[0] += L.own; z[1] += !L.own; z[2]++; }
+    for (const L of lamps) {
+      const [known, unk, n] = zoneW[L.Z.key], rest = Math.max(0, L.Z.watts - known);
+      L.w = L.own ? L.own + (unk ? 0 : rest / n) : rest / unk;
+    }
     const LUZ_POINTS = lamps.map((L, n) => {
       const own = ELEC_POINTS.filter(p => p.cat === 'llave' && p.room === L.Z.key);
       const sw = own.length ? own : SW_EXT.filter(([z, re]) => z === L.Z.key && re.test(L.name)).map(([, , id]) => ELEC_POINTS.find(p => p.id === id));
-      const c = sw.length && CIRCUITS.find(q => q.id === sw[0].circ);
+      const k = LUZ_CIRC[L.Z.key], c = CIRCUITS.find(q => q.id === (typeof k === 'function' ? k(L) : k));
       return {
-        id: `luz_${n}`, room: PLAN_ROOM_NAMES[L.Z.key] ? L.Z.key : 'exterior', cat: 'luz', code: L.code, circ: c ? c.id : 'a definir',
+        id: `luz_${n}`, room: PLAN_ROOM_NAMES[L.Z.key] ? L.Z.key : 'exterior', cat: 'luz', code: c ? c.id : L.code, circ: c ? c.id : 'a definir', w: L.w,
         x: L.x, z: L.z, y: L.y, face: L.face, box: L.box, size: 0.30, bare: true,
         title: L.name,
-        spec: `${c ? `Circuito ${c.id} ${c.name} · ${c.spec} (el de su llave de luz)` : 'Circuito a definir por el instalador'} · ${L.type} · ${L.watts || 'potencia propia no informada en el modelo 3D'}`,
-        use: `${sw.length ? `Llave${sw.length > 1 ? 's' : ''} de luz en este plano: ${sw.map(p => `[${p.code}] ${p.title} (${p.use.replace(/\.$/, '')})`).join(' / ')}` : 'Ninguna llave de este plano la nombra: comando y circuito a definir por el instalador'}`
-          + ` · ${L.Z.name}: ${L.Z.watts} W LED instalados en total según el modelo 3D (${luzByZone[L.Z.key]} bocas de iluminación en este plano)`
+        spec: `${c ? `Circuito ${c.id} ${c.name} · ${c.spec}` : 'Circuito a definir por el instalador'} · ${L.type} · ${L.watts || (L.w ? `${Math.round(L.w)} W LED supuestos (lo que falta para el total de la zona en el modelo 3D)` : 'potencia propia no informada en el modelo 3D')}`,
+        use: `${sw.length ? `Llave${sw.length > 1 ? 's' : ''} de luz en este plano: ${sw.map(p => `[${p.code}] ${p.title} (${p.use.replace(/\.$/, '')})`).join(' / ')}` : 'Ninguna llave de este plano la nombra: comando a definir por el instalador'}`
+          + ` · ${L.Z.name}: ${L.Z.watts} W LED instalados en total según el modelo 3D (${zoneW[L.Z.key][2]} bocas de iluminación en este plano)`
           + ' · la boca, la fuente o driver y la cañería los define el instalador.'
       };
     });
     ELEC_POINTS.push(...LUZ_POINTS);
+    // Outlets per circuit: switches and boards are not outlets (AEA 90364-7-770, 770.6.6 note 1). Lighting circuits: their
+    // luminaires plus the mirror boxes and the fan box they feed; demand 150 VA × 0,66 per outlet, or the LED W if higher.
+    const NOT_BOCA = new Set(['llave', 'tablero']);
+    const bocasOf = (id, pts = ELEC_POINTS) => pts.filter(p => p.circ === id && !NOT_BOCA.has(p.cat)).length;
     const luzIn = circ => LUZ_POINTS.filter(p => p.circ === circ).length;
+    for (const c of LUZ_CIRCS) {
+      c.bocas = bocasOf(c.id);
+      c.w = Math.round(LUZ_POINTS.reduce((s, p) => s + (p.circ === c.id ? p.w : 0), 0));
+      c.va = Math.max(Math.round(0.66 * 150 * c.bocas), c.w);
+    }
+    const luzMax = Math.max(...LUZ_CIRCS.map(c => c.bocas)), luzW = LUZ_CIRCS.reduce((s, c) => s + c.w, 0);
+    const luzBoxes = LUZ_CIRCS.reduce((s, c) => s + c.bocas, 0) - LUZ_POINTS.length + luzIn('a definir');
 
     $('elecCircBadge').textContent = `${CIRCUITS.length} circ.`;
     $('elecTpMods').textContent = TP_MODS;
     const amps = a => a.map(v => Math.round(v)).join(' · ');
-    $('elecDemand').textContent = `Demanda de cálculo por fase L1 · L2 · L3 (estimación con el criterio de AEA 90364-7-771: usos generales × 0,7 + cargas fijas a potencia nominal; supuestos: 15 bocas por circuito de iluminación y 550 VA para la bomba): ${amps(dFree)} A. `
-      + `De eso, la caldera de ${EQ.boiler.kw} kW sola pone ${Math.round(EQ.boiler.kw * 1000 / 3 / 220)} A en cada fase y el termotanque ${Math.round(EQ.dhw.watts / 220)} A en L1. `
-      + `Con relé de prioridad (propuesta: la caldera espera mientras el anafe consume): ${amps(dShed)} A. `
-      + (Math.max(...dShed) > IGA ? `Supera el IGA 4P ${IGA}A supuesto (sin definir): da hasta ${a1(Math.max(...dFree) / IGA)} veces ese valor (${a1(Math.max(...dShed) / IGA)} con el relé). Con estos equipos el IGA de ${IGA} A y la acometida de 4×10 mm² no alcanzan: lo tienen que resolver el instalador electricista y la distribuidora (potencia a contratar, IGA, acometida, o un gestor de cargas que no deje sumar caldera, anafe y splits).` : `Entra en el IGA 4P ${IGA}A supuesto (sin definir).`)
-      + ` Diferenciales: ${rcdTxt}; su calibre lo define el instalador.`
-      + ` Iluminación: el plano marca ${LUZ_POINTS.length} bocas de iluminación, una por cada luminaria o tira LED del modelo 3D (${totalHouseInstalledW} W LED instalados en total). La demanda no usa esos W: mantiene el supuesto de 15 bocas por circuito. Con las luminarias del modelo, C1 lleva ${luzIn('C1')}, C2 ${luzIn('C2')} y C3 ${luzIn('C3')}, y ${luzIn('a definir')} exteriores quedan sin circuito asignado: donde se superan las 15 supuestas, el instalador define cuántos circuitos de iluminación hacen falta.`;
+    // Recomputes demand and its texts (panel note, cards of the TP and the pilar) for the security plan's current loads
+    function update(entries = []) {
+      calc();
+      for (const e of entries) if (e.pt.id === 'tp_main' || e.pt.id === 'pilar') e.group.userData.info.notes[1] = `Circuito y Especificación: ${e.pt.spec}`;
+      $('elecDemand').textContent = `Demanda de cálculo por fase L1 · L2 · L3 (estimación con el criterio de AEA 90364-7-771: usos generales × 0,7 + cargas fijas a potencia nominal; supuesto: 550 VA para la bomba): ${amps(dFree)} A. `
+        + `De eso, la caldera de ${EQ.boiler.kw} kW sola pone ${Math.round(EQ.boiler.kw * 1000 / 3 / 220)} A en cada fase y el termotanque ${Math.round(EQ.dhw.watts / 220)} A en L1. `
+        + `Con relé de prioridad (propuesta: la caldera espera mientras el anafe consume): ${amps(dShed)} A. `
+        + (Math.max(...dShed) > IGA ? `Supera el IGA 4P ${IGA}A supuesto (sin definir): da hasta ${a1(Math.max(...dFree) / IGA)} veces ese valor (${a1(Math.max(...dShed) / IGA)} con el relé). Con estos equipos el IGA de ${IGA} A y la acometida de 4×10 mm² no alcanzan: lo tienen que resolver el instalador electricista y la distribuidora (potencia a contratar, IGA, acometida, o un gestor de cargas que no deje sumar caldera, anafe y splits).` : `Entra en el IGA 4P ${IGA}A supuesto (sin definir).`)
+        + ` Diferenciales: ${rcdTxt}; su calibre lo define el instalador.`
+        + ` Iluminación: ${LUZ_POINTS.length} bocas, una por luminaria o tira LED del modelo 3D, más ${luzBoxes} cajas que alimentan espejos LED y el ventilador, repartidas por zona en ${LUZ_CIRCS.length} circuitos de hasta ${luzMax} bocas; la norma admite ${IUG_MAX} por circuito de iluminación de uso general (AEA 90364-7-771, 771.7.6; lo mismo dice 770.6.6 a) I en la edición 2017).`
+        + ` Las exteriores van en circuitos propios (C18), como recomienda la norma para lugares a la intemperie (770.6.6 a)); la sección y el cable de los tramos enterrados los define el instalador.`
+        + ` Cada circuito de iluminación se calcula con 150 VA por boca × 0,66 (AEA 771.9.1): las luminarias del modelo suman ${luzW} W LED, menos que ese mínimo, así que no cambian la demanda.`
+        + ` C16 suma completos, además de las tomas de las oficinas, los equipos que quedan siempre prendidos en la toma con UPS del rack: ${Math.round(C16.fix)} W = ${RACK_W} W supuestos de ONT, router, switch y grabador`
+        + (seg.net ? ` + ${Math.round(seg.net)} W de PoE del punto de acceso y el videoportero (plano de Red)` : '')
+        + (seg.poe || seg.alarm ? ` + ${Math.round(seg.poe)} W de PoE de ${seg.cams ? `las ${seg.cams} cámaras` : 'las cámaras'} + ${Math.round(seg.alarm)} W de la alarma (plano de Seguridad).` : '; las cámaras y la alarma no se suman porque el plano de Seguridad no informa su consumo.');
+    }
+    update();
     const plan = pointPlan({
-      btn, hud, id: 'elec', cnt: 'ec', flag: 'isElec', plan: 'Plano Eléctrico', unit: 'bocas', points: ELEC_POINTS,
+      btn, hud, id: 'elec', cnt: 'ec', flag: 'isElec', plan: 'Plano Eléctrico', unit: 'puntos', points: ELEC_POINTS,
       cats: ['tablero', 'toma10', 'toma20', 'ac', 'llave', 'luz', 'techo'],
-      onRefresh(perCirc, room) {
-        const tbody = $('elecCircBody');
+      onOpen() { update(plan.entries); },
+      onRefresh(_, room) {
+        const pts = ELEC_POINTS.filter(p => !room || p.room === room), tbody = $('elecCircBody');
+        const row = (a, b, n) => tbody.insertAdjacentHTML('beforeend', `<tr><td>${a}</td><td>${b}</td><td>${n || '—'}</td></tr>`);
         tbody.innerHTML = '';
         for (const c of CIRCUITS) {
-          const n = perCirc[c.id] || 0;
+          const n = bocasOf(c.id, pts);
           if (room && n === 0) continue;
-          const tr = document.createElement('tr');
-          tr.innerHTML = `<td><strong>${c.id}</strong> ${c.name}</td><td>${c.ph} · ${c.spec}</td><td>${n || '—'}</td>`;
-          tbody.appendChild(tr);
+          row(`<strong>${c.id}</strong> ${c.name}${c.luz ? ` · ${c.w} W LED` : c.fix ? ` · ${Math.round(c.fix)} W siempre prendidos` : ''}`, `${c.ph} · ${c.spec}`, n);
         }
+        row('Llaves y tableros (no son bocas)', '', pts.filter(p => NOT_BOCA.has(p.cat)).length);
       }
     });
+    // The security plan announces changes of its cameras (33h-seguridad.js)
+    addEventListener('casa:seg-change', () => { update(plan.entries); if (plan.isActive()) plan.refresh(); });
     plan.summary = () => {
+      calc();
       const [a1, a2, a3] = dFree, [s1, s2, s3] = dShed;
       return { elecBocas: ELEC_POINTS.length, elecLuces: LUZ_POINTS.length, elecLucesW: totalHouseInstalledW, elecCircuits: CIRCUITS.length, elecTpModules: TP_MODS, elecIgaA: IGA,
-        elecDemandL1A: a1, elecDemandL2A: a2, elecDemandL3A: a3, elecDemandShedL1A: s1, elecDemandShedL2A: s2, elecDemandShedL3A: s3 };
+        elecDemandL1A: a1, elecDemandL2A: a2, elecDemandL3A: a3, elecDemandShedL1A: s1, elecDemandShedL2A: s2, elecDemandShedL3A: s3,
+        elecLuzCircuits: LUZ_CIRCS.length, elecLuzBocasMax: luzMax, elecLuzSinCircuito: luzIn('a definir'), elecRackW: Math.round(C16.fix * 10) / 10 };
     };
     // Values for the "Recomendaciones" panel (33g-recs.js); `pending`: the plan's own points whose title says they are not settled
-    plan.facts = () => ({ iga: IGA, dFree, dShed, rcdAmps, rcdRating: IGA, boilerA: BOILER_A, boilerKw: EQ.boiler.kw,
+    plan.facts = () => (calc(), { iga: IGA, dFree, dShed, rcdAmps, rcdRating: IGA, boilerA: BOILER_A, boilerKw: EQ.boiler.kw,
+      luz: { max: IUG_MAX, unassigned: luzIn('a definir'), circuits: LUZ_CIRCS.map(c => ({ id: c.id, name: c.name, ph: c.ph, bocas: c.bocas, w: c.w, va: c.va })) },
+      tp: { modules: TP_MODS, used: TP_USED, prev: TP_PREV, circuits: CIRCUITS.length }, rackW: C16.fix,
       pending: ELEC_POINTS.filter(p => PENDING_RE.test(p.title)).map(p => ({ id: p.id, title: p.title, text: p.use.split(' · ')[0] })) });
     return plan;
   })();

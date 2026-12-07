@@ -67,6 +67,9 @@
     const V = TOUR[m[2] || (m[1] === 'vertical' || m[1] === 'feed' ? 'short' : 'long')];
     const duration = V.shots[V.shots.length - 1][1];
     const hq0 = live ? $('hq').checked : CASA_QUALITY.hqAllowed;          // live: no HD download nobody asked for
+    // "Reduce motion", live only (the recording never asks): one still camera per shot, straight cuts, photos without
+    // zoom, the sun in hourly steps as in «Un día de sol» (30)
+    const still = live && REDUCED_MOTION;
     const before = live && { view: viewState(), fov: camera.fov, near: camera.near, badges: $('hvacShowBadges').checked, save,
       menu: $('panel').classList.contains('collapsed') };   // phones: opening Seguridad folds the menu (33h)
 
@@ -217,13 +220,13 @@
         if (!(o > 0)) return;
         s.el.style.opacity = o;
         const u = (t - s.a) / (s.z - s.a) - 0.5;   // slow zoom and drift, the other way on every other photo
-        s.imgs.forEach((img, j) => {
+        if (!still) s.imgs.forEach((img, j) => {
           const d = (i + j) % 2 ? 1 : -1;
           img.style.transform = `scale(${(1.05 + d * 0.06 * u).toFixed(4)}) translateX(${(d * 1.6 * u).toFixed(3)}%)`;
         });
       });
     }
-    const dipAt = V.shots.map(s => s[0]).filter(a => !(V.photos || []).some(([p0, p1]) => a >= p0 && a <= p1));   // under a photo: no dip
+    const dipAt = still ? [] : V.shots.map(s => s[0]).filter(a => !(V.photos || []).some(([p0, p1]) => a >= p0 && a <= p1));   // under a photo: no dip
     // The solar HUD's monthly chart, restyled for video: the bars' shape without this house's figures (no key figures, no
     // axis values: the video ends up on the sales page)
     function fillChart() {
@@ -300,10 +303,10 @@
     function pose(s, u) {
       if (s.hud === 'hvac') setBadges(u < (s.badges || 0));
       if (s.sun) {
-        const h = Math.round(lerpKeys(s.sun, u) * 600) / 600;               // 6 s steps: no relight for sub-pixel changes
+        const q = still ? 1 : 600, h = Math.round(lerpKeys(s.sun, u) * q) / q;   // 6 s steps: no relight for sub-pixel changes
         if (h !== sunHour) { sunHour = h; $('night').checked = elev() < 3; lightState.override = null; apply(true); }
       }
-      const portrait = camera.aspect < 1, path = portrait && s.port || s.land, k = ease(u);
+      const portrait = camera.aspect < 1, path = portrait && s.port || s.land, k = still ? 0.5 : ease(u);
       path.pos.getPoint(k, pos);
       path.look.getPoint(k, look);
       let fov = s.fov ? lerpKeys(s.fov, k) : s.fp ? 64 : 45;
@@ -339,7 +342,7 @@
         endEl.style.opacity = 0;
         if (capTxt.textContent !== txt) capTxt.textContent = txt;
         capEl.style.opacity = capO;
-        capEl.style.transform = `translate(-50%, ${((1 - capO) * 0.6).toFixed(3)}em)`;
+        capEl.style.transform = `translate(-50%, ${still ? 0 : ((1 - capO) * 0.6).toFixed(3)}em)`;
       }
       const cardAt = s.card === 'recs' ? 0.3 : camera.aspect < 1 ? 1.6 : 0.6;                                     // portrait: solar panels first
       chartEl.style.opacity = s.card ? Math.max(0, Math.min(1, (t - shot[0] - cardAt) / 0.5)) : 0;
@@ -409,8 +412,7 @@
       camera.clearViewOffset();
       camera.fov = before.fov; camera.near = before.near;
       camera.updateProjectionMatrix();
-      camera.position.fromArray(v.pos);
-      controls.target.fromArray(v.target);
+      reopen(v);                                    // the camera and the plan layer that was open (30)
       controls.enabled = navMode === 'orbit';
       save = before.save;
       apply(true);

@@ -521,8 +521,8 @@
     font-size: 11.5px; font-weight: 550; color: #1c2a33; cursor: pointer;
   }
   .eh-layer label input { width: 14px; height: 14px; margin: 0; accent-color: #1e5c7a; flex: none; }
-  .eh-swatch {
-    width: 11px; height: 11px; border-radius: 3px; flex: none;
+  .eh-swatch {                                   /* inline-block: also a colour square inside running text (#segLegend) */
+    display: inline-block; vertical-align: -1px; width: 11px; height: 11px; border-radius: 3px; flex: none;
     border: 1px solid rgb(0 0 0 / .22); box-shadow: inset 0 1px 0 rgb(255 255 255 / .35);
   }
   .eh-cnt {
@@ -903,8 +903,8 @@
   @media (max-width: 720px) {
     #panel { width: calc(100vw - 24px); max-height: 62dvh; }
     /* the buttons outgrow a phone: the dock scrolls sideways (no bar; swipe, or Tab brings a button into view) */
-    #actionDock { bottom: 10px; padding: 5px 6px; gap: 4px; }
-    #actionDock button { padding: 6px 9px; font-size: 11px; }
+    #actionDock { bottom: 8px; padding: 2px 4px; gap: 4px; }   /* top 54 px up: under #navBadge (58) and the sheets (62) */
+    #actionDock button { min-height: 40px; padding: 0 10px; font-size: 11px; }   /* a finger-sized target */
     #navBadge { bottom: 58px; font-size: 11px; left: 0; right: 0; margin-inline: auto; width: fit-content; transform: none; white-space: normal; text-align: center; border-radius: 14px; }
     :is(#hvacHud, #elecHud, #redHud, #aguaHud, #solarHud, #segHud, #recsHud) { top: auto; bottom: 62px; width: calc(100vw - 24px); max-height: 48dvh; }
     #recsHud { max-height: 62dvh; }                /* a list to read, with no plan behind it to keep in view */
@@ -1566,7 +1566,7 @@
     <option value="exterior">Exterior (pilar, tablero solar, bomba, luces)</option>
   </select>
 
-  <div class="eh-sec"><span>Capas del plano</span><span id="elecTotalBadge">— bocas</span></div>
+  <div class="eh-sec"><span>Capas del plano</span><span id="elecTotalBadge">— puntos</span></div>
   <div class="eh-layers" id="elecLayerList">
     <div class="eh-layer">
       <label><input type="checkbox" data-elayer="tablero" checked><span class="eh-swatch" style="background:#e11d48"></span> Tableros (TP · TS · TCC · pilar)</label>
@@ -1589,7 +1589,7 @@
       <span class="eh-cnt" id="ec_llave">0</span>
     </div>
     <div class="eh-layer">
-      <label><input type="checkbox" data-elayer="luz" checked><span class="eh-swatch" style="background:#ca8a04"></span> Bocas de iluminación (luminarias)</label>
+      <label><input type="checkbox" data-elayer="luz" checked><span class="eh-swatch" style="background:#ca8a04"></span> Bocas de iluminación (rótulo: su circuito)</label>
       <span class="eh-cnt" id="ec_luz">0</span>
     </div>
     <div class="eh-layer">
@@ -1608,7 +1608,7 @@
   </details>
 
   <div class="eh-foot">
-    <strong>Clic</strong> en cualquier símbolo del plano para ver ficha técnica (altura NPT, circuito, amperaje y uso). Las bocas de iluminación salen de las luminarias del modelo 3D. Norte, Sur, Este y Oeste son los del plano: su Norte apunta al NE real (42°).
+    <strong>Clic</strong> en cualquier símbolo del plano para ver ficha técnica (altura NPT, circuito, amperaje y uso). Las bocas de iluminación salen de las luminarias del modelo 3D y llevan el número de su circuito. Norte, Sur, Este y Oeste son los del plano: su Norte apunta al NE real (42°).
   </div>
 </aside>
 
@@ -1635,19 +1635,22 @@
     <option value="dormitorio">Dormitorio Principal</option>
     <option value="comedor">Comedor (AP2 PoE)</option>
     <option value="estar">Estar / Living (TV y portero)</option>
-    <option value="cochera">Cochera Doble (cámara)</option>
     <option value="exterior">Exterior (caja de fibra en la L.M.)</option>
   </select>
 
   <div class="eh-sec"><span>Capas del plano</span><span id="redTotalBadge">— puntos</span></div>
   <div class="eh-layers">
     <div class="eh-layer">
-      <label><input type="checkbox" data-elayer="net" checked><span class="eh-swatch" style="background:#9333ea"></span> Bocas Cat6A · rack · AP · cámaras</label>
+      <label><input type="checkbox" data-elayer="net" checked><span class="eh-swatch" style="background:#9333ea"></span> Bocas Cat6A · rack · AP · videoportero</label>
       <span class="eh-cnt" id="rc_net">0</span>
     </div>
     <div class="eh-layer">
       <label><input type="checkbox" data-elayer="cables" checked><span class="eh-swatch" style="background:#7c3aed"></span> Cañerías Cat6A</label>
       <span class="eh-cnt" id="rc_cables">0</span>
+    </div>
+    <div class="eh-layer">
+      <label><input type="checkbox" data-elayer="camaras" checked><span class="eh-swatch" style="background:#be123c"></span> Cat6A de las cámaras (Seguridad)</label>
+      <span class="eh-cnt" id="rc_camaras">0</span>
     </div>
     <div class="eh-layer">
       <label><input type="checkbox" data-elayer="fibra" checked><span class="eh-swatch" style="background:#f59e0b"></span> Bajada de fibra (L.M. → rack)</label>
@@ -1658,6 +1661,7 @@
       <span class="eh-cnt">5 GHz</span>
     </div>
   </div>
+  <p class="hud-note" id="redRack"></p>
 
   <div class="eh-wifi">
     <label>
@@ -1674,7 +1678,7 @@
   </div>
 </aside>
 
-<aside id="aguaHud" data-aviso="" hidden role="region" aria-label="Plano sanitario: agua fría y caliente, cisterna, cloaca, ventilaciones y pluvial">
+<aside id="aguaHud" data-aviso="" hidden role="region" aria-label="Plano sanitario: agua fría y caliente, cisterna, cloaca con sus caños de venteo y pluvial">
   <div class="eh-head">
     <div>
       <h3>💧 Instalación Sanitaria</h3>
@@ -1794,6 +1798,11 @@
   <select id="segRoomFilter" class="eh-filter" aria-label="Filtrar plano de seguridad por ambiente">
     <option value="">🏠 Toda la casa</option>
   </select>
+  <select id="segCamMode" data-keep class="eh-filter" aria-label="Qué cámaras incluir">
+    <option value="ext">📹 Cámaras: solo exteriores</option>
+    <option value="int">📹 Cámaras: solo interiores (propuesta)</option>
+    <option value="both">📹 Cámaras: ambas, exteriores e interiores</option>
+  </select>
 
   <div class="eh-sec"><span>Capas del plano</span><span id="segTotalBadge">— equipos</span></div>
   <div class="eh-layers">
@@ -1860,7 +1869,7 @@
   </div>
 </aside>
 
-<aside id="recsHud" data-aviso="Recomendaciones: son orientativas y salen de los mismos cálculos estimados de los otros paneles. Sirven para saber qué preguntar; cada punto lo tiene que confirmar un profesional matriculado antes de decidir, comprar o construir." hidden role="region" aria-labelledby="recsTitle">
+<aside id="recsHud" data-aviso="Recomendaciones: son orientativas y salen de los mismos cálculos estimados de los otros paneles. Sirven para saber qué preguntar; cada punto lo tiene que confirmar un profesional matriculado antes de decidir, elegir equipos o construir." hidden role="region" aria-labelledby="recsTitle">
   <div class="eh-head">
     <div>
       <h3 id="recsTitle" tabindex="-1">💡 Recomendaciones</h3>
@@ -6416,7 +6425,7 @@ void main() {
 
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   } catch (e) {
     document.body.classList.add('no-gl');         // styles.css hides the menu, the dock and the compass: nothing would answer
     $('error').hidden = false;
@@ -12222,9 +12231,9 @@ void main() {
       const wMeshChairMat = new THREE.MeshStandardMaterial({ color: 0x1e2024, roughness: 0.82, envMapIntensity: 0.45 });
       const wLeatherMat = new THREE.MeshStandardMaterial({ color: 0x23252a, roughness: 0.48, metalness: 0.08, envMapIntensity: 0.85 });
       const wSmokedGlassMat = new THREE.MeshStandardMaterial({ color: 0x161b22, roughness: 0.06, metalness: 0.18, transparent: true, opacity: 0.52, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.9 });
-      const wPs5WhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f2f5, roughness: 0.34, metalness: 0.04, envMapIntensity: 1.15 });
-      const wPs5CoreMat = new THREE.MeshStandardMaterial({ color: 0x111215, roughness: 0.08, metalness: 0.28, envMapIntensity: 1.85 });
-      const wPs5BlueLed = new THREE.MeshBasicMaterial({ color: 0x5ab8ff });
+      const wGameWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f2f5, roughness: 0.34, metalness: 0.04, envMapIntensity: 1.15 });
+      const wGameCoreMat = new THREE.MeshStandardMaterial({ color: 0x111215, roughness: 0.08, metalness: 0.28, envMapIntensity: 1.85 });
+      const wGameBlueLed = new THREE.MeshBasicMaterial({ color: 0x5ab8ff });
       const wPcGlowMat = new THREE.MeshBasicMaterial({ color: 0xdbeeff });
       const wPcAmberMat = new THREE.MeshBasicMaterial({ color: 0xffd296 });
       const wRugMat = new THREE.MeshStandardMaterial({ color: 0x5b5e63, roughness: 0.97, envMapIntensity: 0.25 });
@@ -12618,51 +12627,51 @@ void main() {
       tvHalo.position.set(15.50, 1.32, 18.786); tvHalo.rotation.y = Math.PI;
       Z.group.add(noPick(tvHalo));
 
-      // 6C) Consola de videojuegos Vertical + Base de Carga con 2 Controles + Soundbar Dolby Atmos
-      const ps5G = new THREE.Group();
-      tagInfo(ps5G, {
+      // 6C) Consola de videojuegos Vertical + Base de Carga con 2 Controles + Soundbar
+      const GameG = new THREE.Group();
+      tagInfo(GameG, {
         name: 'Consola de videojuegos + 2 Controles + Soundbar', cat: 'Entretenimiento · Oficina 2',
         w: 1.70, h: 0.39, d: 0.26, y0: 0.54, y1: 0.93,
         notes: [
           'Consola de videojuegos vertical (10,4 × 39 × 26 cm) a izquierda del rack (sin superposición con la TV 65")',
           'Base de carga con 2 controles inalámbricos a derecha del rack para partidas individuales o co-op',
-          'Soundbar Dolby Atmos negra mate de 96 cm centrada bajo la TV 65"'
+          'Soundbar negra mate de 96 cm centrada bajo la TV 65"'
         ]
       });
       // consola vertical silhouette at x = 14.685, z = 18.59 (cleanly West of TV left edge x = 14.775!)
-      const ps5Unit = new THREE.Group();
-      ps5Unit.position.set(14.685, 0.54, 18.59); ps5Unit.rotation.y = 0.18;
-      const psBase = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.076, 0.012, 22), wBlackMat), ps5Unit);
+      const GameUnit = new THREE.Group();
+      GameUnit.position.set(14.685, 0.54, 18.59); GameUnit.rotation.y = 0.18;
+      const psBase = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.076, 0.012, 22), wBlackMat), GameUnit);
       psBase.position.y = 0.006;
-      const psCore = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.365, 0.22), wPs5CoreMat), ps5Unit);
+      const psCore = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.365, 0.22), wGameCoreMat), GameUnit);
       psCore.position.y = 0.194;
       for (const sgn of [-1, 1]) {
-        const wing = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.382, 0.248), wPs5WhiteMat), ps5Unit);
+        const wing = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.382, 0.248), wGameWhiteMat), GameUnit);
         wing.position.set(sgn * 0.040, 0.201, -0.004);
         wing.rotation.z = -sgn * 0.045; // iconic subtle outward flare at top
-        const ledBar = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.28, 0.005), wPs5BlueLed);
-        ledBar.position.set(sgn * 0.032, 0.23, -0.112); ps5Unit.add(ledBar);
+        const ledBar = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.28, 0.005), wGameBlueLed);
+        ledBar.position.set(sgn * 0.032, 0.23, -0.112); GameUnit.add(ledBar);
       }
-      ps5G.add(ps5Unit);
+      GameG.add(GameUnit);
       // Slim Matte-Black Soundbar centered beneath 65" TV (x 15.02..15.98, y 0.54..0.602)
-      block(ps5G, wBlackMat, [15.02, 18.54, 0.96, 0.095, 0.54, 0.602], 0.4);
-      block(ps5G, wDarkMetalMat, [15.04, 18.536, 0.92, 0.006, 0.550, 0.594], 0.3);
+      block(GameG, wBlackMat, [15.02, 18.54, 0.96, 0.095, 0.54, 0.602], 0.4);
+      block(GameG, wDarkMetalMat, [15.04, 18.536, 0.92, 0.006, 0.550, 0.594], 0.3);
       const sbLed = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.005, 0.004), wPcGlowMat);
-      sbLed.position.set(15.50, 0.572, 18.534); ps5G.add(sbLed);
+      sbLed.position.set(15.50, 0.572, 18.534); GameG.add(sbLed);
       // Charging Dock + 2 Controllers on right side of console (x = 16.18, z = 18.57)
-      block(ps5G, wBlackMat, [16.06, 18.51, 0.24, 0.12, 0.54, 0.562], 0.3);
+      block(GameG, wBlackMat, [16.06, 18.51, 0.24, 0.12, 0.54, 0.562], 0.3);
       for (const cxOff of [-0.058, 0.058]) {
         const ctrlG = new THREE.Group();
         ctrlG.position.set(16.18 + cxOff, 0.595, 18.57); ctrlG.rotation.x = -0.35;
-        addCast(new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.028, 0.056), wPs5WhiteMat), ctrlG);
+        addCast(new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.028, 0.056), wGameWhiteMat), ctrlG);
         addCast(new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.030, 0.034), wBlackMat), ctrlG);
         for (const gx of [-0.042, 0.042]) {
-          const grip = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.011, 0.068, 12), wPs5WhiteMat), ctrlG);
+          const grip = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.011, 0.068, 12), wGameWhiteMat), ctrlG);
           grip.position.set(gx, -0.016, 0.022); grip.rotation.x = 0.55; grip.rotation.z = gx < 0 ? 0.18 : -0.18;
         }
-        ps5G.add(ctrlG);
+        GameG.add(ctrlG);
       }
-      realView.add(ps5G);
+      realView.add(GameG);
 
       // 7) Estantería Flotante Iluminada + Puff Lounge Compacto (Pared Oeste x 13.561 · al Norte de puerta P3)
       const shelfG = new THREE.Group();
@@ -13767,25 +13776,25 @@ void main() {
       part(new THREE.BoxGeometry(0.02, 0.018, 0.14), carDrlMat, -0.885, 1.06, s * 0.99);
     }
 
-    // 3. Signature SUV facelift front fascia (frameless chrome grille + vertical LED "lion fangs")
+    // 3. Signature SUV facelift front fascia (frameless chrome grille + vertical LED "fangs")
     const xN = -L / 2 - 0.048;
     part(new THREE.BoxGeometry(0.03, 0.26, 1.18), blackDiamond, xN, 0.62, 0);               // dark frameless grille backing
     for (let row = 0; row < 4; row++) {                                                   // staggered horizontal chrome dashes
       const ry = 0.53 + row * 0.058, nCol = row < 2 ? 7 : 9;
       for (let c = 0; c < nCol; c++) {
         const cz = (c - (nCol - 1) / 2) * 0.13;
-        if (Math.abs(cz) < 0.09 && (row === 1 || row === 2)) continue;                    // clear center Lion badge
+        if (Math.abs(cz) < 0.09 && (row === 1 || row === 2)) continue;                    // clear center badge
         part(new THREE.BoxGeometry(0.022, 0.015, 0.072), chrome, xN - 0.012, ry, cz);
       }
     }
-    part(new THREE.CylinderGeometry(0.068, 0.068, 0.024, 18).rotateZ(Math.PI / 2), chrome, xN - 0.014, 0.63, 0); // Lion emblem
+    part(new THREE.CylinderGeometry(0.068, 0.068, 0.024, 18).rotateZ(Math.PI / 2), chrome, xN - 0.014, 0.63, 0); // emblem
     part(new THREE.BoxGeometry(0.03, 0.12, 1.06), cladding, xN + 0.005, 0.37, 0);         // lower front air intake
     part(new THREE.BoxGeometry(0.015, 0.11, 0.38), plateMat, xN - 0.014, 0.41, 0);        // front Mercosur plate
     for (const s of [-1, 1]) {
       // Narrow full-LED sculpted headlights tucked along the sleeker nose
       part(new THREE.BoxGeometry(0.11, 0.082, 0.34), blackDiamond, xN + 0.05, 0.77, s * 0.66, 0, s * 0.22, 0);
       part(new THREE.BoxGeometry(0.025, 0.036, 0.28), carDrlMat, xN + 0.005, 0.77, s * 0.66, 0, s * 0.22, 0);
-      // Iconic vertical glowing LED "Lion Fangs" (colmillos LED) running down the bumper cheeks
+      // Iconic vertical glowing LED "Fangs" (colmillos LED) running down the bumper cheeks
       part(new THREE.BoxGeometry(0.024, 0.30, 0.030), carDrlMat, xN - 0.004, 0.59, s * 0.76, s * 0.08, 0, 0);
       part(new THREE.BoxGeometry(0.026, 0.15, 0.075), blackDiamond, xN + 0.008, 0.47, s * 0.75); // side air curtain vent
     }
@@ -13793,7 +13802,7 @@ void main() {
     // 4. Signature SUV rear fascia (full-width gloss-black band + 3-claw red LED taillights + twin chrome exhausts)
     const xT = L / 2 + 0.046;
     part(new THREE.BoxGeometry(0.028, 0.175, 1.66), blackDiamond, xT, 0.94, 0);           // full-width gloss-black "bandeau noir"
-    part(new THREE.CylinderGeometry(0.055, 0.055, 0.022, 16).rotateZ(Math.PI / 2), chrome, xT + 0.014, 0.94, 0); // rear Lion badge
+    part(new THREE.CylinderGeometry(0.055, 0.055, 0.022, 16).rotateZ(Math.PI / 2), chrome, xT + 0.014, 0.94, 0); // rear badge
     part(new THREE.BoxGeometry(0.015, 0.115, 0.38), plateMat, xT + 0.012, 0.63, 0);       // rear Mercosur plate
     for (const s of [-1, 1]) {
       // 3-claw diagonal red LED taillights on each side
@@ -13805,7 +13814,7 @@ void main() {
       part(new THREE.BoxGeometry(0.045, 0.048, 0.19), cladding, xT - 0.004, 0.34, s * 0.60);
     }
 
-    // 5. Matte-black wheel-arch flares + 4 detailed 18" Detroit/Los Angeles diamond-cut alloy wheels (225/55 R18)
+    // 5. Matte-black wheel-arch flares + 4 detailed 18" diamond-cut alloy wheels (225/55 R18)
     const R = 0.352, rimR = 0.232;
     const archGeo = new THREE.TorusGeometry(0.435, 0.036, 8, 22, Math.PI);
     const tireGeo = new THREE.CylinderGeometry(R, R, 0.225, 28).rotateX(Math.PI / 2);
@@ -15331,9 +15340,17 @@ void main() {
   // Two rAFs guarantee the browser paints the exact bar width & spinner before the next WebGL work chunk runs.
   const nextPaint = () => new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
   let modeTransitionId = 0;
+  // While the card is up the rest of the page is inert: no key reaches a button it hides. The focus comes back after.
+  let refocus = null;
   function setLoadingUI(show, title = '', step = '', pct = 0) {
     const ov = $('loadingOverlay');
     if (!ov) return;
+    if (show && !refocus) refocus = document.activeElement || document.body;
+    for (const el of document.body.children) if (el !== ov) el.inert = show;
+    if (!show && refocus) {
+      if (document.activeElement === document.body && refocus.isConnected) refocus.focus({ preventScroll: true });
+      refocus = null;
+    }
     if (!show) {
       ov.classList.remove('show');
       setTimeout(() => { if (!ov.classList.contains('show')) { ov.hidden = true; ov.classList.remove('boot'); } }, 180);   // boot: the start-up picture (styles.css)
@@ -15393,6 +15410,7 @@ void main() {
       renderer.setRenderTarget(null);
       try { await ready; } catch (e) { /* ignore driver warnings */ }
       for (const p of slice) stage.remove(p);
+      if (myId !== modeTransitionId) return false;   // a newer call owns the card now (it may have closed it)
       done += slice.length;
       const frac = done / total;
       const pct = pctStart + frac * (pctEnd - pctStart);
@@ -15472,7 +15490,8 @@ void main() {
     }
     syncStudioModeUI();
 
-    if (!needsHeavy) {
+    if (!needsHeavy) {                            // the newest call wins: a load still on its way stops at its next step
+      setLoadingUI(false);
       apply();
       return;
     }
@@ -16176,12 +16195,35 @@ void main() {
   // Remember what the user was looking at (checkboxes + sun + lighting + camera + nav mode) across reloads, in this browser only.
   // A shared link carries the same state in ?view= (base64 of the JSON): it wins over this browser's memory once and
   // is then dropped from the address, so a reload keeps whatever the visitor changed afterwards.
+  // An open plan layer (its HUD) goes in too, as layer: the HUD's id. Its switches are the ones from before it opened
+  // (layerBoxes, taken by its dock button below), which closing it gives back, and reopen() opens it with that button.
+  // [data-keep] marks one more control to keep (a <select> or a checkbox, with an id): its value goes in keep.
   const KEY = storeKey('view'), BOXES = ['real', 'hq', 'roof', 'tags', 'roomTags', 'night', 'pvShow'];
-  let saving = 0;
+  const LAYER_BTNS = { hvacHud: 'btnHvacSim', elecHud: 'btnElecPlan', redHud: 'btnRedPlan', aguaHud: 'btnAguaPlan', solarHud: 'btnSolar', segHud: 'btnSegPlan', recsHud: 'btnRecs' };
+  const openHud = () => document.querySelector('aside[id$="Hud"]:not([hidden])');
+  let saving = 0, layerBoxes = null;
   function viewState() {
-    const s = { pos: camera.position.toArray(), target: controls.target.toArray(), navMode, hour: sunHour, season, wallMode, lightState };
+    const s = { pos: camera.position.toArray(), target: controls.target.toArray(), navMode, hour: sunHour, season, wallMode, lightState, keep: {} };
     for (const id of BOXES) s[id] = $(id).checked;
+    const hud = openHud();
+    if (hud) Object.assign(s, layerBoxes, { layer: hud.id });
+    for (const el of document.querySelectorAll('[data-keep]')) s.keep[el.id] = el.type === 'checkbox' ? el.checked : el.value;
     return s;
+  }
+  // The saved camera, the saved layer (opened by its dock button, after the camera: that is the view it flies back to
+  // on closing) and the kept controls, then the saved camera again over the layer's own framing
+  function reopen(s) {
+    const cam = () => { cancelFocusAnim(); camera.position.fromArray(s.pos); controls.target.fromArray(s.target); };
+    const btn = LAYER_BTNS[s.layer] && $(LAYER_BTNS[s.layer]), keep = s.keep && typeof s.keep === 'object' ? s.keep : {};
+    cam();
+    if (btn && btn.getAttribute('aria-pressed') !== 'true') btn.click();
+    for (const el of document.querySelectorAll('[data-keep]')) {
+      const v = keep[el.id], box = el.type === 'checkbox';
+      if (box ? typeof v !== 'boolean' || v === el.checked : v === el.value || ![...(el.options || [])].some(o => o.value === v)) continue;
+      if (box) el.checked = v; else el.value = v;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    cam();
   }
   function save() {
     clearTimeout(saving);
@@ -16189,6 +16231,7 @@ void main() {
       try { localStorage.setItem(KEY, JSON.stringify(viewState())); } catch (e) { /* storage blocked */ }
     }, 300);
   }
+  document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-keep]')) save(); });
   function restore() {
     const query = new URLSearchParams(location.search), shared = query.get('view');
     let s;
@@ -16224,8 +16267,7 @@ void main() {
     } else {
       apply();
     }
-    camera.position.fromArray(s.pos);
-    controls.target.fromArray(s.target);
+    reopen(s);
     if (s.navMode === 'fp') {
       setNavMode('fp', false);
       syncFpAnglesFromLook();
@@ -16266,7 +16308,8 @@ void main() {
   const phoneMenu = matchMedia('(max-width: 720px)');
   const backLayers = [
     [() => rmDlg.open, () => closeRenderModal()],
-    [() => !!document.querySelector('aside[id$="Hud"]:not([hidden])'), () => closeOverlays()],
+    [() => !$('inspector').hidden, () => clearSelection()],   // an element's card: over a plan layer, it goes first
+    [() => !!openHud(), () => closeOverlays()],
     [() => navMode === 'fp', () => setNavMode('orbit')],
     [() => phoneMenu.matches && !$('panel').classList.contains('collapsed'), () => setPanelCollapsed(true)],
   ];
@@ -16289,6 +16332,7 @@ void main() {
     backBusy = false;
     syncBack();
   });
+  new MutationObserver(syncBack).observe($('inspector'), { attributes: true, attributeFilter: ['hidden'] });
   $('btnPanelCollapse').addEventListener('click', () => setPanelCollapsed(true));
   $('panelToggle').addEventListener('click', () => setPanelCollapsed(false));
   // Phones and portrait tablets open with the menu folded: the first thing seen is the house, not the menu
@@ -16301,7 +16345,7 @@ void main() {
     setTimeout(more, 0);                         // once the later modules have set their buttons' texts
   }
   // Phones: a plan HUD is a bottom sheet and the open menu would cover its header (grip, fold, ×)
-  for (const id of ['btnHvacSim', 'btnElecPlan', 'btnRedPlan', 'btnAguaPlan', 'btnSolar', 'btnRecs', 'btnSegPlan']) {
+  for (const id of Object.values(LAYER_BTNS)) {
     $(id).addEventListener('click', () => { if (matchMedia('(max-width: 720px)').matches) setPanelCollapsed(true); });
   }
 
@@ -16378,12 +16422,17 @@ void main() {
     };
     let before = null;
     for (const b of document.querySelectorAll('#actionDock button[aria-pressed]')) {   // capture: before the layer moves the camera
-      b.addEventListener('click', () => { if (!anyOpen()) before = { pos: camera.position.clone(), target: controls.target.clone(), mode: navMode }; }, true);
+      b.addEventListener('click', () => {                                               // and turns its switches off (viewState)
+        if (anyOpen()) return;
+        before = { pos: camera.position.clone(), target: controls.target.clone(), mode: navMode };
+        layerBoxes = { roof: $('roof').checked, tags: $('tags').checked, roomTags: $('roomTags').checked };
+      }, true);
     }
     for (const id of ['reset', 'vPersp', 'vTop', 'vEye', 'roomJump', 'rmJump', 'btnTour']) {
       $(id).addEventListener(id === 'roomJump' ? 'change' : 'click', () => { before = null; }, true);
     }
-    const watch = new MutationObserver(() => {
+    const watch = new MutationObserver(recs => {
+      for (const r of recs) if (r.attributeName === 'hidden' && !r.target.hidden) $(LAYER_BTNS[r.target.id]).scrollIntoView({ block: 'nearest', inline: 'nearest' });   // phones: its button in sight in the dock
       syncSheet();
       syncBack();
       if (before && !anyOpen()) { flyTo(before.pos, before.target, before.mode, 420); before = null; }
@@ -16586,11 +16635,12 @@ void main() {
   // Each step goes through apply() like the slider: one shadow pass per change (the maps are on demand, 01-core). Steps of
   // 2 min, 30 min on the low tier, 1 h with "reduce motion"; the clock waits while a lamp regime compiles under the card.
   // It stops on a second press, at sunset, or as soon as anything else sets the hour or the season (slider, quick hours,
-  // night, tour, Volver al inicio): the hour stays where it stopped, the moment that was on screen.
+  // night, tour, Volver al inicio): the hour stays where it stopped, the moment that was on screen. Leaving for Plano stops
+  // it too and puts back the hour from before it started.
   const sunDay = (() => {
     const btn = $('btnSunDay'), label = btn.textContent, DUR = 20;
     const step = REDUCED_MOTION ? 1 : CASA_QUALITY.tier === 'low' ? 0.5 : 1 / 30;
-    let raf = 0, h = 0, a = 0, b = 0, t = 0, last = 0, played = '';
+    let raf = 0, h = 0, h0 = 0, a = 0, b = 0, t = 0, last = 0, played = '';
     const show = on => { btn.setAttribute('aria-pressed', on); btn.textContent = on ? `⏹ ${fmtHour(sunHour)} · Detener` : label; };
     const go = hour => {
       sunHour = h = hour;
@@ -16601,6 +16651,7 @@ void main() {
     };
     function stop() { cancelAnimationFrame(raf); raf = 0; show(false); }
     function frame(now) {
+      if (!$('real').checked) { stop(); sunHour = h0; apply(); return; }   // left for Plano: the hour from before the day
       if (sunHour !== h || season !== played) { stop(); return; }   // something else moved the hour or the season
       const busy = loadBusy || regimeBusy;                         // the card is up: no frames drawn, the day waits
       if (!busy && last) t += Math.min(0.25, (now - last) / 1000); // slow frames keep the pace; a stalled tab pauses, never jumps
@@ -16617,9 +16668,11 @@ void main() {
       a = Math.ceil(rise / step) * step;
       b = Math.floor(set / step) * step;
       raf = -1;                                                      // busy while Realista loads: a second press stops
+      h0 = sunHour;
       show(true);
       if (!$('real').checked) await transitionVisualMode(true, false);   // the shadows live in Realista
       if (raf !== -1) return;
+      if (!$('real').checked) { stop(); return; }                    // back to Plano before Realista was ready
       played = season; t = 0; last = 0;
       go(a);
       raf = requestAnimationFrame(frame);
@@ -16902,7 +16955,7 @@ void main() {
   // A hoisted function: 21-lavadero.js runs before this file and reads the same figures. Sources (read 2026-12-05):
   //  - Boiler: the boiler's installation manual, web del fabricante
   //    (§2.1 models: 20 kW / 17.200 kcal/h, no power regulator; §2.3 efficiency > 98 %; §2.6 A 410 × B 320 × C 790 mm;
-  //    §4.2 3×380 V 30,40 A per phase, 6 mm² minimum, orientative) and its brochure FOLLETO-CALDERA-ELECTRICA-ADVANCE.pdf
+  //    §4.2 3×380 V 30,40 A per phase, 6 mm² minimum, orientative) and its brochure
   //    (SC = heating only, DS = heating + hot water, BT = with a storage tank; circulator pump, closed expansion
   //    tank and 3 bar safety valve built in). The quote says "s/cal.": read as the SC (heating only) model, TO CONFIRM.
   //  - Water heater: de 80 L, web del fabricante
@@ -19205,17 +19258,20 @@ void main() {
   }
 
   // ============================================================================
-  // ELECTRICAL PLAN (power only): TP, TS, TCC (proposal), pilar, circuits C1-C16 + CFV, outlets, split feeds, switches, ceiling boxes
-  // and one lighting outlet per luminaire of the 3D model
+  // ELECTRICAL PLAN (power only): TP, TS, TCC (proposal), pilar, circuits C1a-C18d + CFV, outlets, split feeds, switches, ceiling
+  // boxes and one lighting outlet per luminaire of the 3D model
   // ============================================================================
   const elecPlan = (() => {
     const btn = $('btnElecPlan'), hud = $('elecHud');
 
-    // Circuit directory for the TP panelboard summary table. ph: phase, assigned to balance the three and to keep the
-    // daytime loads on L1, the single-phase solar inverter's phase. va: design demand. General circuits (gen) by
-    // AEA 90364-7-771: IUG 150 VA per outlet × 0,66 (15 outlets assumed), TUG 2.200 VA, TUE 3.300 VA; dedicated loads at
-    // rated power (splits: frigorías × 1,163 / COP 3,3 as in 32-hvac.js; pump input: ESTIMATE). mod: DIN modules when not
-    // a bipolar breaker (2); the boiler and the hob carry a 4P breaker + 4P RCD, the pump and the solar feed a 2P + 2P.
+    // Circuit directory for the TP panelboard summary table. ph: phase, assigned to balance the three (demand with and
+    // without the priority relay, and the phase RCDs) and to keep the daytime loads on L1, the single-phase solar
+    // inverter's phase. va: design demand. General circuits (gen) by AEA 90364-7-771: IUG (luz) at most 15 outlets each
+    // (771.7.6; 770.6.6 a) I in the 2017 edition), 150 VA per outlet × 0,66 (771.9.1) on the outlets counted below, or the
+    // model's LED watts if higher; TUG 2.200 VA, TUE 3.300 VA; dedicated loads at rated power (splits: frigorías × 1,163 /
+    // COP 3,3 as in 32-hvac.js; pump input: ESTIMATE). fix: always-on load counted in full on top of a general circuit
+    // (C16: the network rack and the alarm, set by calc()). mod: DIN modules when not a bipolar breaker (2); the boiler and
+    // the hob carry a 4P breaker + 4P RCD, the pump and the solar feed a 2P + 2P.
     // C14 and C17 take the quoted boiler and water heater (heatEquip() in 32-hvac.js, manufacturer data). Boiler: Ib =
     // P / (√3 · 380 V) per phase. Cable: the first section of BOILER_CABLE whose admissible current (AEA 90364-7-771,
     // embedded conduit, 3 loaded conductors, the same table as the ~25 A of 4 mm²: APPROXIMATE, to be verified) covers the
@@ -19224,10 +19280,15 @@ void main() {
     const EQ = heatEquip(), BOILER_A = boilerAmps(EQ.boiler), DHW_A = EQ.dhw.watts / EQ.dhw.volts;
     const BOILER_BRK = [16, 20, 25, 32, 40, 50, 63].find(a => a >= BOILER_A);
     const BOILER_CABLE = [[4, 25], [6, 32], [10, 44], [16, 59]].find(([mm, iz]) => iz > BOILER_BRK && mm >= EQ.boiler.cableMin);
+    const IUG_MAX = 15;
     const CIRCUITS = [
-      { id: 'C1',   ph: 'L2', gen: 1, va: 1485, name: 'Iluminación Privada',      spec: '1,5 mm² · C10A' },
-      { id: 'C2',   ph: 'L2', gen: 1, va: 1485, name: 'Iluminación Social',       spec: '1,5 mm² · C10A' },
-      { id: 'C3',   ph: 'L3', gen: 1, va: 1485, name: 'Ilum. Quincho/Cochera',    spec: '1,5 mm² · C10A' },
+      { id: 'C1a',  ph: 'L2', gen: 1, luz: 1, name: 'Ilum. Dormitorio, Vestidor y Baño Ppal.', spec: '1,5 mm² · C10A' },
+      { id: 'C1b',  ph: 'L2', gen: 1, luz: 1, name: 'Ilum. Pasillo y Baño Servicio', spec: '1,5 mm² · C10A' },
+      { id: 'C1c',  ph: 'L3', gen: 1, luz: 1, name: 'Ilum. Oficinas',           spec: '1,5 mm² · C10A' },
+      { id: 'C2a',  ph: 'L2', gen: 1, luz: 1, name: 'Ilum. Lavadero y Cocina',  spec: '1,5 mm² · C10A' },
+      { id: 'C2b',  ph: 'L2', gen: 1, luz: 1, name: 'Ilum. Comedor y Estar',    spec: '1,5 mm² · C10A' },
+      { id: 'C3a',  ph: 'L1', gen: 1, luz: 1, name: 'Ilum. Quincho',            spec: '1,5 mm² · C10A' },
+      { id: 'C3b',  ph: 'L2', gen: 1, luz: 1, name: 'Ilum. Cochera',            spec: '1,5 mm² · C10A' },
       { id: 'C4',   ph: 'L2', gen: 1, va: 2200, name: 'Tomas Uso Gral Privada',   spec: '2,5 mm² · C16A' },
       { id: 'C5',   ph: 'L3', gen: 1, va: 2200, name: 'Tomas Uso Gral Social',    spec: '2,5 mm² · C16A' },
       { id: 'C6',   ph: 'L1', gen: 1, va: 2200, name: 'Heladera Exclusivo',       spec: '2,5 mm² · C16A' },
@@ -19243,39 +19304,65 @@ void main() {
       { id: 'C13',  ph: 'L3', gen: 1, va: 3300, name: 'Tomas Cochera IP55',       spec: '2,5 mm² · C20A' },
       { id: 'C14',  ph: '3F', va: EQ.boiler.kw * 1000, mod: 8, name: `Caldera Eléctrica ${EQ.boiler.kw} kW`, spec: `4×${BOILER_CABLE[0]} mm² · 4P C${BOILER_BRK}A + ID` },
       { id: 'C15',  ph: 'L2', va: 550, mod: 4, name: 'Bomba ½ HP Cisterna',       spec: '2,5 mm² · C10A + ID' },
-      { id: 'C16',  ph: 'L1', gen: 1, va: 2200, name: 'Tomas Oficinas',           spec: '2,5 mm² · C16A' },
+      { id: 'C16',  ph: 'L1', gen: 1, va: 2200, fix: 0, name: 'Tomas Oficinas + rack de red y alarma', spec: '2,5 mm² · C16A' },
       { id: 'C17',  ph: 'L1', va: EQ.dhw.watts, name: `Termotanque Eléctrico ${EQ.dhw.nominalL} L`, spec: '2,5 mm² · C16A' },
+      // Outdoor lighting on circuits of its own, as AEA 90364-7-770 (770.6.6 a)) recommends for outdoor places
+      { id: 'C18a', ph: 'L3', gen: 1, luz: 1, name: 'Ilum. Ext. Frente, Acceso y Rampa', spec: '1,5 mm² · C10A' },
+      { id: 'C18b', ph: 'L3', gen: 1, luz: 1, name: 'Ilum. Ext. Columnas Cochera y Sendero Este', spec: '1,5 mm² · C10A' },
+      { id: 'C18c', ph: 'L2', gen: 1, luz: 1, name: 'Ilum. Ext. Fachadas Este y Norte', spec: '1,5 mm² · C10A' },
+      { id: 'C18d', ph: 'L3', gen: 1, luz: 1, name: 'Ilum. Ext. Fachada Oeste, Deck y Sendero Oeste', spec: '1,5 mm² · C10A' },
       { id: 'CFV',  ph: 'L1', va: 0, mod: 4, name: 'Tablero Solar TS',            spec: '2×6 mm² · 2P C32A + ID' },
     ];
+    const LUZ_CIRCS = CIRCUITS.filter(c => c.luz), C16 = CIRCUITS.find(c => c.id === 'C16');
     // Design current per phase, A at 220 V: general circuits × 0,7 (AEA simultaneity for the top electrification grade),
-    // dedicated loads in full. shed: with the proposed priority relay the boiler waits while the hob draws, so a phase
-    // sees the larger of the two and not their sum.
+    // dedicated and always-on (fix) loads in full. shed: with the proposed priority relay the boiler waits while the hob
+    // draws, so a phase sees the larger of the two and not their sum.
     const IGA = 40;                                       // A: the rating foreseen so far for the IGA and for each phase's RCD; NOT settled
     const demand = shed => ['L1', 'L2', 'L3'].map(p => {
       let gen = 0, ded = 0, hob = 0, boil = 0;
       for (const c of CIRCUITS) {
         if (c.ph !== '3F' && !c.ph.includes(p)) continue;
-        const va = c.va / (c.ph === '3F' ? 3 : c.ph.split('+').length);
+        const n = c.ph === '3F' ? 3 : c.ph.split('+').length, va = c.va / n;
+        ded += (c.fix || 0) / n;
         if (c.id === 'C8') hob = va; else if (c.id === 'C14') boil = va; else if (c.gen) gen += va; else ded += va;
       }
       return (0.7 * gen + ded + (shed ? Math.max(hob, boil) : hob + boil)) / 220;
     });
-    // Through each phase's 2P RCD: that phase's single-phase circuits without an RCD of their own ("+ ID" in spec), same
-    // criterion as demand()
-    const rcdAmps = ['L1', 'L2', 'L3'].map(p => CIRCUITS.filter(c => c.ph === p && !c.spec.includes('+ ID'))
-      .reduce((s, c) => s + (c.gen ? 0.7 : 1) * c.va, 0) / 220);
     const a1 = v => v.toFixed(1).replace('.', ','), range = a => `${Math.round(Math.min(...a))}–${Math.round(Math.max(...a))} A`;
-    const dFree = demand(false), dShed = demand(true);
-    const rcdOver = rcdAmps.map((v, i) => (Math.round(v * 10) / 10 > IGA ? `L${i + 1}` : '')).filter(Boolean);
-    const rcdTxt = `por los diferenciales de fase pasan ${rcdAmps.map(a1).join(' · ')} A (L1 · L2 · L3, demanda de cálculo)`
-      + (rcdOver.length ? `: el de ${IGA} A supuesto queda chico en ${rcdOver.join(' y ')}` : `: entran en ${IGA} A`);
-    const igaTxt = Math.max(...dShed) > IGA
-      ? `a definir por el instalador: la demanda de cálculo da ${range(dFree)} por fase (${range(dShed)} con relé de prioridad) y supera los ${IGA} A / 4×10 mm² supuestos (sin definir)`
-      : `${IGA} A / 4×10 mm² supuestos, sin definir (demanda de cálculo ${range(dShed)} por fase con relé de prioridad), a confirmar por el instalador`;
+    // Always-on loads of C16 (the UPS outlet of the rack, of2_ups, where the alarm panel also plugs in), W ≈ VA: ONT,
+    // router, switch and recorder without PoE (RACK_W, ASSUMED until there are datasheets), the PoE of the network plan's
+    // devices (AP, door camera), and the security plan's camera PoE and alarm. redPlan and segPlan (33d, 33h) are
+    // evaluated after this file and may lack these fields: read lazily, 0 when missing.
+    const RACK_W = 60;
+    const segLoad = () => {
+      let f = {}, net = 0;
+      try {
+        net = ((typeof redPlan !== 'undefined' && redPlan && redPlan.points) || []).reduce((s, p) => s + (+p.poeW || 0), 0);
+        f = (typeof segPlan !== 'undefined' && segPlan && segPlan.facts && segPlan.facts()) || {};
+      } catch (e) { /* still building */ }
+      return { net, poe: +f.poeW || 0, alarm: +f.alarmW || 0, cams: Array.isArray(f.cams) ? f.cams.length : +f.cams || 0 };
+    };
+    // Phase demand, the phase RCDs (that phase's single-phase circuits without an RCD of their own, "+ ID" in spec, same
+    // criterion as demand()) and the texts quoting them; calc() reruns when the security plan changes
+    let seg, dFree, dShed, rcdAmps, rcdTxt, igaTxt;
+    function calc() {
+      seg = segLoad();
+      C16.fix = RACK_W + seg.net + seg.poe + seg.alarm;
+      dFree = demand(false); dShed = demand(true);
+      rcdAmps = ['L1', 'L2', 'L3'].map(p => CIRCUITS.filter(c => c.ph === p && !c.spec.includes('+ ID'))
+        .reduce((s, c) => s + (c.gen ? 0.7 : 1) * c.va + (c.fix || 0), 0) / 220);
+      const rcdOver = rcdAmps.map((v, i) => (Math.round(v * 10) / 10 > IGA ? `L${i + 1}` : '')).filter(Boolean);
+      rcdTxt = `por los diferenciales de fase pasan ${rcdAmps.map(a1).join(' · ')} A (L1 · L2 · L3, demanda de cálculo)`
+        + (rcdOver.length ? `: el de ${IGA} A supuesto queda chico en ${rcdOver.join(', ').replace(/, (L\d)$/, ' y $1')}` : `: entran en ${IGA} A`);
+      igaTxt = Math.max(...dShed) > IGA
+        ? `a definir por el instalador: la demanda de cálculo da ${range(dFree)} por fase (${range(dShed)} con relé de prioridad) y supera los ${IGA} A / 4×10 mm² supuestos (sin definir)`
+        : `${IGA} A / 4×10 mm² supuestos, sin definir (demanda de cálculo ${range(dShed)} por fase con relé de prioridad), a confirmar por el instalador`;
+    }
     // Board size: IGA 4P (4) + SPD 3F+N (4) + one 2P RCD per phase (6) + priority relay and its contactor (3) + the
-    // circuits, plus 20 % spare (AEA), rounded up to a standard enclosure
-    const TP_USED = 17 + CIRCUITS.reduce((s, c) => s + (c.mod || 2), 0);
-    const TP_MODS = [36, 48, 54, 72, 96, 120, 144].find(m => m >= 1.2 * TP_USED);
+    // circuits, with at least 20 % of the enclosure free (AEA 90364-7-770, 770.16.4), rounded up to a standard enclosure.
+    // TP_PREV: the enclosure that was enough with 3 lighting circuits.
+    const TP_USED = 17 + CIRCUITS.reduce((s, c) => s + (c.mod || 2), 0), TP_PREV = 96;
+    const TP_MODS = [36, 48, 54, 72, 96, 120, 144].find(m => m >= TP_USED / 0.8);
 
     // ---- Electrical inventory (power) ----
     // Coordinates verified against ROOM_BOUNDS, D.openings & 3D furniture in tools/src/js/.
@@ -19284,11 +19371,11 @@ void main() {
     const ELEC_POINTS = [
       // === TABLERO PRINCIPAL (TP) ===
       {
-        id: 'tp_main', room: 'lavadero', cat: 'tablero', code: 'TP', circ: 'C1',
+        id: 'tp_main', room: 'lavadero', cat: 'tablero', code: 'TP', circ: 'TP',
         x: 12.26, z: 19.02, y: 1.55, face: 'west', dx: -0.22, dz: -0.05, size: 0.56,
         box: [0.55, 0.80, 0.14],
         title: `Tablero Principal (TP) · ${TP_MODS} Módulos DIN`,
-        spec: `IGA 4P (trifásico 3×380/220 V) y acometida: ${igaTxt} · 3× ID 2P 30mA Clase A (uno por fase), calibre a definir por el instalador: ${rcdTxt} · además ID 4P ${BOILER_BRK >= 40 ? 63 : 40}A/30mA caldera + ID 4P 25A/30mA anafe + ID 2P 25A/30mA bomba + ID 2P 40A/30mA solar · SPD Tipo 2 · ${CIRCUITS.length} circuitos (térmicas bipolares; tetrapolares en caldera y anafe) · relé de prioridad caldera/anafe (propuesta) · ${TP_USED} módulos ocupados + 20 % de reserva · PAT < 5 Ω`,
+        get spec() { return `IGA 4P (trifásico 3×380/220 V) y acometida: ${igaTxt} · 3× ID 2P 30mA Clase A (uno por fase), calibre a definir por el instalador: ${rcdTxt} · además ID 4P ${BOILER_BRK >= 40 ? 63 : 40}A/30mA caldera + ID 4P 25A/30mA anafe + ID 2P 25A/30mA bomba + ID 2P 40A/30mA solar · SPD Tipo 2 · ${CIRCUITS.length} circuitos, ${LUZ_CIRCS.length} de ellos de iluminación (térmicas bipolares; tetrapolares en caldera y anafe) · relé de prioridad caldera/anafe (propuesta) · ${TP_USED} módulos ocupados + al menos 20 % de reserva (AEA 770.16.4) = gabinete de ${TP_MODS} módulos${TP_MODS > TP_PREV ? `: no entra en uno de ${TP_PREV}, el que alcanzaba con 3 circuitos de iluminación (o se pasa la iluminación a un tablero seccional: lo define el instalador)` : ''} · PAT < 5 Ω`; },
         use: 'Centro de distribución en muro Este de Lavadero (eje geométrico de cargas: Cocina, Oficinas, Dormitorio, Living y Cochera, oculto de zona social).'
       },
 
@@ -19327,7 +19414,7 @@ void main() {
         x: 4.74, z: 33.52, y: groundAt(4.74, 33.52) + 1.30, face: 'south', dx: 0, dz: 0.40, size: 0.56,
         box: [0.40, 0.55, 0.20],
         title: 'Pilar de Luz · Medidor Trifásico + Tablero de Acometida',
-        spec: `Caja de medidor trifásico 3×380/220 V + caja de toma + IGA 4P + jabalina · acometida subterránea (≈ 25 m, estimado) hasta el TP del Lavadero · calibre del IGA y sección de la acometida: ${igaTxt}`,
+        get spec() { return `Caja de medidor trifásico 3×380/220 V + caja de toma + IGA 4P + jabalina · acometida subterránea (≈ 25 m, estimado) hasta el TP del Lavadero · calibre del IGA y sección de la acometida: ${igaTxt}`; },
         use: 'Trifásico porque la caldera eléctrica supera los 5 kW que la distribuidora da en monofásico (según su reglamento de suministro) · verificar que el pilar ya construido admita el medidor trifásico · sin medidor bidireccional: el inversor solar trabaja con inyección cero.'
       },
 
@@ -19345,9 +19432,9 @@ void main() {
         id: 'bomba', room: 'exterior', cat: 'toma20', code: 'BOM', circ: 'C15',
         x: 6.25, z: 26.40, y: groundAt(6.25, 26.40) + 0.40, face: 'north', dx: 0, dz: -0.36,
         box: [0.16, 0.20, 0.10],
-        title: 'Alimentación Bomba ½ HP + Presscontrol (caja estanca junto a la bomba)',
+        title: 'Alimentación Bomba ½ HP + control de presión (caja estanca junto a la bomba)',
         spec: 'Circuito exclusivo C15 · 3×2,5 mm² (L2 + N + PE) ≈ 16 m: cielorraso, baja por el muro Oeste del Lavadero y sigue enterrado en caño · térmica 2P C10A + ID 2P 25A/30mA en el TP, en la fase L2 (la caldera reparte en las tres) · caja estanca IP65 con seccionador',
-        use: 'Bomba periférica ½ HP (0,37 kW) con presscontrol (ver plano sanitario) · no está en un circuito de respaldo: en un corte de luz no hay bombeo · con la reserva B la bomba va al sótano técnico Norte y el circuito la sigue.'
+        use: 'Bomba periférica ½ HP (0,37 kW) con control de presión (ver plano sanitario) · no está en un circuito de respaldo: en un corte de luz no hay bombeo · con la reserva B la bomba va al sótano técnico Norte y el circuito la sigue.'
       },
       // === OFICINA 1 ===
       {
@@ -19379,10 +19466,10 @@ void main() {
         use: 'Alimentación superior oculta para Split Inverter 3500 fg sobre puerta P3 (cañería a azotea).'
       },
       {
-        id: 'of1_sw', room: 'oficina1', cat: 'llave', code: 'L2', circ: 'C1',
+        id: 'of1_sw', room: 'oficina1', cat: 'llave', code: 'L2', circ: 'C1c',
         x: 13.60, z: 14.48, y: 1.15, face: 'east', dx: 0.24, dz: -0.05,
         title: 'Llave 2 Puntos Ingreso Oficina 1 (junto a P3)',
-        spec: 'Circuito C1 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C1c · 1,5 mm² · +1,15 m NPT',
         use: 'Colgante lineal sobre escritorio + 2 spots trimless de cielorraso.'
       },
 
@@ -19437,10 +19524,10 @@ void main() {
         use: 'Unidad interior Split Grafito 3500 fg a +2,20..2,49 m (condensadora en azotea).'
       },
       {
-        id: 'of2_sw', room: 'oficina2', cat: 'llave', code: 'L2', circ: 'C1',
+        id: 'of2_sw', room: 'oficina2', cat: 'llave', code: 'L2', circ: 'C1c',
         x: 13.59, z: 17.66, y: 1.15, face: 'east', dx: 0.24, dz: -0.05,
         title: 'Llave 2 Puntos Ingreso Oficina 2 (junto a P3)',
-        spec: 'Circuito C1 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C1c · 1,5 mm² · +1,15 m NPT',
         use: 'Colgante lineal Up/Down UGR<19 + spots techo + LED indirecto TV/estantería.'
       },
 
@@ -19481,17 +19568,17 @@ void main() {
         use: 'Alimentación Split 3500 fg ultra silencioso (+2,18..2,48 m · condensadora en azotea).'
       },
       {
-        id: 'dor_sw_s', room: 'dormitorio', cat: 'llave', code: 'L3', circ: 'C1',
+        id: 'dor_sw_s', room: 'dormitorio', cat: 'llave', code: 'L3', circ: 'C1a',
         x: 13.34, z: 12.42, y: 1.15, face: 'north', dx: 0.02, dz: -0.26,
         title: 'Llave 3 Puntos Ingreso Dormitorio (junto a P2 Pasillo)',
-        spec: 'Circuito C1 · 1,5 mm² · Combinada con ambas cabeceras',
+        spec: 'Circuito C1a · 1,5 mm² · Combinada con ambas cabeceras',
         use: 'Colgante doble aro LED + veladores + tira LED respaldo/cortinero.'
       },
       {
-        id: 'dor_sw_n', room: 'dormitorio', cat: 'llave', code: 'L1', circ: 'C1',
+        id: 'dor_sw_n', room: 'dormitorio', cat: 'llave', code: 'L1', circ: 'C1a',
         x: 13.26, z: 8.49, y: 1.15, face: 'south', dx: -0.02, dz: 0.26,
         title: 'Llave Acceso Vestidor (junto a P2 Norte)',
-        spec: 'Circuito C1 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C1a · 1,5 mm² · +1,15 m NPT',
         use: 'Prendido rápido de luz general del Vestidor al ingresar.'
       },
 
@@ -19504,10 +19591,10 @@ void main() {
         use: 'Plancha a vapor vertical, aspiradora o cargador junto a banqueta.'
       },
       {
-        id: 'ves_sw', room: 'vestidor', cat: 'llave', code: 'L2', circ: 'C1',
+        id: 'ves_sw', room: 'vestidor', cat: 'llave', code: 'L2', circ: 'C1a',
         x: 15.13, z: 7.82, y: 1.15, face: 'west', dx: -0.24, dz: 0.02,
         title: 'Llave 2 Puntos Vestidor (junto a P2 Baño)',
-        spec: 'Circuito C1 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C1a · 1,5 mm² · +1,15 m NPT',
         use: 'Spots CRI 95 pasillo + tiras LED interiores placares y espejo.'
       },
 
@@ -19520,17 +19607,17 @@ void main() {
         use: 'Secador de pelo, planchita o cepillo eléctrico junto a vanitory Este (>60 cm de ducha).'
       },
       {
-        id: 'bp_led', room: 'bano_ppal', cat: 'toma10', code: 'LED', circ: 'C1',
+        id: 'bp_led', room: 'bano_ppal', cat: 'toma10', code: 'LED', circ: 'C1a',
         x: 17.67, z: 7.36, y: 1.65, face: 'west', dx: -0.26, dz: -0.04,
         title: 'Caja Oculta Espejo LED IP44 (Baño Principal)',
-        spec: 'Circuito C1 · 1,5 mm² · Punto oculto tras espejo + driver bajo vanitory',
+        spec: 'Circuito C1a · 1,5 mm² · Punto oculto tras espejo + driver bajo vanitory',
         use: 'Alimentación 220V/12V para espejo retroiluminado LED y desempañador.'
       },
       {
-        id: 'bp_sw', room: 'bano_ppal', cat: 'llave', code: 'L2', circ: 'C1',
+        id: 'bp_sw', room: 'bano_ppal', cat: 'llave', code: 'L2', circ: 'C1a',
         x: 15.34, z: 7.82, y: 1.15, face: 'east', dx: 0.24, dz: 0.04,
         title: 'Llave 2 Puntos Ingreso Baño Principal (junto a P2)',
-        spec: 'Circuito C1 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C1a · 1,5 mm² · +1,15 m NPT',
         use: 'Spots techo IP44 + espejo LED / LED bajo vanitory.'
       },
 
@@ -19543,17 +19630,17 @@ void main() {
         use: 'Secador de pelo / afeitadora junto a vanitory Norte.'
       },
       {
-        id: 'bs_led', room: 'bano_serv', cat: 'toma10', code: 'LED', circ: 'C1',
+        id: 'bs_led', room: 'bano_serv', cat: 'toma10', code: 'LED', circ: 'C1b',
         x: 13.95, z: 18.95, y: 1.68, face: 'south', dx: 0.04, dz: 0.14,
         title: 'Caja Oculta Espejo Circular LED (Baño Servicio)',
-        spec: 'Circuito C1 · 1,5 mm² · Punto oculto tras espejo Ø 70 cm',
+        spec: 'Circuito C1b · 1,5 mm² · Punto oculto tras espejo Ø 70 cm',
         use: 'Retroiluminación LED cálida del espejo circular y tira inferior vanitory.'
       },
       {
-        id: 'bs_sw', room: 'bano_serv', cat: 'llave', code: 'L2', circ: 'C1',
+        id: 'bs_sw', room: 'bano_serv', cat: 'llave', code: 'L2', circ: 'C1b',
         x: 13.58, z: 19.48, y: 1.15, face: 'east', dx: 0.28, dz: 0.02,
         title: 'Llave 2 Puntos Ingreso Baño Servicio (junto a P2)',
-        spec: 'Circuito C1 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C1b · 1,5 mm² · +1,15 m NPT',
         use: 'Spots techo IP44 + espejo LED.'
       },
 
@@ -19566,17 +19653,17 @@ void main() {
         use: 'Base de aspiradora robot o limpieza a mitad del pasillo de 7,77 m.'
       },
       {
-        id: 'pas_sw_n', room: 'pasillo', cat: 'llave', code: 'L2', circ: 'C1',
+        id: 'pas_sw_n', room: 'pasillo', cat: 'llave', code: 'L2', circ: 'C1b',
         x: 12.44, z: 13.55, y: 1.15, face: 'east', dx: 0.24, dz: 0,
         title: 'Llave Combinada Pasillo Norte',
-        spec: 'Circuito C1 · 1,5 mm² · Combinada 2 vías + balizas',
+        spec: 'Circuito C1b · 1,5 mm² · Combinada 2 vías + balizas',
         use: 'Control de 4 spots trimless y balizas de zócalo desde extremo Dormitorio/Oficina 1.'
       },
       {
-        id: 'pas_sw_s', room: 'pasillo', cat: 'llave', code: 'L2', circ: 'C1',
+        id: 'pas_sw_s', room: 'pasillo', cat: 'llave', code: 'L2', circ: 'C1b',
         x: 13.38, z: 19.35, y: 1.15, face: 'west', dx: -0.24, dz: 0,
         title: 'Llave Combinada Pasillo Sur + Deck Oeste',
-        spec: 'Circuito C1 · 1,5 mm² · Combinada 2 vías + salida Deck PV2',
+        spec: 'Circuito C1b · 1,5 mm² · Combinada 2 vías + salida Deck PV2',
         use: 'Control de pasillo desde acceso Cocina/Comedor (muro sólido Norte de P2 Baño Servicio) y apliques Deck Oeste.'
       },
 
@@ -19603,10 +19690,10 @@ void main() {
         use: 'Radiador secarropa slim vertical negro mate en pared Oeste.'
       },
       {
-        id: 'lav_sw', room: 'lavadero', cat: 'llave', code: 'L2', circ: 'C2',
+        id: 'lav_sw', room: 'lavadero', cat: 'llave', code: 'L2', circ: 'C2a',
         x: 12.25, z: 19.39, y: 1.15, face: 'west', dx: -0.24, dz: 0.14,
         title: 'Llave 2 Puntos Ingreso Lavadero (junto a P2)',
-        spec: 'Circuito C2 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C2a · 1,5 mm² · +1,15 m NPT',
         use: 'Plafón/spots techo + tira LED bajo alacena.'
       },
 
@@ -19661,10 +19748,10 @@ void main() {
         use: 'Horno eléctrico chico de apoyo (45–50 L · +0,95 m) + microondas común de apoyo (+1,55 m).'
       },
       {
-        id: 'coc_sw', room: 'cocina', cat: 'llave', code: 'L3', circ: 'C2',
+        id: 'coc_sw', room: 'cocina', cat: 'llave', code: 'L3', circ: 'C2a',
         x: 12.40, z: 21.08, y: 1.15, face: 'east', dx: 0.28, dz: 0.08,
         title: 'Llave 3 Puntos Cocina (mocheta paso Este)',
-        spec: 'Circuito C2 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C2a · 1,5 mm² · +1,15 m NPT',
         use: 'Riel magnético 48V + LED bajo alacena/vitrina vidrio acanalado + LED zócalo flotante.'
       },
 
@@ -19684,10 +19771,10 @@ void main() {
         use: 'Toma auxiliar en zona Comedor / transición Quincho.'
       },
       {
-        id: 'com_sw', room: 'comedor', cat: 'llave', code: 'L2', circ: 'C2',
+        id: 'com_sw', room: 'comedor', cat: 'llave', code: 'L2', circ: 'C2b',
         x: 13.37, z: 25.45, y: 1.15, face: 'west', dx: -0.28, dz: 0.18,
         title: 'Llave 2 Puntos Comedor / Apertura Quincho (junto a PV1)',
-        spec: 'Circuito C2 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C2b · 1,5 mm² · +1,15 m NPT',
         use: 'Colgante lineal LED 1,60 m sobre mesa 8 personas + 4 spots Comedor.'
       },
 
@@ -19728,10 +19815,10 @@ void main() {
         use: 'Split Inverter 6000 fg (+2,18..2,50 m) cubriendo todo el Estar y Comedor.'
       },
       {
-        id: 'est_sw', room: 'estar', cat: 'llave', code: 'L3', circ: 'C2',
+        id: 'est_sw', room: 'estar', cat: 'llave', code: 'L3', circ: 'C2b',
         x: 12.02, z: 28.83, y: 1.15, face: 'north', dx: -0.05, dz: -0.28,
         title: 'Llave 3 Puntos Ingreso Principal (junto a P1)',
-        spec: 'Circuito C2 · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C2b · 1,5 mm² · +1,15 m NPT',
         use: 'Colgante doble aro Estar + garganta LED cielorraso + luces exteriores frente/ingreso.'
       },
 
@@ -19765,19 +19852,19 @@ void main() {
         use: 'Ventilador exterior, calefactor portátil o equipo de música junto al carro bar.'
       },
       {
-        id: 'qui_sw', room: 'quincho', cat: 'llave', code: 'L4', circ: 'C3',
+        id: 'qui_sw', room: 'quincho', cat: 'llave', code: 'L4', circ: 'C3a',
         x: 13.58, z: 25.48, y: 1.15, face: 'east', dx: 0.28, dz: 0,
         title: 'Llaves 4 Puntos IP55 Quincho (junto a PV1)',
-        spec: 'Circuito C3 · 1,5 mm² · Caja estanca IP55 · +1,15 m NPT',
+        spec: 'Circuito C3a · 1,5 mm² · Caja estanca IP55 · +1,15 m NPT',
         use: 'Colgantes isla + luz asador + colgante lineal comedor + apliques/LED muro Sur + corte del ventilador de techo (su control remoto va en el soporte de pared al lado, z 25,70).'
       },
 
       {
-        id: 'qui_fan', room: 'quincho', cat: 'techo', code: 'VT', circ: 'C3',
+        id: 'qui_fan', room: 'quincho', cat: 'techo', code: 'VT', circ: 'C3a',
         x: 15.55, z: 23.66, y: 2.56, face: 'ceil', dx: 0, dz: 0,
         box: [0.10, 0.04, 0.10],
         title: 'Boca de Techo Ventilador DC 52" · Caja Octogonal con Gancho (Quincho)',
-        spec: 'Circuito C3 · 1,5 mm² · Caja octogonal reforzada para ventilador con gancho (apta ≥ 15 kg) · Cielorraso +2,56 m',
+        spec: 'Circuito C3a · 1,5 mm² · Caja octogonal reforzada para ventilador con gancho (apta ≥ 15 kg) · Cielorraso +2,56 m',
         use: 'Ventilador de techo entre isla y mesa (x 15,55 · z 23,66) · fase cortada por el 4º módulo de la llave del Quincho · velocidad, giro y temporizador por control remoto.'
       },
 
@@ -19790,10 +19877,10 @@ void main() {
         use: 'Hidrolavadora, aspiradora vehicular, compresor y herramientas eléctricas.'
       },
       {
-        id: 'coc_sw_g', room: 'cochera', cat: 'llave', code: 'L2', circ: 'C3',
+        id: 'coc_sw_g', room: 'cochera', cat: 'llave', code: 'L2', circ: 'C3b',
         x: 13.59, z: 28.72, y: 1.15, face: 'east', dx: 0.28, dz: 0,
         title: 'Llave 2 Puntos IP55 Cochera + Bolardos Rampa',
-        spec: 'Circuito C3 · 1,5 mm² · Estanco IP55 + sensor crepuscular/movimiento',
+        spec: 'Circuito C3b · 1,5 mm² · Estanco IP55 + sensor crepuscular/movimiento',
         use: 'Líneas LED cielorraso lapacho + cenefa frontal + apliques + placa de numeración LED.'
       },
 
@@ -19810,10 +19897,11 @@ void main() {
     // ---- Lighting outlets: one per luminaire of the 3D model, read from the scene (no coordinate is retyped here) ----
     // Fixtures: the tagged objects of realView filed under "Iluminación · <zona>", plus the backlit / LED-line pieces filed
     // under other categories. LED strips: LED_STRIPS (08-zones-fixtures.js). Zone: the ZONES entry whose lens material the
-    // fixture carries. Power: only when the fixture's own card gives a single W figure; if it gives none or several the
-    // point shows no W of its own, just the zone total (ZONES[zone].watts). Circuit: the one of the room's switches;
-    // outdoors only where a switch's `use` names the lights (SW_EXT), otherwise left to the installer. The floor lamp is
-    // plugged into an outlet (est_sofa): not a lighting outlet.
+    // fixture carries. Power: the fixture's own card when it gives a single W figure; the W of the zone total
+    // (ZONES[zone].watts) that no card gives go to the zone's fixtures without a figure (ASSUMED), or are spread over all of
+    // them. Circuit: by zone (LUZ_CIRC), contiguous groups of at most IUG_MAX outlets; the façade and the garden paths split
+    // by side (plan x 13: the house's long axis; z 28,5: the street front). Switch: the room's, outdoors the one whose `use`
+    // names the lights (SW_EXT). The floor lamp is plugged into an outlet (est_sofa): not a lighting outlet.
     const LUZ_TYPES = [   // [name pattern, type, plan code, mounting (a faceNames key or its text)]
       [/^Spot/, 'Spot embutido', 'SP', 'ceil'],
       [/^Aplique/, 'Aplique de pared', 'AP', 'en pared'],
@@ -19829,6 +19917,10 @@ void main() {
       ['deck', /^Aplique/, 'pas_sw_s'], ['rampa', /^Bolardo/, 'coc_sw_g'], ['fachada', /^Placa/, 'coc_sw_g'],
       ['fachada', /Fachada Sur|Acceso Principal/, 'est_sw'],
     ];
+    const LUZ_CIRC = { dormitorio: 'C1a', vestidor: 'C1a', bano_ppal: 'C1a', pasillo: 'C1b', bano_serv: 'C1b', oficina1: 'C1c', oficina2: 'C1c',
+      lavadero: 'C2a', cocina: 'C2a', comedor: 'C2b', estar: 'C2b', quincho: 'C3a', cochera: 'C3b', rampa: 'C18a', deck: 'C18d',
+      jardin: L => (L.x < 13 ? 'C18d' : 'C18b'),
+      fachada: L => (/Columna|Muro Piedra Cochera/.test(L.name) ? 'C18b' : L.z > 28.5 ? 'C18a' : L.x < 13 ? 'C18d' : 'C18c') };
     const zoneOfMat = new Map(Object.values(ZONES).flatMap(Z => [[Z.lensMat, Z], [Z.ledMat, Z]]));
     const lamps = [];
     world.updateMatrixWorld(true);
@@ -19842,63 +19934,96 @@ void main() {
       const [, type, code, face] = LUZ_TYPES.find(([re]) => re.test(i.name));
       const w = [...new Set(i.notes.join(' ').match(/\d+ W\b/g))];
       lamps.push({ Z, type, code, face, name: i.name, x: c.x, y: (i.y0 + i.y1) / 2, z: c.z, box: [i.w, i.h, i.d],
-        watts: w.length === 1 ? `${w[0]} LED (ficha del modelo 3D)` : '' });
+        own: w.length === 1 ? parseInt(w[0], 10) : 0, watts: w.length === 1 ? `${w[0]} LED (ficha del modelo 3D)` : '' });
     });
     for (const s of LED_STRIPS) {
       const Z = ZONES[s.zoneKey];
       lamps.push({ Z, type: 'Tira LED', code: 'TL', face: 'tira embutida', name: `Tira LED ${num(s.len)} m (${Z.name})`,
-        x: s.x, y: s.y, z: s.z, box: [s.len, 0.018, 0.018], watts: `${s.watts} W LED (largo × W/m del modelo 3D)` });
+        x: s.x, y: s.y, z: s.z, box: [s.len, 0.018, 0.018], own: s.watts, watts: `${s.watts} W LED (largo × W/m del modelo 3D)` });
     }
-    const luzByZone = {};
-    for (const L of lamps) luzByZone[L.Z.key] = (luzByZone[L.Z.key] || 0) + 1;
+    const zoneW = {};    // per zone: [W given by the fixtures' own cards, fixtures without a figure, fixtures]
+    for (const L of lamps) { const z = zoneW[L.Z.key] = zoneW[L.Z.key] || [0, 0, 0]; z[0] += L.own; z[1] += !L.own; z[2]++; }
+    for (const L of lamps) {
+      const [known, unk, n] = zoneW[L.Z.key], rest = Math.max(0, L.Z.watts - known);
+      L.w = L.own ? L.own + (unk ? 0 : rest / n) : rest / unk;
+    }
     const LUZ_POINTS = lamps.map((L, n) => {
       const own = ELEC_POINTS.filter(p => p.cat === 'llave' && p.room === L.Z.key);
       const sw = own.length ? own : SW_EXT.filter(([z, re]) => z === L.Z.key && re.test(L.name)).map(([, , id]) => ELEC_POINTS.find(p => p.id === id));
-      const c = sw.length && CIRCUITS.find(q => q.id === sw[0].circ);
+      const k = LUZ_CIRC[L.Z.key], c = CIRCUITS.find(q => q.id === (typeof k === 'function' ? k(L) : k));
       return {
-        id: `luz_${n}`, room: PLAN_ROOM_NAMES[L.Z.key] ? L.Z.key : 'exterior', cat: 'luz', code: L.code, circ: c ? c.id : 'a definir',
+        id: `luz_${n}`, room: PLAN_ROOM_NAMES[L.Z.key] ? L.Z.key : 'exterior', cat: 'luz', code: c ? c.id : L.code, circ: c ? c.id : 'a definir', w: L.w,
         x: L.x, z: L.z, y: L.y, face: L.face, box: L.box, size: 0.30, bare: true,
         title: L.name,
-        spec: `${c ? `Circuito ${c.id} ${c.name} · ${c.spec} (el de su llave de luz)` : 'Circuito a definir por el instalador'} · ${L.type} · ${L.watts || 'potencia propia no informada en el modelo 3D'}`,
-        use: `${sw.length ? `Llave${sw.length > 1 ? 's' : ''} de luz en este plano: ${sw.map(p => `[${p.code}] ${p.title} (${p.use.replace(/\.$/, '')})`).join(' / ')}` : 'Ninguna llave de este plano la nombra: comando y circuito a definir por el instalador'}`
-          + ` · ${L.Z.name}: ${L.Z.watts} W LED instalados en total según el modelo 3D (${luzByZone[L.Z.key]} bocas de iluminación en este plano)`
+        spec: `${c ? `Circuito ${c.id} ${c.name} · ${c.spec}` : 'Circuito a definir por el instalador'} · ${L.type} · ${L.watts || (L.w ? `${Math.round(L.w)} W LED supuestos (lo que falta para el total de la zona en el modelo 3D)` : 'potencia propia no informada en el modelo 3D')}`,
+        use: `${sw.length ? `Llave${sw.length > 1 ? 's' : ''} de luz en este plano: ${sw.map(p => `[${p.code}] ${p.title} (${p.use.replace(/\.$/, '')})`).join(' / ')}` : 'Ninguna llave de este plano la nombra: comando a definir por el instalador'}`
+          + ` · ${L.Z.name}: ${L.Z.watts} W LED instalados en total según el modelo 3D (${zoneW[L.Z.key][2]} bocas de iluminación en este plano)`
           + ' · la boca, la fuente o driver y la cañería los define el instalador.'
       };
     });
     ELEC_POINTS.push(...LUZ_POINTS);
+    // Outlets per circuit: switches and boards are not outlets (AEA 90364-7-770, 770.6.6 note 1). Lighting circuits: their
+    // luminaires plus the mirror boxes and the fan box they feed; demand 150 VA × 0,66 per outlet, or the LED W if higher.
+    const NOT_BOCA = new Set(['llave', 'tablero']);
+    const bocasOf = (id, pts = ELEC_POINTS) => pts.filter(p => p.circ === id && !NOT_BOCA.has(p.cat)).length;
     const luzIn = circ => LUZ_POINTS.filter(p => p.circ === circ).length;
+    for (const c of LUZ_CIRCS) {
+      c.bocas = bocasOf(c.id);
+      c.w = Math.round(LUZ_POINTS.reduce((s, p) => s + (p.circ === c.id ? p.w : 0), 0));
+      c.va = Math.max(Math.round(0.66 * 150 * c.bocas), c.w);
+    }
+    const luzMax = Math.max(...LUZ_CIRCS.map(c => c.bocas)), luzW = LUZ_CIRCS.reduce((s, c) => s + c.w, 0);
+    const luzBoxes = LUZ_CIRCS.reduce((s, c) => s + c.bocas, 0) - LUZ_POINTS.length + luzIn('a definir');
 
     $('elecCircBadge').textContent = `${CIRCUITS.length} circ.`;
     $('elecTpMods').textContent = TP_MODS;
     const amps = a => a.map(v => Math.round(v)).join(' · ');
-    $('elecDemand').textContent = `Demanda de cálculo por fase L1 · L2 · L3 (estimación con el criterio de AEA 90364-7-771: usos generales × 0,7 + cargas fijas a potencia nominal; supuestos: 15 bocas por circuito de iluminación y 550 VA para la bomba): ${amps(dFree)} A. `
-      + `De eso, la caldera de ${EQ.boiler.kw} kW sola pone ${Math.round(EQ.boiler.kw * 1000 / 3 / 220)} A en cada fase y el termotanque ${Math.round(EQ.dhw.watts / 220)} A en L1. `
-      + `Con relé de prioridad (propuesta: la caldera espera mientras el anafe consume): ${amps(dShed)} A. `
-      + (Math.max(...dShed) > IGA ? `Supera el IGA 4P ${IGA}A supuesto (sin definir): da hasta ${a1(Math.max(...dFree) / IGA)} veces ese valor (${a1(Math.max(...dShed) / IGA)} con el relé). Con estos equipos el IGA de ${IGA} A y la acometida de 4×10 mm² no alcanzan: lo tienen que resolver el instalador electricista y la distribuidora (potencia a contratar, IGA, acometida, o un gestor de cargas que no deje sumar caldera, anafe y splits).` : `Entra en el IGA 4P ${IGA}A supuesto (sin definir).`)
-      + ` Diferenciales: ${rcdTxt}; su calibre lo define el instalador.`
-      + ` Iluminación: el plano marca ${LUZ_POINTS.length} bocas de iluminación, una por cada luminaria o tira LED del modelo 3D (${totalHouseInstalledW} W LED instalados en total). La demanda no usa esos W: mantiene el supuesto de 15 bocas por circuito. Con las luminarias del modelo, C1 lleva ${luzIn('C1')}, C2 ${luzIn('C2')} y C3 ${luzIn('C3')}, y ${luzIn('a definir')} exteriores quedan sin circuito asignado: donde se superan las 15 supuestas, el instalador define cuántos circuitos de iluminación hacen falta.`;
+    // Recomputes demand and its texts (panel note, cards of the TP and the pilar) for the security plan's current loads
+    function update(entries = []) {
+      calc();
+      for (const e of entries) if (e.pt.id === 'tp_main' || e.pt.id === 'pilar') e.group.userData.info.notes[1] = `Circuito y Especificación: ${e.pt.spec}`;
+      $('elecDemand').textContent = `Demanda de cálculo por fase L1 · L2 · L3 (estimación con el criterio de AEA 90364-7-771: usos generales × 0,7 + cargas fijas a potencia nominal; supuesto: 550 VA para la bomba): ${amps(dFree)} A. `
+        + `De eso, la caldera de ${EQ.boiler.kw} kW sola pone ${Math.round(EQ.boiler.kw * 1000 / 3 / 220)} A en cada fase y el termotanque ${Math.round(EQ.dhw.watts / 220)} A en L1. `
+        + `Con relé de prioridad (propuesta: la caldera espera mientras el anafe consume): ${amps(dShed)} A. `
+        + (Math.max(...dShed) > IGA ? `Supera el IGA 4P ${IGA}A supuesto (sin definir): da hasta ${a1(Math.max(...dFree) / IGA)} veces ese valor (${a1(Math.max(...dShed) / IGA)} con el relé). Con estos equipos el IGA de ${IGA} A y la acometida de 4×10 mm² no alcanzan: lo tienen que resolver el instalador electricista y la distribuidora (potencia a contratar, IGA, acometida, o un gestor de cargas que no deje sumar caldera, anafe y splits).` : `Entra en el IGA 4P ${IGA}A supuesto (sin definir).`)
+        + ` Diferenciales: ${rcdTxt}; su calibre lo define el instalador.`
+        + ` Iluminación: ${LUZ_POINTS.length} bocas, una por luminaria o tira LED del modelo 3D, más ${luzBoxes} cajas que alimentan espejos LED y el ventilador, repartidas por zona en ${LUZ_CIRCS.length} circuitos de hasta ${luzMax} bocas; la norma admite ${IUG_MAX} por circuito de iluminación de uso general (AEA 90364-7-771, 771.7.6; lo mismo dice 770.6.6 a) I en la edición 2017).`
+        + ` Las exteriores van en circuitos propios (C18), como recomienda la norma para lugares a la intemperie (770.6.6 a)); la sección y el cable de los tramos enterrados los define el instalador.`
+        + ` Cada circuito de iluminación se calcula con 150 VA por boca × 0,66 (AEA 771.9.1): las luminarias del modelo suman ${luzW} W LED, menos que ese mínimo, así que no cambian la demanda.`
+        + ` C16 suma completos, además de las tomas de las oficinas, los equipos que quedan siempre prendidos en la toma con UPS del rack: ${Math.round(C16.fix)} W = ${RACK_W} W supuestos de ONT, router, switch y grabador`
+        + (seg.net ? ` + ${Math.round(seg.net)} W de PoE del punto de acceso y el videoportero (plano de Red)` : '')
+        + (seg.poe || seg.alarm ? ` + ${Math.round(seg.poe)} W de PoE de ${seg.cams ? `las ${seg.cams} cámaras` : 'las cámaras'} + ${Math.round(seg.alarm)} W de la alarma (plano de Seguridad).` : '; las cámaras y la alarma no se suman porque el plano de Seguridad no informa su consumo.');
+    }
+    update();
     const plan = pointPlan({
-      btn, hud, id: 'elec', cnt: 'ec', flag: 'isElec', plan: 'Plano Eléctrico', unit: 'bocas', points: ELEC_POINTS,
+      btn, hud, id: 'elec', cnt: 'ec', flag: 'isElec', plan: 'Plano Eléctrico', unit: 'puntos', points: ELEC_POINTS,
       cats: ['tablero', 'toma10', 'toma20', 'ac', 'llave', 'luz', 'techo'],
-      onRefresh(perCirc, room) {
-        const tbody = $('elecCircBody');
+      onOpen() { update(plan.entries); },
+      onRefresh(_, room) {
+        const pts = ELEC_POINTS.filter(p => !room || p.room === room), tbody = $('elecCircBody');
+        const row = (a, b, n) => tbody.insertAdjacentHTML('beforeend', `<tr><td>${a}</td><td>${b}</td><td>${n || '—'}</td></tr>`);
         tbody.innerHTML = '';
         for (const c of CIRCUITS) {
-          const n = perCirc[c.id] || 0;
+          const n = bocasOf(c.id, pts);
           if (room && n === 0) continue;
-          const tr = document.createElement('tr');
-          tr.innerHTML = `<td><strong>${c.id}</strong> ${c.name}</td><td>${c.ph} · ${c.spec}</td><td>${n || '—'}</td>`;
-          tbody.appendChild(tr);
+          row(`<strong>${c.id}</strong> ${c.name}${c.luz ? ` · ${c.w} W LED` : c.fix ? ` · ${Math.round(c.fix)} W siempre prendidos` : ''}`, `${c.ph} · ${c.spec}`, n);
         }
+        row('Llaves y tableros (no son bocas)', '', pts.filter(p => NOT_BOCA.has(p.cat)).length);
       }
     });
+    // The security plan announces changes of its cameras (33h-seguridad.js)
+    addEventListener('casa:seg-change', () => { update(plan.entries); if (plan.isActive()) plan.refresh(); });
     plan.summary = () => {
+      calc();
       const [a1, a2, a3] = dFree, [s1, s2, s3] = dShed;
       return { elecBocas: ELEC_POINTS.length, elecLuces: LUZ_POINTS.length, elecLucesW: totalHouseInstalledW, elecCircuits: CIRCUITS.length, elecTpModules: TP_MODS, elecIgaA: IGA,
-        elecDemandL1A: a1, elecDemandL2A: a2, elecDemandL3A: a3, elecDemandShedL1A: s1, elecDemandShedL2A: s2, elecDemandShedL3A: s3 };
+        elecDemandL1A: a1, elecDemandL2A: a2, elecDemandL3A: a3, elecDemandShedL1A: s1, elecDemandShedL2A: s2, elecDemandShedL3A: s3,
+        elecLuzCircuits: LUZ_CIRCS.length, elecLuzBocasMax: luzMax, elecLuzSinCircuito: luzIn('a definir'), elecRackW: Math.round(C16.fix * 10) / 10 };
     };
     // Values for the "Recomendaciones" panel (33g-recs.js); `pending`: the plan's own points whose title says they are not settled
-    plan.facts = () => ({ iga: IGA, dFree, dShed, rcdAmps, rcdRating: IGA, boilerA: BOILER_A, boilerKw: EQ.boiler.kw,
+    plan.facts = () => (calc(), { iga: IGA, dFree, dShed, rcdAmps, rcdRating: IGA, boilerA: BOILER_A, boilerKw: EQ.boiler.kw,
+      luz: { max: IUG_MAX, unassigned: luzIn('a definir'), circuits: LUZ_CIRCS.map(c => ({ id: c.id, name: c.name, ph: c.ph, bocas: c.bocas, w: c.w, va: c.va })) },
+      tp: { modules: TP_MODS, used: TP_USED, prev: TP_PREV, circuits: CIRCUITS.length }, rackW: C16.fix,
       pending: ELEC_POINTS.filter(p => PENDING_RE.test(p.title)).map(p => ({ id: p.id, title: p.title, text: p.use.split(' · ')[0] })) });
     return plan;
   })();
@@ -20007,7 +20132,7 @@ void main() {
       A: { key: 'A', name: 'Cisterna enterrada · lateral Oeste (recomendada)', cis: [6.25, 27.75], r: 0.55, buried: true, pump: [6.25, 26.55],
            acom: [METER, [5.80, 32.00], WEST, [6.25, 28.30]], main: MAIN_W, by: [WEST, [6.95, 29.00], [6.95, 26.10]], csFr: true,
            pros: 'Entre el muro ciego del Estar y el lindero Oeste, a 1,5 m de ambos, a ~6 m del medidor y lejos de toda cañería cloacal · tapa a nivel del patio · agua fresca · llena por gravedad (la calle está ~2,5 m más alta que el piso).',
-           cons: 'Aspiración negativa (~1,3 m): bomba periférica con válvula de pie y cebado; una presurizadora «bajo carga» no sirve acá · confirmar con el municipio que se acepta una cisterna enterrada (la Guía nacional 2023 la prohíbe en el área AySA).' },
+           cons: 'Aspiración negativa (~1,3 m): bomba periférica con válvula de pie y cebado; una presurizadora «bajo carga» no sirve acá · confirmar con el municipio que se acepta una cisterna enterrada (la Guía nacional 2023 la prohíbe en algunas áreas de servicio).' },
       B: { key: 'B', name: 'Cisterna bajo la casa · sótano técnico Norte', cis: [13.70, 7.20], r: 0.55, buried: false, pump: [14.60, 7.20],
            acom: [METER, [5.80, 32.00], [6.00, 29.00], [6.00, 7.20], [13.15, 7.20]], main: [[14.85, 7.20], [14.85, 8.39], [14.85, 8.39, YC], [14.85, 8.52, YC]],
            by: [[12.40, 7.20], [12.40, 6.70], [14.85, 6.70], [14.85, 7.20]], csFr: false,
@@ -20016,7 +20141,7 @@ void main() {
       C: { key: 'C', name: 'Tanque tricapa sobre nivel · lateral Oeste', cis: [6.25, 27.75], r: 0.54, buried: false, pump: [6.25, 26.55],
            acom: [METER, [5.80, 32.00], WEST, [6.25, 28.30]], main: MAIN_W, by: [WEST, [6.95, 29.00], [6.95, 26.10]], csFr: true,
            pros: 'El más simple y sin dudas normativas: tanque a la vista sobre base, bomba siempre cebada (bajo carga), inspección directa.',
-           cons: 'Tanque de 1,3 m de alto junto al frente: necesita cerramiento con sombra (el sol calienta el agua y degrada el plástico) · igual requiere presscontrol: sin altura no arranca una presurizadora por flujo.' },
+           cons: 'Tanque de 1,3 m de alto junto al frente: necesita cerramiento con sombra (el sol calienta el agua y degrada el plástico) · igual requiere control de presión: sin altura no arranca una presurizadora por flujo.' },
     };
 
     // ---- Sewer (under the slab, PP with rubber ring). Trunk Ø110 at 2 %, 45° bend from the corridor ----
@@ -20167,10 +20292,10 @@ void main() {
         opt.pros, `Contras: ${opt.cons}`,
         'Tapa hermética 50×50 y ventilación de 1" (Código de Edificación municipal, 18.3) · lejos de cañerías y cámaras cloacales · limpieza y desinfección anual']),
         b => solid(b, SOLID_CYL, cx, (top + bot) / 2, cz, opt.r, H_T, opt.r, 0x22a5c4, 0.55));
-      sym('tanque', 'B', 'exterior', px, pz, pumpY - 0.15, pumpY + 0.2, card('Equipo de bombeo 1/2 HP (0,37 kW) + presscontrol', 0.45, 0.30, pumpY - 0.15, pumpY + 0.2, [
+      sym('tanque', 'B', 'exterior', px, pz, pumpY - 0.15, pumpY + 0.2, card('Equipo de bombeo 1/2 HP (0,37 kW) + control de presión', 0.45, 0.30, pumpY - 0.15, pumpY + 0.2, [
         opt.key === 'A' ? 'Bomba periférica 1/2 HP con válvula de pie y filtro dentro de la cisterna (aspiración ~1,3 m, cebado inicial)'
                         : 'Bomba periférica 1/2 HP «bajo carga» (el agua del tanque queda por encima de la bomba, siempre cebada)',
-        'Arranque por PRESIÓN: presscontrol o presostato + vaso de expansión 5–8 L y manómetro · una presurizadora por flujo (tipo Rowa Tango) necesita el tanque 0,60 m sobre el artefacto más alto y acá no sirve',
+        'Arranque por PRESIÓN: control de presión o presostato + vaso de expansión 5–8 L y manómetro · una presurizadora por flujo necesita el tanque 0,60 m sobre el artefacto más alto y acá no sirve',
         `Válvula de retención, llaves esféricas de aislación y unión doble · presión máx. de la bomba ≈ 4 bar, por debajo de los ${WH.bar} bar de presión máxima del termotanque`,
         'Alimentación eléctrica: circuito propio con disyuntor 30 mA (tablero TP Lavadero) · gabinete ventilado y desagotable',
         PUMP.note]),
@@ -20517,7 +20642,7 @@ void main() {
     const simul = list => { const sum = list.reduce((s, f) => s + QF[f.code], 0), n = list.length; return n > 1 ? sum / Math.sqrt(n - 1) : sum; };   // Kc = 1/√(n−1)
     const Q_REAL = 0.15 + 0.15 + 0.10;                    // L/s: two 9 L/min showers + one kitchen tap at once (assumed everyday peak)
     const hw = (qls, dmm, L) => 10.67 * Math.pow(qls / 1000, 1.852) / (Math.pow(150, 1.852) * Math.pow(dmm / 1000, 4.87)) * L;   // Hazen-Williams, C 150
-    const DI = { 32: 21.2, 25: 16.6, 20: 13.2 };          // PP-R PN 20 (SDR 6) inner diameters, mm (Acqua System catalogue)
+    const DI = { 32: 21.2, 25: 16.6, 20: 13.2 };          // PP-R PN 20 (SDR 6) inner diameters, mm (manufacturer catalogue)
     const vel = (qls, d) => qls / 1000 / (Math.PI * (DI[d] / 2000) ** 2);
     const runOf = id => flat((COLD.find(t => t.id === id) || HOT.find(t => t.id === id)).pts, 0);
     const HOT_BP_LEN = runLen(flat(HOT[0].pts, 0)) + (13.04 - 10.52) + planLen(runOf('H_N')) + runLen(flat(HOT[5].pts, YH));
@@ -20979,14 +21104,14 @@ void main() {
       }
     }
     // Under a panel the sheet is in shade and does not see the night sky: its sol-air excess over the air drops ~70 %
-    // (assumption, in line with Dominguez, Kleissl & Luvall 2011, Solar Energy 85: 2244-2255). A getter keeps the HVAC sim
+    // (assumption, in line with a published field study). A getter keeps the HVAC sim
     // in step with the switch and the panel count however they change (restore, reset, clicks).
     const PV_ROOF_CUT = 0.7, cover = {};
     for (const rm of ROOM_BOUNDS) Object.defineProperty(rm, 'pvShade', { get: () => (show.checked ? PV_ROOF_CUT * (cover[rm.key] || 0) : 0) });
     tagInfo(frameG, {
       name: 'Estructura triangular de aluminio a 15°', cat: 'Energía Solar · Techo', y0: TOP, y1: TOP + LEG + RISE,
       notes: [
-        'Aluminio anodizado (tipo CHIKO): triángulos cada ~1,1 m + 2 rieles horizontales por fila con grampas',
+        'Aluminio anodizado: triángulos cada ~1,1 m + 2 rieles horizontales por fila con grampas',
         '15° y no 30°: a 30° se gana ~3 % al año pero sube la carga de viento, la sombra entre filas y la altura sobre las cargas; con ≥ 10° la lluvia limpia el vidrio',
         'Fijación a los cordones superiores de las cerchas (cada 0,60 m) con bulón + arandela EPDM y sellador, sobre la cresta de la chapa: verificar viento con CIRSOC 102',
         'Con la chapa a 3° hacia el Este, los triángulos se nivelan con la pata trasera',
@@ -21077,7 +21202,7 @@ void main() {
         'Por qué: sin medidor bidireccional, muchos medidores electrónicos suman como consumo la energía que sale a la red (se cobraría) · con la pinza la casa no exporta y el sobrante con batería llena se pierde (o va al termotanque eléctrico)',
         'La protección anti-isla (IEC 62116) sigue activa en cualquier modo: si se corta la red, se separa de ella y solo alimenta su salida de respaldo (LOAD) · en este plano esa salida no tiene nada conectado: todos los circuitos cuelgan del TP, así que en un corte la casa queda sin energía aunque haya sol y batería · para tener respaldo (heladera, router, luces, bomba de agua) hace falta un tablero de cargas críticas en esa salida: el plano eléctrico lo dibuja como propuesta (TCC, junto al TP), todavía sin circuitos asignados',
         `Puerto GEN como «Smart Load» (manual §5.10): con la batería llena y sobrante de sol puede habilitar el termotanque eléctrico (${fmt(DIV_KW, 1)} kW, on/off) · a confirmar con el instalador: el termotanque tiene control electrónico propio y no toda forma de cortarle la alimentación le sirve; un derivador proporcional no es compatible sin consultar al fabricante`,
-        'Suministro trifásico (por la caldera): este inversor es monofásico y compensa solo su fase; para cero inyección en las 3 fases, medidor trifásico CHNT/Eastron por RS485 o un híbrido trifásico',
+        'Suministro trifásico (por la caldera): este inversor es monofásico y compensa solo su fase; para cero inyección en las 3 fases, medidor trifásico por RS485 o un híbrido trifásico',
         'Certificado IEC 62109-1/2, IEC 61727, IEC 62116 y VDE-AR-N 4105: si más adelante se tramita Usuario-Generador (Ley 27.424 y la adhesión provincial) solo hay que habilitar la venta',
         'En la casilla técnica del muro Oeste del Lavadero (ciego, en piedra, lado de servicio), a la sombra y sin lluvia · 0,5 m libres a los costados, arriba y abajo y 1 m al frente con las puertas abiertas (manual del fabricante, instalación) · su ventilador suena hacia el Lavadero, no hacia los dormitorios',
       ],
@@ -21100,7 +21225,7 @@ void main() {
         'CA: térmica 2 × 32 A + diferencial 30 mA clase A + DPS CA tipo 2 hacia el TP del Lavadero (~8 m estimados de 6 mm²: atraviesa el muro y va por el cielorraso; caída < 1 %) · puesta a tierra propia',
         'Sin medidor bidireccional: el inversor trabaja con inyección cero (pinza CT en el TP) · si algún día se tramita Usuario-Generador, la distribuidora coloca el bidireccional en el pilar de la L.M.',
         'En la casilla, al costado de la batería y debajo de la bajada de CC, que llega embutida en caño metálico por el muro desde la bandeja del techo',
-        'Instalador matriculado (registro según la normativa eléctrica local) con certificado de instalación apta por CiDi',
+        'Instalador matriculado (registro según la normativa eléctrica local) con certificado de instalación apta',
       ],
     });
 
@@ -21305,7 +21430,9 @@ void main() {
   // ============================================================================
   // NETWORK PLAN (its own dock button and HUD, independent of the electrical plan): fibre drop from the box on the
   // pilar (L.M.) to the rack in Oficina 2 (ONT + main router + PoE switch), Cat6A runs in the ceiling plenum, PoE AP
-  // and cameras, and an estimated 5 GHz Wi-Fi coverage map. Points are built by pointPlan() (33-elec.js).
+  // and door phone, the security cameras' runs (setCams(), from 33h-seguridad.js) and an estimated 5 GHz Wi-Fi coverage
+  // map. Points are built by pointPlan() (33-elec.js). jacks: Cat6A runs a point takes in the rack's patch panel; poeW: the
+  // PoE class budget per port, IEEE 802.3af 15,4 W / 802.3at 30 W at the switch (ASSUMED until the equipment is chosen).
   // ============================================================================
   const redPlan = (() => {
     const btn = $('btnRedPlan'), hud = $('redHud');
@@ -21313,38 +21440,39 @@ void main() {
     // Rack on the west wall of Oficina 2 at +1,85 m: between the desk (north wall) and the shelf (z 16,58), clear of
     // door P3 (z 17,89-18,79) and window V4 (east wall); the UPS outlet is beside it (electrical plan, of2_ups)
     const RACK = { x: 13.70, z: 16.20, y: 1.85, top: 2.02 };
+    const RACK_EQ = { sw: 8, patch: 12 };          // what the rack spec below plans: 8-port PoE+ switch, 12-port patch panel
     const NET_POINTS = [
       {
         id: 'of2_hub', room: 'oficina2', cat: 'net', code: 'HUB', circ: 'NET',
         x: RACK.x, z: RACK.z, y: RACK.y, face: 'east', dx: 0.34, dz: 0.05, size: 0.58,
         box: [0.50, 0.34, 0.32],
         title: 'Rack de Red 6U · ONT Fibra + Router Wi-Fi 6/7 Principal',
-        spec: 'ONT de fibra óptica + router Wi-Fi principal + switch PoE+ 8p 2,5G + patch panel 12p Cat6A · UPS en la toma de al lado · supuesto: router fuera de gabinete metálico cerrado (dentro de uno pierde señal)',
+        spec: `ONT de fibra óptica + router Wi-Fi principal + switch PoE+ ${RACK_EQ.sw}p 2,5G + patch panel ${RACK_EQ.patch}p Cat6A · UPS en la toma de al lado · supuesto: router fuera de gabinete metálico cerrado (dentro de uno pierde señal)`,
         use: 'Núcleo de Internet y Wi-Fi de la casa, en el muro Oeste de la Oficina 2 a +1,85 m (entre el escritorio y la estantería, libre de la puerta P3 y la ventana V4) · la fibra llega desde la caja del pilar.'
       },
       {
-        id: 'of1_rj45', room: 'oficina1', cat: 'net', code: 'RJ45', circ: 'NET',
+        id: 'of1_rj45', room: 'oficina1', cat: 'net', code: 'RJ45', circ: 'NET', jacks: 2,
         x: 15.08, z: 12.60, y: 0.45, face: 'south', dx: 0.04, dz: 0.28,
         title: 'Doble Boca Red Cat6A Escritorio Oficina 1',
         spec: '2× RJ45 Cat6A F/UTP · 2,5/10 Gbps directo al rack de la Oficina 2',
         use: 'Conexión cableada estable para puesto de trabajo y dock/impresora de red.'
       },
       {
-        id: 'of2_rj45_desk', room: 'oficina2', cat: 'net', code: 'RJ45', circ: 'NET',
+        id: 'of2_rj45_desk', room: 'oficina2', cat: 'net', code: 'RJ45', circ: 'NET', jacks: 2,
         x: 15.22, z: 15.75, y: 0.65, face: 'south', dx: 0.14, dz: 0.46,
         title: 'Doble Boca Cat6A Escritorio Oficina 2 (2× PC)',
         spec: '2× RJ45 Cat6A F/UTP · 10 Gbps al rack de la misma oficina',
         use: 'Baja latencia cableada para ambas torres PC (tramo de ~2 m hasta el rack).'
       },
       {
-        id: 'of2_rj45_tv', room: 'oficina2', cat: 'net', code: 'RJ45', circ: 'NET',
+        id: 'of2_rj45_tv', room: 'oficina2', cat: 'net', code: 'RJ45', circ: 'NET', jacks: 1,
         x: 15.72, z: 18.77, y: 1.15, face: 'north', dx: 0.12, dz: -0.26,
         title: 'Boca Cat6A TV 65" OLED / consola',
         spec: 'RJ45 Cat6A F/UTP · cableado directo al rack de la oficina',
         use: 'Gaming online sin lag y streaming 4K HDR directo por cable.'
       },
       {
-        id: 'dor_rj45', room: 'dormitorio', cat: 'net', code: 'RJ45', circ: 'NET',
+        id: 'dor_rj45', room: 'dormitorio', cat: 'net', code: 'RJ45', circ: 'NET', jacks: 1,
         x: 15.38, z: 12.42, y: 1.15, face: 'north', dx: 0.14, dz: -0.26,
         title: 'Boca Cat6A Detrás TV OLED 55" (Dormitorio)',
         spec: 'RJ45 Cat6A F/UTP · cableado directo al rack de la Oficina 2',
@@ -21353,31 +21481,24 @@ void main() {
       {
         id: 'com_ap2', room: 'comedor', cat: 'net', code: 'AP2', circ: 'NET',
         x: 12.90, z: 24.00, y: H - 0.03, face: 'ceil', dx: 0, dz: 0, size: 0.56,
-        box: [0.22, 0.045, 0.22], isAp2: true,
+        box: [0.22, 0.045, 0.22], isAp2: true, jacks: 1, poeW: 30,
         title: 'Punto de Acceso Wi-Fi 6/7 PoE Secundario (AP2 Mesh)',
         spec: 'Cat6A PoE+ desde el rack de la Oficina 2 · Montaje cielorraso +2,60 m (cero enchufe 220V)',
         use: 'Cobertura 5 GHz para Living, Comedor, Cocina, Quincho y Cochera (roaming automático Mesh).'
       },
       {
-        id: 'est_rj45', room: 'estar', cat: 'net', code: 'RJ45', circ: 'NET',
+        id: 'est_rj45', room: 'estar', cat: 'net', code: 'RJ45', circ: 'NET', jacks: 2,
         x: 10.62, z: 28.83, y: 1.15, face: 'north', dx: 0.02, dz: -0.58,
         title: 'Doble Boca Cat6A Estar (TV 65" OLED + Rack)',
         spec: '2× RJ45 Cat6A F/UTP · cableado directo desde el rack de la Oficina 2',
         use: 'Smart TV 4K + consola / reproductor multimedia / deco en rack flotante.'
       },
       {
-        id: 'est_cam', room: 'estar', cat: 'net', code: 'CAM', circ: 'NET',
+        id: 'est_cam', room: 'estar', cat: 'net', code: 'CAM', circ: 'NET', jacks: 1, poeW: 15.4,
         x: 12.223, z: 29.35, y: 1.45, face: 'east', dx: 0.28, dz: 0.10,
         title: 'Portero Visor IP / Cámara Ingreso Puerta P1',
         spec: 'Cat6A PoE exterior IP65 · directo al switch PoE del rack (Oficina 2)',
         use: 'Videoportero inteligente con apertura remota y monitoreo de acceso principal · en la cara Este del muro ala del ingreso, 35 cm al Sur del marco de P1 (frente al visitante).'
-      },
-      {
-        id: 'coc_ev_net', room: 'cochera', cat: 'net', code: 'RJ45', circ: 'NET',
-        x: 18.72, z: 26.28, y: 1.25, face: 'south', dx: 0.22, dz: 0.34,
-        title: 'Boca Cat6A Cámara IP Cochera (PoE)',
-        spec: 'RJ45 Cat6A exterior · cableado directo desde el rack de la Oficina 2',
-        use: 'Cámara IP de seguridad de la cochera, alimentada por PoE desde el switch del rack.'
       },
       {
         id: 'fo_lm', room: 'exterior', cat: 'net', code: 'FO', circ: 'NET',
@@ -21399,7 +21520,6 @@ void main() {
       { id: 'c_ap2',   pts: [[13.48, 16.20], [13.48, 24.00], [12.90, 24.00]], dropY: H - 0.02, isAp2: true },
       { id: 'c_estar', pts: [[13.48, 24.00], [13.48, 28.80], [10.62, 28.80]], dropY: 1.15 },
       { id: 'c_cam',   pts: [[13.48, 28.80], [12.13, 28.80], [12.13, 29.35]], dropY: 1.45 },   // drops inside the entry wing wall, clear of P1
-      { id: 'c_coc',   pts: [[13.48, 24.00], [13.48, 26.28], [18.72, 26.28]], dropY: 1.25 },
     ];
     // ---- Fibre drop [x, y, z]: down the pilar, buried 0,50 m along the West lot line and the front, up inside the Estar's
     // SW wall corner to the plenum (just above the Cat6A), then along the spine to the rack ----
@@ -21411,7 +21531,7 @@ void main() {
 
     const plan = pointPlan({
       btn, hud, id: 'red', cnt: 'rc', flag: 'isRed', plan: 'Red y Wi-Fi', unit: 'puntos', points: NET_POINTS,
-      cats: ['net'], extra: ['wifi', 'cables', 'fibra'], onOpen: updateWifiHeatmap
+      cats: ['net'], extra: ['wifi', 'cables', 'camaras', 'fibra'], onOpen: updateWifiHeatmap
     });
     const { LAYERS } = plan;
 
@@ -21432,20 +21552,25 @@ void main() {
     const cableY = 2.655;
     const cableMat = new THREE.MeshBasicMaterial({ color: 0x9333ea, transparent: true, opacity: 0.92, toneMapped: false });
     const ap2Mat = new THREE.MeshBasicMaterial({ color: 0x0d9488, transparent: true, opacity: 0.92, toneMapped: false });
-    let ap2Cable = null;
-    for (const r of CAT6_ROUTES) {
-      const rg = new THREE.Group(), mat = r.isAp2 ? ap2Mat : cableMat;
-      for (let i = 0; i < r.pts.length - 1; i++) {
-        const [x0, z0] = r.pts[i], [x1, z1] = r.pts[i + 1];
+    const camMat = new THREE.MeshBasicMaterial({ color: 0xbe123c, transparent: true, opacity: 0.92, toneMapped: false });   // Seguridad's camera red
+    function run(layer, pts, dropY, mat) {         // one Cat6A run: plenum polyline, a joint at each corner, the drop at its end
+      const rg = new THREE.Group();
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x0, z0] = pts[i], [x1, z1] = pts[i + 1];
         pipe(rg, new THREE.Vector3(x0, cableY, z0), new THREE.Vector3(x1, cableY, z1), pipeGeo, mat);
         const j = new THREE.Mesh(jointGeo, mat);
         j.position.set(x1, cableY, z1);
         j.renderOrder = 9;
         rg.add(j);
       }
-      const [ex, ez] = r.pts[r.pts.length - 1];
-      if (r.dropY < cableY - 0.06) pipe(rg, new THREE.Vector3(ex, cableY, ez), new THREE.Vector3(ex, r.dropY, ez), dropGeo, mat);
-      LAYERS.cables.add(noPick(rg));
+      const [ex, ez] = pts[pts.length - 1];
+      if (dropY < cableY - 0.06) pipe(rg, new THREE.Vector3(ex, cableY, ez), new THREE.Vector3(ex, dropY, ez), dropGeo, mat);
+      layer.add(noPick(rg));
+      return rg;
+    }
+    let ap2Cable = null;
+    for (const r of CAT6_ROUTES) {
+      const rg = run(LAYERS.cables, r.pts, r.dropY, r.isAp2 ? ap2Mat : cableMat);
       if (r.isAp2) ap2Cable = rg;
     }
     {                                              // rack riser to the plenum
@@ -21684,7 +21809,7 @@ void main() {
     // materials brighten a crest every 2 m moving at 1.2 m/s (no extra meshes, no extra draw calls). Distance from the
     // rack = up the riser, then plan (Manhattan) distance + the drop; the runs are square and head away from the rack, so
     // it follows each cable except for a 22 cm jog back where a run leaves the x 13,48 trunk ----
-    cableMat.onBeforeCompile = ap2Mat.onBeforeCompile = sh => {
+    cableMat.onBeforeCompile = ap2Mat.onBeforeCompile = camMat.onBeforeCompile = sh => {
       sh.uniforms.uTime = waveMat.uniforms.uTime;
       sh.vertexShader = 'varying vec3 vNetW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvNetW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = 'uniform float uTime;\nvarying vec3 vNetW;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
@@ -21765,14 +21890,50 @@ void main() {
     }
     $('redAp2').addEventListener('change', updateWifiHeatmap);
 
+    // ---- Security cameras (33h-seguridad.js, built after this file, calls setCams() once built and on each change of its
+    // camera choice): each active one gets its own run from the rack, up the riser, along a camera trunk in the plenum 6 cm
+    // East of the main one (x 13,48) to its row, across to its wall and down to it; a port in the patch panel and a PoE
+    // port. The rack count follows: one patch panel port per run, one switch port per patch port plus the router, the
+    // recorder and the alarm panel's communicator, SPARE free ports of each (ASSUMED) and the usual commercial sizes ----
+    const SPARE = 2, SIZES = { patch: [12, 24, 48], sw: [8, 16, 24, 48] }, CAM_TRUNK = 13.54;
+    const camRuns = new Map(), num0 = v => Math.round(v).toLocaleString('es-AR'), w1 = v => String(v).replace('.', ',');
+    let camsOn = [];
+    function rackCount() {
+      const poe = NET_POINTS.filter(p => p.poeW), size = (k, n) => SIZES[k].find(s => s >= n) || n;
+      const jacks = NET_POINTS.reduce((s, p) => s + (p.jacks || 0), 0) + camsOn.length, ports = jacks + 3;
+      const poePorts = poe.length + camsOn.length, poeW = poe.reduce((s, p) => s + p.poeW, 0) + camsOn.reduce((s, c) => s + c.w, 0);
+      return { cams: camsOn.length, jacks, ports, poePorts, poeW, have: RACK_EQ, spare: SPARE, patch: size('patch', jacks + SPARE), sw: size('sw', ports + SPARE),
+        poeNeed: poePorts + SPARE, ok: jacks + SPARE <= RACK_EQ.patch && ports + SPARE <= RACK_EQ.sw && poePorts + SPARE <= RACK_EQ.sw };
+    }
+    plan.rack = rackCount();
+    const hub = plan.entries.find(e => e.pt.code === 'HUB').group.userData.info, hubNotes = hub.notes.slice();
+    plan.setCams = cams => {                        // [{ id, x, z, y, w (PoE W), on }]
+      for (const c of cams) {
+        if (!camRuns.has(c.id)) camRuns.set(c.id, run(LAYERS.camaras, [[RACK.x, RACK.z], [CAM_TRUNK, RACK.z], [CAM_TRUNK, c.z], [c.x, c.z]], c.y, camMat));
+        camRuns.get(c.id).visible = c.on;
+      }
+      camsOn = cams.filter(c => c.on);
+      const r = plan.rack = rackCount(), camW = camsOn.length ? camsOn[0].w : 0;
+      const txt = `Rack, con las cámaras elegidas en Seguridad: llegan ${r.jacks} cables Cat6A al patch panel (${r.jacks - r.cams} de bocas de pared, `
+        + `AP y videoportero, y ${r.cams} de cámaras) y hay ${r.poePorts} equipos PoE, que piden hasta ${num0(r.poeW)} W. Con ${SPARE} libres de reserva `
+        + `(supuesto) hacen falta un patch panel de ${r.patch} bocas y un switch de ${r.sw} puertos (uno por boca más el router, el grabador y la `
+        + `central de alarma: ${r.ports}) con ${r.poeNeed} PoE o más y ${num0(r.poeW)} W de PoE. Lo previsto, switch de ${RACK_EQ.sw} puertos PoE+ y `
+        + `patch panel de ${RACK_EQ.patch}, ${r.ok ? 'alcanza' : 'no alcanza'}. Potencia por puerto según su clase PoE (supuesto hasta elegir los equipos): `
+        + `${camW ? `cámaras ${w1(camW)} W y ` : ''}videoportero 15,4 W (IEEE 802.3af), AP 30 W (IEEE 802.3at).`;
+      $('redRack').textContent = txt;
+      hub.notes = [...hubNotes, txt];
+      $('rc_camaras').textContent = `${r.cams} tr.`;
+      render();
+    };
+
     // Deterministic numbers for window.__casaSummary (33e-fan.js): each room's 90 % value with both access points on
-    plan.summary = () => ({ redPoints: NET_POINTS.length, redCat6Runs: CAT6_ROUTES.length,
+    plan.summary = () => ({ redPoints: NET_POINTS.length, redCat6Runs: CAT6_ROUTES.length + camsOn.length, redPatchBocas: plan.rack.jacks,
       redWifiP10Dbm: Object.fromEntries(roomStats(true).map(s => [s.key, s.p10])) });
     // Values for the "Recomendaciones" panel (33g-recs.js), with the access points switched on in the HUD: every room where
     // video calls are expected, and the basic-use rooms only when even a basic link fails
     plan.facts = () => {
       const ap2 = $('redAp2').checked;
-      return { ap2, zones: roomStats(ap2).filter(s => !BASIC.has(s.key) || s.grade === 'Débil').map(({ name, p10, grade }) => ({ name, p10, grade })) };
+      return { ap2, rack: plan.rack, zones: roomStats(ap2).filter(s => !BASIC.has(s.key) || s.grade === 'Débil').map(({ name, p10, grade }) => ({ name, p10, grade })) };
     };
     return plan;
   })();
@@ -22429,7 +22590,7 @@ void main() {
         // ---- Clima, invierno: radiant floor and boiler at the design temperature ----
         const d = HV.design, eq = HV.equip;
         if (!d.ins) add('Calefacción', 'ya', `La losa radiante está sin aislación bajo los caños: ${kw(d.down)} de los ${kw(d.house * 1000)} de diseño se van a la tierra.`,
-          'El calor que baja al terreno se paga y no calienta la casa.', 'Poner EPS de 50 mm y banda perimetral bajo el contrapiso (EN 1264-4 pide R ≥ 1,25 m²K/W).', 'Ver en Clima', openHvac('heat'));
+          'El calor que baja al terreno se pierde y no calienta la casa.', 'Poner EPS de 50 mm y banda perimetral bajo el contrapiso (EN 1264-4 pide R ≥ 1,25 m²K/W).', 'Ver en Clima', openHvac('heat'));
         const short = Object.entries(d.rooms).map(([k, v]) => ({ name: HV.roomName[k], lack: v.Q - v.cap, Q: v.Q })).filter(r => r.lack > LIM.floorShort).sort((a, b) => b.lack - a.lack);
         if (short.length) add('Calefacción', 'rev',
           `La losa radiante sola no alcanza en ${join(short.map(r => `${r.name} (le faltan ${n0(r.lack)} W de ${n0(r.Q)})`))} el día más frío de diseño (${tDes}): en total ${kw(d.short)}.`,
@@ -22446,13 +22607,13 @@ void main() {
         else if (r2(d.margin) > d.boiler) add('Calefacción', 'rev', `La caldera de ${d.boiler} kW cubre la demanda (${n1(d.house, 2)} kW) pero sin el margen del 10 % (${n1(d.margin, 2)} kW).`,
           'Sin margen, cualquier pérdida que la estimación no vio deja corta la calefacción.', 'Verificar la potencia con el balance térmico del instalador.', 'Ver en Clima', openHvac('heat'));
         else if (d.boiler / d.margin > LIM.boilerOver) add('Calefacción', 'dato',
-          `La caldera prevista es de ${d.boiler} kW y la estimación da ${n1(d.margin, 2)} kW con margen (${n1(HV.both, 2)} kW sumando el quincho): es ${n1(d.boiler / d.margin)} veces lo estimado.`,
+          `La caldera que propone el instalador es de ${d.boiler} kW y la estimación da ${n1(d.margin, 2)} kW con margen (${n1(HV.both, 2)} kW sumando el quincho): es ${n1(d.boiler / d.margin)} veces lo estimado.`,
           `Una caldera más grande no calienta mejor, pero pide más corriente cada vez que enciende (${n1(boilerAmps(eq.boiler))} A por fase) y eso agranda la instalación eléctrica.`,
           'Pedirle al instalador su balance térmico y preguntar si un modelo menor alcanza, o qué otra cosa contempla esa potencia.',
           'Ver en Clima', openHvac('heat'));
         const floorRooms = Object.keys(d.rooms).length + (d.quincho ? 1 : 0);
         if (eq.thermostats < floorRooms) add('Calefacción', 'dato',
-          `El equipo previsto trae ${eq.thermostats} termostatos de ambiente (central de ${eq.zones} zonas) y hay ${floorRooms} ambientes con losa.`,
+          `La propuesta del instalador trae ${eq.thermostats} termostatos de ambiente (central de ${eq.zones} zonas) y hay ${floorRooms} ambientes con losa.`,
           'Los ambientes que comparten termostato no se regulan por separado: uno puede quedar más caliente o más frío que el otro.',
           'Definir con el instalador qué ambientes agrupa cada termostato (por ejemplo, los que tienen sol y uso parecidos).',
           'Ver en Clima', openHvac('heat'));
@@ -22471,7 +22632,7 @@ void main() {
         const EL = elecPlan.facts(), ph = a => a.map(v => Math.round(v)).join(' · ');
         if (Math.max(...EL.dFree) > EL.iga) add('Electricidad', Math.max(...EL.dShed) > EL.iga ? 'ya' : 'rev',
           `La demanda de cálculo da ${ph(EL.dFree)} A por fase (${ph(EL.dShed)} A con relé de prioridad) y el interruptor general supuesto (sin definir) es de ${EL.iga} A: hasta ${n1(Math.max(...EL.dFree) / EL.iga)} veces ese valor.`,
-          'Si la instalación queda chica, la térmica general salta al prender varias cosas juntas; y la potencia que se contrata define la acometida y el medidor.',
+          'Si la instalación queda chica, la térmica general salta al prender varias cosas juntas; y la potencia que se pide a la distribuidora define la acometida y el medidor.',
           'Lo tienen que resolver el electricista matriculado y la distribuidora: pedir más potencia, redefinir el interruptor general y la acometida, o poner un gestor de cargas que no deje sumar caldera, anafe y aires.',
           'Ver el tablero', openElec('tp_main'));
         const rcd = EL.rcdAmps.map((v, i) => [i + 1, v]).filter(([, v]) => Math.round(v * 10) / 10 > EL.rcdRating);
@@ -22479,6 +22640,14 @@ void main() {
           `Por ${rcd.length > 1 ? 'los diferenciales de las fases' : 'el diferencial de la fase'} ${join(rcd.map(([i, v]) => `L${i} (${n1(v)} A)`))} pasa más corriente que los ${EL.rcdRating} A supuestos.`,
           'Un diferencial de calibre menor que su carga se recalienta y dura poco.', 'Que el electricista defina su calibre o reparta los circuitos en más diferenciales.',
           'Ver el tablero', openElec('tp_main'));
+        const luzOver = EL.luz ? EL.luz.circuits.filter(c => c.bocas > EL.luz.max) : [];
+        if (luzOver.length || (EL.luz && EL.luz.unassigned)) add('Electricidad', 'rev',
+          [luzOver.length ? `${join(luzOver.map(c => `${c.id} tiene ${c.bocas} bocas de luz`))} y el máximo por circuito de iluminación es ${EL.luz.max}` : '',
+            EL.luz.unassigned ? `${EL.luz.unassigned} bocas de luz no tienen circuito asignado` : ''].filter(Boolean).join('; ') + '.',
+          'Un circuito con más bocas de las que admite la norma no se puede certificar.', 'Que el electricista reparta las bocas en más circuitos de iluminación.', 'Ver el tablero', openElec('tp_main'));
+        if (EL.tp && EL.tp.modules > EL.tp.prev) add('Electricidad', 'dato',
+          `Con ${EL.tp.circuits} circuitos el tablero principal ocupa ${EL.tp.used} módulos y, con el 20 % de reserva que pide la norma, necesita un gabinete de ${EL.tp.modules}: uno de ${EL.tp.prev} ya no alcanza.`,
+          'El tamaño del gabinete define el hueco en el muro del lavadero.', 'Confirmar el gabinete con el electricista, o si la iluminación pasa a un tablero seccional.', 'Ver el tablero', openElec('tp_main'));
         for (const p of EL.pending) add(PEND, 'rev', `${p.title}. ${p.text}.`,
           'Figura sin definir en el plano eléctrico: mientras no se decida, el plano solo reserva el lugar.', 'Definirlo con el electricista antes de cerrar el tablero.', 'Ver su ficha', openElec(p.id));
       });
@@ -22489,7 +22658,7 @@ void main() {
         if (!P.okPump) add('Agua', P.req - P.hAv > LIM.pumpM ? 'ya' : 'rev', `La bomba no alcanza en el uso de todos los días (2 duchas y una canilla): hacen falta ${n1(P.req, 2)} m de presión y da ${n1(P.hAv, 2)} m (faltan ${n1(r2(P.req) - r2(P.hAv), 2)} m).`,
           'Con dos duchas abiertas el agua sale con poca presión en la más lejana.', 'Elegir la bomba con su curva real: un escalón más de potencia o cañería de impulsión más gruesa.', 'Ver en Sanitaria', openAgua(''));
         else if (P.tight) add('Agua', 'rev', `La bomba alcanza justo en el uso de todos los días: sobran ${n1(r2(P.hAv) - r2(P.req), 2)} m de presión.`,
-          'Con tan poco resto, una flor de ducha más exigente o un filtro sucio ya se notan.', 'Verificar con la curva de la bomba que se compre.', 'Ver en Sanitaria', openAgua(''));
+          'Con tan poco resto, una flor de ducha más exigente o un filtro sucio ya se notan.', 'Verificar con la curva de la bomba que se elija.', 'Ver en Sanitaria', openAgua(''));
         if (!P.okNorm) add('Agua', 'rev',
           `Con el caudal que pide la norma (${n0(P.qNorm * 60)} L/min) hacen falta ${n1(P.reqN)} m de presión y la bomba ${P.hN > 0 ? `da ${n1(P.hN)} m` : 'no llega a ese caudal'}.`,
           'La norma supone varios artefactos abiertos a la vez; es lo que revisa quien firma la instalación.', 'Para cumplir: impulsión de mayor diámetro y una bomba más grande; lo define el sanitarista.',
@@ -22501,7 +22670,7 @@ void main() {
           `El termotanque de ${AG.heater.nominalL} L rinde ${AG.heater.v40L} L de agua tibia: unos ${n0(W.showerMin)} min de ducha, o ${n0(W.showerMinEach)} min cada una si se usan ${W.showers} a la vez. Después tarda ${AG.heater.firstMin} min para otra ducha y ${hm(W.heatMin)} en recuperarse entero.`,
           'Si se termina el agua caliente hay que esperar: con visitas o duchas seguidas se nota.', 'Ver con el instalador si conviene un termotanque de más litros o más potencia, o escalonar las duchas.',
           'Ver en Sanitaria', openAgua('lavadero'));
-        if (!AG.heaterFits) add('Agua caliente', 'ya', `El termotanque previsto (${n1(AG.heater.w, 2)} × ${n1(AG.heater.d, 2)} × ${n1(AG.heater.h, 2)} m) no entra en el módulo técnico dibujado.`,
+        if (!AG.heaterFits) add('Agua caliente', 'ya', `El termotanque que propone el instalador (${n1(AG.heater.w, 2)} × ${n1(AG.heater.d, 2)} × ${n1(AG.heater.h, 2)} m) no entra en el módulo técnico dibujado.`,
           'Si no entra, cambia el mueble o cambia el lugar del equipo.', 'Revisar medidas con el instalador y el carpintero.', 'Ver en Sanitaria', openAgua('lavadero'));
         if (AG.rad && AG.rad.maxDp > LIM.loopKpa) add('Calefacción', 'rev', `Un circuito de la losa pierde ${n1(AG.rad.maxDp)} kPa, más de los ${LIM.loopKpa} kPa que se toman como tope.`,
           'Un circuito muy largo no recibe el caudal que necesita y ese ambiente calienta menos.', 'Partir ese circuito en dos.', 'Ver en Sanitaria', openAgua(''));
@@ -22526,7 +22695,7 @@ void main() {
           'Es energía que los paneles podrían dar y el inversor recorta porque no tiene a dónde mandarla.',
           'Considerar el trámite de Usuario-Generador con medidor bidireccional, o llevar consumos al mediodía (termotanque, lavarropas, lavavajillas).', 'Ver en Solar', openSolar);
         add('Energía solar', 'dato', `Los paneles cubren el ${n1(100 * SO.cover, 0)} % del consumo del año; los otros ${n0(SO.I)} kWh se toman de la red.`,
-          'Da la medida de cuánto baja lo que se le compra a la distribuidora.', 'Comparar con 8, 9 o 10 paneles en el panel Solar.', 'Ver en Solar', openSolar);
+          'Da la medida de cuánta energía se sigue tomando de la red cada año.', 'Comparar con 8, 9 o 10 paneles en el panel Solar.', 'Ver en Solar', openSolar);
       });
 
       // ---- Puertas: what each leaf meets on its way to 90° (29b-doors.js), with the walls and furniture as modelled ----
@@ -22554,18 +22723,25 @@ void main() {
           'Ver los barridos', () => { if (!$('doorSweeps').checked) $('doorSweeps').click(); });
       });
 
-      // ---- Seguridad: the proposal's cameras, sensors and panel (33h-seguridad.js). segPlan is declared after this file,
-      // with var: while the page loads it is still undefined, the layer is skipped and 33h refreshes the list once built ----
+      // ---- Seguridad: the proposal's cameras, sensors and panel (33h-seguridad.js), with the cameras of its current choice
+      // (outside, inside or both). segPlan is declared after this file, with var: while the page loads it is still
+      // undefined, the layer is skipped and the 'casa:seg-change' 33h fires once built refreshes the list ----
       layer('Seguridad', () => {
         if (!segPlan) return;
         const SG = segPlan.facts(), openSeg = id => () => segPlan.open(id), S = 'Seguridad';
+        const from = SG.ext && SG.int ? ' ni desde afuera ni desde adentro' : SG.ext ? ' desde afuera' : ' desde adentro';
         const doors = SG.openings.filter(o => o.door && !o.cams.length), wins = SG.openings.filter(o => !o.door && !o.cams.length);
         if (doors.length) add(S, 'rev',
-          `${join(doors.map(o => o.label))}: ${doors.length > 1 ? 'son puertas exteriores que ninguna cámara de la propuesta ve' : 'es una puerta exterior que ninguna cámara de la propuesta ve'} desde afuera.`,
+          `${join(doors.map(o => o.label))}: ${doors.length > 1 ? 'son puertas exteriores que ninguna cámara de la propuesta ve' : 'es una puerta exterior que ninguna cámara de la propuesta ve'}${from}.`,
           'Por las puertas se entra y se sale: sin cámara no queda imagen de quién lo hizo, aunque la alarma avise.',
           'Considerar girar o sumar una cámara que la vea, o aceptar que la vigila solo su contacto magnético.',
           'Ver en Seguridad', openSeg(doors[0].id));
-        if (SG.blind.length || wins.length) {
+        if (!SG.ext) add(S, 'dato',
+          `Sin cámaras exteriores (elegido «Solo interiores»): ninguna cámara ve la franja a 1 m alrededor de la casa (${n0(SG.ringM)} m)${wins.length ? ` ni ${wins.length > 1 ? `${wins.length} ventanas exteriores` : 'una ventana exterior'} (${join(wins.map(o => o.label))})` : ''}.`,
+          'Las cámaras interiores graban a quien ya entró; de quien se acerca o fuerza una abertura no queda imagen, aunque la alarma avise al abrirla o romper el vidrio.',
+          'Si se quiere imagen de afuera, elegir «Ambas» o «Solo exteriores» en Seguridad.',
+          'Ver en Seguridad', openSeg());
+        else if (SG.blind.length || wins.length) {
           const tot = SG.blind.reduce((s, b) => s + b.len, 0), big = SG.blind[0], low = SG.cover.det < LIM.segCover;
           add(S, low ? 'rev' : 'dato',
             `Las cámaras ven el ${n1(SG.cover.det, 0)} % de una franja a 1 m alrededor de la casa (${n0(SG.ringM)} m)${low ? `, menos del ${LIM.segCover} % que este visor toma como meta (criterio propio, no una norma)` : ''}.`
@@ -22575,12 +22751,13 @@ void main() {
             'Mirar los tramos en rojo del plano: a veces alcanza con girar una cámara; si no, sumar una. Árboles, autos y muebles, que el cálculo no cuenta, pueden tapar más.',
             'Ver en Seguridad', openSeg());
         }
-        const P = SG.poe;
-        if (P.switchPorts && P.need > P.switchPorts) add(S, 'rev',
-          `Las ${P.cams} cámaras${P.other.length ? `, más ${join(P.other)} (plano de Red),` : ''} piden ${P.need} puertos PoE, y el switch del rack tiene ${P.switchPorts}.`,
-          'Una cámara sin puerto PoE necesita su propia fuente y un enchufe al lado.',
-          'Considerar un grabador (NVR) con puertos PoE propios para las cámaras, o un switch con más puertos. Con las fichas de las cámaras, verificar también la potencia PoE total.',
-          'Ver en Seguridad', openSeg('seg_central'));
+        const R = SG.rack;
+        if (!R.ok) add(S, 'rev',
+          `Red y Seguridad, bocas y puertos: con ${R.cams} cámaras llegan ${R.jacks} cables Cat6A al rack y hay ${R.poePorts} equipos PoE (cámaras, AP y videoportero) que piden hasta ${n0(R.poeW)} W. `
+            + `Lo previsto, un switch de ${R.have.sw} puertos PoE+ y un patch panel de ${R.have.patch}, no alcanza: con ${R.spare} libres de reserva hacen falta un patch panel de ${R.patch} bocas y un switch de ${R.sw} puertos con ${R.poeNeed} PoE o más.`,
+          'Un cable sin boca en el patch panel queda suelto, y una cámara sin puerto PoE necesita su propia fuente y un enchufe al lado.',
+          'Elegir el switch y el patch panel con esta cuenta, o un grabador (NVR) con puertos PoE propios para las cámaras. Con las fichas de los equipos, confirmar la potencia PoE total.',
+          'Ver en Red / Wi-Fi', openRed);
         const B = SG.backup;
         add(S, B.ups ? 'dato' : 'rev',
           `Con un corte de luz la central de alarma sigue ~${n0(B.hours)} h con su batería (cálculo con consumos y batería supuestos), pero las cámaras, el grabador y el switch dependen de la UPS del rack, cuya capacidad no está definida${B.tcc ? '; el Tablero de Cargas Críticas del plano eléctrico también es una propuesta sin definir' : ''}.`,
@@ -22588,10 +22765,15 @@ void main() {
           'Elegir la UPS sumando el consumo del grabador, el switch y las cámaras según sus fichas, o llevarlos a la salida de respaldo del inversor si se arma ese tablero.',
           'Ver en Seguridad', openSeg('seg_central'));
         if (SG.privacy.length) add(S, 'dato',
-          `${join(SG.privacy.map(c => c.code))} ${SG.privacy.length > 1 ? 'ven' : 've'} más allá del límite del lote (la calle o un lote vecino); en el plano su cobertura se corta en ese límite.`,
+          `${SG.privacyTxt[0].toUpperCase()}${SG.privacyTxt.slice(1)}. En el plano su cobertura se corta en ese límite.`,
           'Grabar la propiedad vecina o la vía pública más de lo que permiten las normas locales puede traer reclamos.',
           'Al instalarlas, configurar máscaras de privacidad en cada cámara o en el grabador y ajustar su ángulo.',
           'Ver en Seguridad', openSeg(SG.privacy[0].id));
+        if (SG.int) add(S, 'dato',
+          `Las ${SG.inCams} cámaras interiores (propuesta) ven del piso ${join(SG.inRooms.map(r => `${r.name} (${n0(r.pct)} %)`))}, con las puertas cerradas; ninguna está en dormitorios, baños, vestidor ni oficinas.`,
+          'Graban la vida diaria de la casa: a quienes viven, trabajan o la visitan.',
+          'Avisarles que están y, si el equipo lo permite, que graben solo con la alarma armada. Con una puerta abierta, revisar que no se vea hacia adentro de otro ambiente.',
+          'Ver en Seguridad', openSeg(SG.inIds[0]));
       });
 
       // Grouped by area in the order the areas first appear; inside an area, the most urgent first
@@ -22648,6 +22830,7 @@ void main() {
     $('reset').addEventListener('click', () => setActive(false));
     // A change in any panel (panels count, EPS, access point, reserve option...) moves the list: recount once things settle
     let timer = 0;
+    addEventListener('casa:seg-change', refresh);   // the camera choice in Seguridad (33h): also once when it is built
     for (const type of ['change', 'click']) document.addEventListener(type, e => {
       if (!e.target.closest || !e.target.closest('#hvacHud, #elecHud, #redHud, #aguaHud, #solarHud')) return;
       clearTimeout(timer);
@@ -22682,9 +22865,12 @@ void main() {
   // detectors, smoke detectors and the panel are placed by hand on real walls. A camera's view is cast as rays against the
   // walls and the closed doors and windows with segHitsBox() (29b-doors.js), clipped at the lot line (inLot, 06) and drawn
   // on the ground. Every equipment figure is an ASSUMPTION until the equipment is chosen; no money anywhere.
+  // Cameras outside only (default), inside only or both (#segCamMode, saved in this browser): everything that counts
+  // cameras follows, and each change tells the network plan (redPlan.setCams: runs and rack) and fires 'casa:seg-change'
+  // for the others (Recomendaciones, the electrical plan), which read facts().
   // ============================================================================
   // `var`, not const: 33g-recs.js comes earlier in the bundle and builds its list once while the page loads; it reads
-  // segPlan as undefined then and skips this layer, and the list is refreshed at the end of this file.
+  // segPlan as undefined then and skips this layer, and the 'casa:seg-change' fired at the end of this file refreshes it.
   var segPlan = (() => {
     const btn = $('btnSegPlan'), hud = $('segHud');
     const n1 = v => v.toFixed(1).replace('.', ','), n0 = v => String(Math.round(v));
@@ -22698,10 +22884,17 @@ void main() {
       central:  { color: '#334155', hex: 0x334155, shape: 'square',  label: 'Central de alarma' },
     });
 
-    // ---- Equipment: ASSUMPTIONS until bought (the panel says "supuesto") ----
+    // ---- Equipment: ASSUMPTIONS until chosen (the panel says "supuesto") ----
     // Camera: 4 MP sensor, 2560 px across; 2,8 mm lens ≈ 100° × 54°; tilted so the top of the picture sits 5° under the
     // horizon; infrared reach 30 m; at +2,40 m (walls are 2,60 m) on a 0,12 m bracket; 4 Mb/s each, 30 days of recording.
-    const CAM = { px: 2560, hfov: 100, vfov: 54, top: 5, ir: 30, y: 2.40, arm: 0.12, mbps: 4, days: 30 };
+    // PoE: IEEE 802.3af class 3, up to 15,4 W per switch port (12,95 W reach the camera), the most a PoE (not PoE+) camera
+    // may ask for: its budget until its data sheet gives the real figure. Recorders come in 4, 8, 16 and 32 channels.
+    const CAM = { px: 2560, hfov: 100, vfov: 54, top: 5, ir: 30, y: 2.40, arm: 0.12, mbps: 4, days: 30, poeW: 15.4 }, NVR_CH = [4, 8, 16, 32];
+    const POE_SRC = `${String(CAM.poeW).replace('.', ',')} W por cámara, el máximo de la clase 3 de IEEE 802.3af en el puerto del switch: supuesto hasta elegir la cámara, cuya ficha da el consumo real`;
+    const MODES = { ext: 'Solo exteriores', int: 'Solo interiores', both: 'Ambas' }, MKEY = storeKey('seg');
+    let mode = 'ext';                                // the owner does not expect to want cameras indoors
+    try { const s = JSON.parse(localStorage.getItem(MKEY)); if (s && MODES[s.mode]) mode = s.mode; } catch (e) { /* storage blocked */ }
+    const useExt = () => mode !== 'int', useIn = () => mode !== 'ext', camOn = c => (c.inside ? useIn() : useExt());
     // Pixel density on the target, EN 62676-4:2015 (= IEC 62676-4:2014; values checked in a camera maker's public summary of
     // the standard, not in its text): detection 25 px/m, identification 250 px/m (IEC 62676-4:2025 keeps 250 px/m to identify).
     // The scene is 2·d·tan(hfov/2) wide at distance d, so a level of L px/m reaches d = px / (2·L·tan(hfov/2)), measured to
@@ -22709,7 +22902,7 @@ void main() {
     const tanH = Math.tan(CAM.hfov / 2 * RAD), D_ID = CAM.px / (2 * 250 * tanH), D_DET = CAM.px / (2 * 25 * tanH);
     const RANGE = Math.min(D_DET, CAM.ir), FACE = 1.6, LOW = Math.tan((CAM.top + CAM.vfov) * RAD);
     const PIR = { y: 2.30, fov: 90, r: 12 }, GB_R = 6;                 // m: wide-angle PIR and glass-break reach (ASSUMED)
-    const BIG_GLASS = 2;                                               // m²: glazing this large gets a glass-break detector (criterion of this proposal)
+    const BIG_GLASS = 2;                                               // m²: a glazed opening this large (the whole opening) gets a glass-break detector (criterion of this proposal)
     // Standby current on battery, mA, and the panel's 12 V battery (ASSUMED typical figures, until the data sheets)
     const MA = { central: 80, teclado: 30, pir: 15, vidrio: 20, humo: 0.1, sirenaExt: 15, comunicador: 60 }, BAT = { ah: 7, use: 0.8 };
 
@@ -22721,7 +22914,9 @@ void main() {
       bb.setFromObject(mesh);
       if (bb.min.y < 1 && bb.max.y > 1.8) BLOCK.push([bb.min.x - wp.x, bb.min.z - wp.z, bb.max.x - wp.x, bb.max.z - wp.z]);
     }
-    for (const [x, z, w, d, , , , type] of D.openings) if (type) BLOCK.push([x, z, x + w, z + d]);
+    // (each opening 3 cm longer at both jambs: segHitsBox trims every box by 1,2 cm, which left a seam a ray could slip
+    // through where an opening meets its wall)
+    for (const [x, z, w, d, , , , type] of D.openings) if (type) BLOCK.push(w > d ? [x - 0.03, z, x + w + 0.03, z + d] : [x, z - 0.03, x + w, z + d + 0.03]);
     const blocked = (ax, az, bx, bz) => BLOCK.some(b => segHitsBox(ax, az, bx, bz, b));
     // How far a ray gets before a wall or, with lot, the lot line: bisection to 1 cm on the walls it crosses
     function reach(x, z, dx, dz, R, lot) {
@@ -22745,7 +22940,7 @@ void main() {
     const rackRoom = roomName('oficina2');
 
     // ---- Exterior openings, from the plan: one side in a heated room, the other outdoors (galleries and deck count as
-    // outdoors). `out`: a point 0,7 m in front of it on the outside, where a camera should see someone. ----
+    // outdoors). `out` / `inn`: a point 0,7 m in front of it outside / inside, where a camera should see someone. ----
     const EXT = [];
     D.openings.forEach(([x, z, w, d, sill, head, glazed, type], idx) => {
       if (!type) return;
@@ -22755,7 +22950,7 @@ void main() {
       if (inside[0] === inside[1]) return;
       const i = inside[0] ? 0 : 1, t = D.types[type], outRoom = rooms[1 - i];
       EXT.push({ idx, type, t, door: type[0] === 'P', glazed: !!glazed, area: t.w * t.h, x, z, w, d, sill, head, ax, i,
-        room: rooms[i].key, out: sides[1 - i], label: `${type} ${roomName(rooms[i].key)}${outRoom ? ` → ${roomName(outRoom.key)}` : ''}` });
+        room: rooms[i].key, out: sides[1 - i], inn: sides[i], label: `${type} ${roomName(rooms[i].key)}${outRoom ? ` → ${roomName(outRoom.key)}` : ''}` });
     });
     // Two of a kind in the same wall (the plan names both alike): tell them apart by where they sit
     const twins = EXT.map(o => EXT.filter(q => q.label === o.label));
@@ -22777,7 +22972,7 @@ void main() {
         why: 'En la columna Suroeste de la cochera, mirando al Noroeste: ve el camino a la puerta principal P1, la fachada del Estar que da al frente y las ventanas del Estar hacia la cochera. La cara de quien toca timbre la ve el videoportero del plano de Red.' },
       { id: 'cam_cochera', code: 'C2', room: 'cochera', x: 18.72, z: 26.252, face: 'south', yaw: 180,
         title: 'Cámara C2 · Cochera y entrada de autos',
-        why: 'En el muro del fondo de la cochera, arriba de la boca Cat6A que el plano de Red reserva para una cámara: ve la cochera, los autos y la entrada hasta la calle.' },
+        why: 'En el muro del fondo de la cochera: ve la cochera, los autos y la entrada hasta la calle.' },
       { id: 'cam_so', code: 'C3', room: 'exterior', x: 8.314, z: 28.70, face: 'west', yaw: 310,
         title: 'Cámara C3 · Lateral Oeste',
         why: 'En la esquina Suroeste del Estar, mirando al Noroeste: ve la fachada Oeste con la puerta ventana del comedor y el costado Oeste del lote.' },
@@ -22796,7 +22991,19 @@ void main() {
       { id: 'cam_porche', code: 'C8', room: 'exterior', x: 12.24, z: 29.30, face: 'east', yaw: 135,
         title: 'Cámara C8 · Porche de entrada',
         why: 'En el muro lateral Oeste del porche de la puerta principal, mirando al Sureste: identifica la cara de quien se acerca por el frente y ve el costado Oeste de la cochera, donde quedaba un tramo ciego. Con el lote y la cochera abiertos, el frente es por donde cualquiera llega hasta la puerta.' },
+      // Indoors (a PROPOSAL, only with «Solo interiores» or «Ambas»): the ways in and the circulation an intruder has to
+      // cross, the entrance, the social area and the corridor; never a bedroom, a bathroom, the dressing room or the offices
+      { id: 'cam_in_ingreso', code: 'CI1', room: 'estar', inside: true, x: 13.389, z: 26.45, face: 'west', yaw: 225,
+        title: 'Cámara interior CI1 · Ingreso y estar',
+        why: 'En el muro Este del estar, entre el ventanal al quincho y las ventanas a la cochera, mirando al Suroeste: identifica la cara de quien entra por la puerta principal P1 y ve el estar.' },
+      { id: 'cam_in_social', code: 'CI2', room: 'cocina', inside: true, x: 9.70, z: 20.454, face: 'south', yaw: 160,
+        title: 'Cámara interior CI2 · Comedor y cocina',
+        why: 'En el muro Norte de la cocina, mirando al Sur, un poco hacia el Este: ve el comedor con sus dos puertas ventana PV1 (al exterior y al quincho) y, al fondo, el estar hasta la puerta principal; de la cocina ve solo una parte.' },
+      { id: 'cam_in_pasillo', code: 'CI3', room: 'pasillo', inside: true, x: 13.402, z: 12.80, face: 'west', yaw: 190,
+        title: 'Cámara interior CI3 · Pasillo',
+        why: 'En el extremo Norte del pasillo, de espaldas a la puerta del dormitorio, mirando a lo largo hacia el Sur: ve la puerta ventana PV2 del deck y a quien va de la zona social a los dormitorios u oficinas. Las puertas de los ambientes las ve de costado, sin mirar hacia adentro.' },
     ];
+    const EXT_CAMS = CAMS.filter(c => !c.inside), IN_CAMS = CAMS.filter(c => c.inside);
     const K = 49, NS = 24;                           // rays across a camera's field, samples along each ray
     for (const c of CAMS) {
       const [nx, nz] = FACE_N[c.face];
@@ -22840,7 +23047,7 @@ void main() {
       const key = `${Math.round(x * 20)},${Math.round(z * 20)}`;
       if (ringAt.has(key)) return ringAt.get(key);
       if (inGrown(x, z) || !inLot(x, z)) return -1;
-      const hits = CAMS.map(cm => sees(cm, x, z));
+      const hits = EXT_CAMS.map(cm => sees(cm, x, z));
       ringAt.set(key, RING.length);
       return RING.push({ x, z, side, hits, det: hits.filter(Boolean).length, id: hits.includes(2) }) - 1;
     };
@@ -22867,7 +23074,7 @@ void main() {
     const sumLen = test => LINKS.reduce((s, [i, j, len]) => s + (test(RING[i], RING[j]) ? len : 0), 0);
     const ringM = sumLen(() => true), pct = m => (ringM ? 100 * m / ringM : 0);
     const cover = { det: pct(sumLen((p, q) => p.det && q.det)), id: pct(sumLen((p, q) => p.id && q.id)), two: pct(sumLen((p, q) => p.det > 1 && q.det > 1)) };
-    for (const c of CAMS) { const k = CAMS.indexOf(c); c.ringM = sumLen((p, q) => p.hits[k] && q.hits[k]); }
+    EXT_CAMS.forEach((c, k) => { c.ringM = sumLen((p, q) => p.hits[k] && q.hits[k]); });
     // Blind stretches: runs of samples no camera sees, longer than 0,5 m, named after the nearest room
     const nearestRoom = (x, z) => ROOM_BOUNDS.reduce((best, r) => {
       const dd = Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1));
@@ -22894,7 +23101,20 @@ void main() {
       BLIND.push({ len, side, near: r ? roomName(r.key) : 'la casa', x: cx, z: cz });
     });
     BLIND.sort((a, b) => b.len - a.len);
-    for (const o of EXT) o.cams = CAMS.filter(c => sees(c, ...o.out)).map(c => c.code);
+    for (const o of EXT) {
+      o.extCams = EXT_CAMS.filter(c => sees(c, ...o.out)).map(c => c.code);
+      o.inCams = IN_CAMS.filter(c => sees(c, ...o.inn)).map(c => c.code);
+    }
+    const seenBy = o => [...(useExt() ? o.extCams : []), ...(useIn() ? o.inCams : [])];
+    // What the indoor cameras see: the share of each room's floor (0,25 m grid, doors closed), each camera and all of them
+    const indoor = ROOM_BOUNDS.filter(r => r.sec === 'Interior');
+    const floorSeen = cams => indoor.map(r => {
+      let n = 0, s = 0;
+      for (let x = r.x0 + 0.125; x < r.x1; x += 0.25) for (let z = r.z0 + 0.125; z < r.z1; z += 0.25) { n++; if (cams.some(c => sees(c, x, z))) s++; }
+      return { key: r.key, name: roomName(r.key), pct: 100 * s / n };
+    }).filter(r => r.pct >= 5);
+    for (const c of IN_CAMS) c.rooms = floorSeen([c]);
+    const IN_ROOMS = floorSeen(IN_CAMS), roomsTxt = rs => join(rs.map(r => `${r.name} (${n0(r.pct)} %)`));
 
     // ---- The rest of the devices ----
     const SEG_ZONES = {};                            // key -> { n, name, kind }, numbered in order of first use
@@ -22994,11 +23214,23 @@ void main() {
     for (const key of [...new Set(POINTS.map(p => p.room))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b))) {
       $('segRoomFilter').append(new Option(roomName(key), key));
     }
+    // pointPlan shows every point of the room filter: the cameras left out by the choice are hidden again and the counts
+    // redone (its first refresh runs before `entries` is filled; setMode() refreshes once it is)
+    let entries = [];
     const plan = pointPlan({ btn, hud, id: 'seg', cnt: 'sc', flag: 'isSeg', plan: 'Seguridad', unit: 'equipos', points: POINTS,
       cats: ['cam', 'contacto', 'pir', 'vidrio', 'fuego', 'central'], extra: ['pirz'], onOpen() {
         if (matchMedia('(max-width: 720px)').matches && !$('panel').classList.contains('collapsed')) $('btnPanelCollapse').click();   // the sheet's header stays in view
+      }, onRefresh() {
+        let n = 0, cams = 0;
+        for (const e of entries) {
+          if (e.pt.kind === 'cam' && !camOn(e.pt.cam)) e.group.visible = false;
+          if (e.group.visible) { n++; cams += e.pt.kind === 'cam'; }
+        }
+        $('sc_cam').textContent = cams;
+        $('segTotalBadge').textContent = `${n} equipos`;
       } });
     const { LAYERS } = plan;
+    entries = plan.entries;
 
     // ---- Drawn on the ground: camera fields (darker where they identify) and the perimeter strip (gold seen, red blind:
     // both stand out on the white drawing and on the grass). Two copies: flat on the drawing in Plano (planView) and on
@@ -23013,9 +23245,9 @@ void main() {
       g.setIndex(idx);
       return g;
     };
-    function groundLayer(yAt, lift) {
+    function conesOf(cams, yAt, lift) {
       const pos = [], col = [], idx = [];
-      for (const c of CAMS) {
+      for (const c of cams) {
         const base = pos.length / 3;
         for (const r of c.rays) for (let j = 0; j < NS; j++) {
           const t = j / (NS - 1), d = r.near + Math.max(0, r.far - r.near) * t * t;   // finer near the camera, where identification ends
@@ -23028,7 +23260,12 @@ void main() {
           for (let j = 0; j < NS - 1; j++) { const a = base + k * NS + j, b = a + NS; idx.push(a, b, a + 1, a + 1, b, b + 1); }
         }
       }
-      const cones = new THREE.Mesh(geom(pos, col, idx), vtxMat());
+      const m = new THREE.Mesh(geom(pos, col, idx), vtxMat());
+      m.renderOrder = 3;
+      return m;
+    }
+    function groundLayer(yAt, lift) {               // outdoor and indoor fields apart: the camera choice shows one, the other or both
+      const cones = conesOf(EXT_CAMS, yAt, lift), inCones = conesOf(IN_CAMS, yAt, lift);
       const rp = [], rc = [], ri = [];                // the strip: one 0,24 m ribbon quad per link
       for (const [i, j] of LINKS) {
         const p = RING[i], q = RING[j], l = Math.hypot(q.x - p.x, q.z - p.z), nx = -(q.z - p.z) / l * 0.12, nz = (q.x - p.x) / l * 0.12;
@@ -23037,11 +23274,11 @@ void main() {
         ri.push(b, b + 1, b + 2, b + 2, b + 1, b + 3);
       }
       const strip = new THREE.Mesh(geom(rp, rc, ri), vtxMat());
-      cones.renderOrder = 3; strip.renderOrder = 4;
+      strip.renderOrder = 4;
       const g = new THREE.Group();
-      g.add(cones, strip);
+      g.add(cones, inCones, strip);
       g.visible = false;
-      return { g, cones, strip };
+      return { g, cones, inCones, strip };
     }
     // The raised planters of the realistic model (22-exterior-lights.js, tagged 'Paisajismo · Contención') stand above the
     // surveyed ground next to the house: in Realista the drawing rides on their soil instead of being buried in them
@@ -23058,10 +23295,11 @@ void main() {
     const flat = groundLayer(() => 0, 0.07), terrain = groundLayer(drawY, 0.12);
     planView.add(noPick(flat.g));
     realView.add(noPick(terrain.g));
-    const syncGround = () => {
+    const syncGround = () => {                       // the strip is the outdoor cameras' measure: with none, it is not drawn
       flat.g.visible = terrain.g.visible = !hud.hidden;
-      flat.cones.visible = terrain.cones.visible = $('segLayerCob').checked;
-      flat.strip.visible = terrain.strip.visible = $('segLayerPer').checked;
+      flat.cones.visible = terrain.cones.visible = $('segLayerCob').checked && useExt();
+      flat.inCones.visible = terrain.inCones.visible = $('segLayerCob').checked && useIn();
+      flat.strip.visible = terrain.strip.visible = $('segLayerPer').checked && useExt();
       render();
     };
     new MutationObserver(syncGround).observe(hud, { attributes: true, attributeFilter: ['hidden'] });
@@ -23080,39 +23318,47 @@ void main() {
       LAYERS.pirz.add(noPick(m));
     }
 
-    // ---- Wiring, recording and backup ----
-    const net = (typeof redPlan === 'object' && redPlan && redPlan.points) || [];   // the network plan is being revised: read it defensively
-    const camC2 = CAMS.find(c => c.id === 'cam_cochera');
-    // Its other PoE devices take switch ports too (the cochera outlet it reserves for a camera is C2 itself)
-    const netPoe = net.filter(p => p.code !== 'HUB' && /PoE/.test(`${p.title} ${p.spec}`) && Math.hypot(p.x - camC2.x, p.z - camC2.z) > 0.6);
+    // ---- Wiring, recording and backup. The network plan's other PoE devices (AP, door phone) share the rack's switch:
+    // redPlan.setCams() counts the rack (33d), tally() the cameras on ----
+    const netPoe = redPlan.points.filter(p => p.poeW);
     const netName = p => ({ AP2: 'el punto de acceso Wi-Fi del techo', CAM: 'el videoportero de la puerta principal' }[p.code] || 'otro equipo PoE');
-    const hub = net.find(p => p.code === 'HUB'), swPorts = (hub && +((`${hub.spec}`.match(/PoE\+?\s*(\d+)\s*p/i) || [])[1])) || null;
-    const poe = { cams: CAMS.length, other: netPoe.map(netName), need: CAMS.length + netPoe.length, switchPorts: swPorts };
-    const storageTB = CAMS.length * CAM.mbps * 86400 * CAM.days / 8 / 1e6;
     const cnt = k => POINTS.filter(p => p.kind === k).length, centralCnt = id => POINTS.filter(p => p.id.startsWith(id)).length;
     const mA = MA.central + MA.comunicador + MA.sirenaExt + MA.teclado * centralCnt('seg_tec') + MA.pir * cnt('pir') + MA.vidrio * cnt('vidrio') + MA.humo * cnt('fuego');
     const batteryH = BAT.ah * BAT.use / (mA / 1000);
+    const ALARM_SRC = `Consumo en reposo a 12 V de la central, el comunicador, los teclados, la sirena exterior y los detectores, con los valores típicos supuestos de la tabla de la central (${n0(mA)} mA); no incluye la carga de la batería ni las sirenas sonando (supuesto hasta tener las fichas).`;
     const elecIds = new Set(((typeof elecPlan === 'object' && elecPlan && elecPlan.points) || []).map(p => p.id));
     const backup = { hours: batteryH, mA, tcc: elecIds.has('tcc'), ups: elecIds.has('of2_ups') };
+    function tally() {
+      const n = CAMS.filter(camOn).length, rack = redPlan.rack;
+      return { n, rack, poeW: n * CAM.poeW, tb: n * CAM.mbps * 86400 * CAM.days / 8 / 1e6, ch: NVR_CH.find(c => c >= n) || n,
+        poe: { cams: n, other: netPoe.map(netName), need: rack.poePorts, switchPorts: rack.have.sw } };
+    }
 
     // ---- Cards: what it is, why there, height, what it covers; the plan's own wording replaces pointPlan's notes ----
     const PROP = 'Propuesta orientativa: no reemplaza a un instalador de seguridad habilitado ni lo que pida la aseguradora, y ninguna ubicación garantiza detectar todo.';
     const whereTo = c => (c.street && c.neighbour ? 'la calle y un lote vecino' : c.street ? 'la calle' : 'un lote vecino');
     const zoneTxt = p => (p.zone ? `Zona ${p.zone.n} de la central · ${p.zone.name} (${p.zone.kind}).` : '');
     const wire = `Cable de alarma desde la central (${rackRoom}), por cañería.`;
+    const IN_PRIV = 'las cámaras interiores graban la vida diaria de la casa. Conviene que lo sepan quienes viven, trabajan o la visitan y, si el equipo lo permite, que graben solo con la alarma armada. Esta propuesta no pone cámaras en dormitorios, baños, vestidor ni oficinas; con una puerta abierta, revisar que no se vea hacia adentro y, si hace falta, usar una máscara de privacidad.';
+    const camLine = o => {                           // who sees an exterior opening, with the cameras of the current choice
+      const say = (list, where) => (list.length ? `${where} la ve${list.length > 1 ? 'n las cámaras' : ' la cámara'} ${join(list)}` : `${where} no la ve ninguna cámara`);
+      const t = [...(useExt() ? [say(o.extCams, 'afuera')] : []), ...(useIn() ? [say(o.inCams, 'adentro')] : [])].join('; ');
+      return `${t[0].toUpperCase()}${t.slice(1)}.`;
+    };
     const notesFor = p => {
       const h = `Altura de montaje: +${num(p.y)} m sobre el piso`;
       if (p.kind === 'cam') {
-        const c = p.cam, seen = EXT.filter(o => o.cams.includes(c.code)).map(o => o.label);
+        const c = p.cam, seen = EXT.filter(o => (c.inside ? o.inCams : o.extCams).includes(c.code)).map(o => o.label);
         return [
-          'Qué es: cámara IP fija con infrarrojo, alimentada y conectada por un cable de red (PoE).',
+          `Qué es: cámara IP fija con infrarrojo${c.inside ? ', interior (propuesta: solo con «Solo interiores» o «Ambas»)' : ''}, alimentada y conectada por un cable de red (PoE).`,
           `Por qué acá: ${c.why}`,
           `${h}, en la cara ${FACE_TXT[c.face]} ${c.on || 'del muro'}, con un soporte de ${n0(CAM.arm * 100)} cm; mira al ${dirName(c.yaw)} del plano.${c.drop > 0.5 ? ` El terreno al pie está ~${n1(c.drop)} m bajo el piso: queda a ~${n1(CAM.y + c.drop)} m del suelo, lo que agranda la franja que no ve y la aleja de las caras.` : ''}`,
           `Qué cubre: campo horizontal de ${CAM.hfov}° (supuesto). Identifica una cara hasta ~${n1(D_ID)} m y detecta a una persona hasta ~${n0(RANGE)} m (EN 62676-4: 250 y 25 píxeles por metro; la detección la corta el infrarrojo supuesto de ${CAM.ir} m). No ve una franja de ~${c.nearTxt} m al pie de su muro. En el plano: más oscuro donde identifica, claro donde detecta.`,
-          `Ve desde afuera: ${seen.length ? join(seen) : 'ninguna puerta ni ventana exterior'}. Cubre ${n1(c.ringM)} m de la franja perimetral a 1 m de la fachada.`,
-          `Conexión: Cat6A con PoE hasta el rack de ${rackRoom}; graba en el grabador (NVR) del rack.`,
-          ...(c.beyond < RANGE ? [`Privacidad: su imagen sigue más allá del límite del lote, hacia ${whereTo(c)}, desde ~${n0(c.beyond)} m. Configurá máscaras de privacidad o bajá el ángulo para no grabar la propiedad vecina ni la vía pública más de lo que permitan las normas locales. En el plano la cobertura se corta en ese límite.`] : []),
-          `Supuestos: cámara de ${CAM.px} píxeles de ancho (4 MP), lente de 2,8 mm (~${CAM.hfov}° × ${CAM.vfov}°), el borde de arriba de la imagen ${CAM.top}° bajo el horizonte y alcance infrarrojo de ${CAM.ir} m. Todo cambia con el equipo que se compre.`,
+          c.inside ? `Ve desde adentro: ${seen.length ? join(seen) : 'ninguna puerta ni ventana exterior'}. Del piso ve ${roomsTxt(c.rooms)}, con las puertas cerradas.`
+            : `Ve desde afuera: ${seen.length ? join(seen) : 'ninguna puerta ni ventana exterior'}. Cubre ${n1(c.ringM)} m de la franja perimetral a 1 m de la fachada.`,
+          `Conexión: Cat6A con PoE hasta el rack de ${rackRoom} (${POE_SRC}); graba en el grabador (NVR) del rack.`,
+          ...(c.inside ? [`Privacidad: ${IN_PRIV}`] : c.beyond < RANGE ? [`Privacidad: su imagen sigue más allá del límite del lote, hacia ${whereTo(c)}, desde ~${n0(c.beyond)} m. Configurá máscaras de privacidad o bajá el ángulo para no grabar la propiedad vecina ni la vía pública más de lo que permitan las normas locales. En el plano la cobertura se corta en ese límite.`] : []),
+          `Supuestos: cámara de ${CAM.px} píxeles de ancho (4 MP), lente de 2,8 mm (~${CAM.hfov}° × ${CAM.vfov}°), el borde de arriba de la imagen ${CAM.top}° bajo el horizonte y alcance infrarrojo de ${CAM.ir} m. Todo cambia con el equipo que se elija.`,
           PROP,
         ];
       }
@@ -23122,13 +23368,13 @@ void main() {
           `Qué es: contacto magnético (imán en la hoja, sensor en el marco): avisa a la central cuando la ${o.door ? 'puerta' : 'ventana'} se abre.`,
           `Por qué acá: es una abertura exterior (${o.type}, ${o.t.name.toLowerCase()} de ${num(o.t.w)} × ${num(o.t.h)} m, planilla de aberturas); en esta propuesta todas llevan contacto.`,
           `${h}, en el marco del lado de adentro, arriba. ${/corrediza/i.test(o.t.name) ? 'Va en la hoja que corre (cuál corre es un supuesto: si corren las dos, lleva dos contactos).' : 'Del lado que abre (a confirmar con el proveedor de aberturas).'}`,
-          o.cams.length ? `Afuera la ve${o.cams.length > 1 ? 'n las cámaras' : ' la cámara'} ${join(o.cams)}.` : 'Afuera no la ve ninguna cámara de esta propuesta.',
+          camLine(o),
           zoneTxt(p), wire, PROP,
         ];
       }
       if (p.kind === 'vidrio') return [
         'Qué es: detector acústico de rotura de vidrio: avisa si rompen el vidrio sin abrir la hoja, cosa que el contacto magnético no ve.',
-        `Por qué acá: ${join(p.glass.map(o => `${o.type} (${num(o.area)} m² de vidrio)`))} en ${roomName(p.room)}; esta propuesta pone uno por ambiente con vidrios de ${BIG_GLASS} m² o más.`,
+        `Por qué acá: ${join(p.glass.map(o => `${o.label}, vano de ${num(o.area)} m²`))}; esta propuesta pone uno por ambiente con vanos vidriados de ${BIG_GLASS} m² o más.`,
         `${h}, en el cielorraso, corrido del centro hacia el lado opuesto al vidrio. El punto más lejano del vidrio queda a ~${n1(p.far)} m (alcance supuesto ${GB_R} m${p.far > GB_R ? ': NO alcanza, hace falta otro detector' : ''}).`,
         'Si las mascotas son perros: según el modelo y su sensibilidad, un ladrido fuerte cerca puede dar una falsa alarma; se corrige bajando la sensibilidad o alejándolo de donde suele estar el perro.',
         zoneTxt(p), wire, PROP,
@@ -23164,62 +23410,96 @@ void main() {
         zoneTxt(p), wire, PROP,
       ].filter(Boolean);
     };
-    for (const e of plan.entries) {
-      const info = e.group.userData.info;
-      info.cat = `Seguridad · ${PLAN_CAT[e.pt.cat].label}`;
-      info.notes = [`Ambiente: ${roomName(e.pt.room)}`, ...notesFor(e.pt)];
-    }
+    const cards = () => {
+      for (const e of entries) {
+        const info = e.group.userData.info;
+        info.cat = `Seguridad · ${PLAN_CAT[e.pt.cat].label}`;
+        info.notes = [`Ambiente: ${roomName(e.pt.room)}`, ...notesFor(e.pt)];
+      }
+    };
 
-    // ---- HUD texts ----
+    // ---- HUD texts: the fixed ones once, the ones that count cameras on each change of the choice (paint) ----
     const camLen = n1(D_ID);
     $('sc_cob').textContent = `${n0(RANGE)} m`;
-    $('sc_per').textContent = `${n0(cover.det)} %`;
     $('sc_pirz').textContent = `${PIR.fov}°`;
     $('segLegend').innerHTML = `<span class="eh-swatch" style="background:#1d4fd9"></span> identifica una cara (≥ 250 px/m, ~${camLen} m) · `
       + `<span class="eh-swatch" style="background:#38a6f7"></span> detecta a una persona (≥ 25 px/m, hasta ${n0(RANGE)} m) · `
       + '<span class="eh-swatch" style="background:#eab308"></span> franja a 1 m vista · <span class="eh-swatch" style="background:#dc2626"></span> punto ciego. '
       + 'Coberturas sobre el terreno, cortadas por muros y aberturas cerradas y en el límite del lote; no cuentan árboles, autos ni muebles.';
-    const uncovered = EXT.filter(o => !o.cams.length);
-    const garage = EXT.filter(o => o.label.includes(`→ ${roomName('cochera')}`)), garageCams = [...new Set(garage.flatMap(o => o.cams))];
-    const rows = [
-      ['Cámaras', `${CAMS.length}, cableadas con PoE`],
-      ['Contactos magnéticos', `${cnt('contacto')}: todas las puertas y ventanas exteriores`],
-      ['Movimiento · rotura de vidrio', `${cnt('pir')} · ${cnt('vidrio')}`],
-      ['Humo y CO', `${cnt('fuego')} detectores (${SMOKE.filter(s => s.co).length} con CO)`],
-      ['Central · teclados · sirenas', `1 · ${centralCnt('seg_tec')} · ${centralCnt('seg_sir')}`],
-      ['Franja perimetral a 1 m', `${n0(ringM)} m: detección ${n1(cover.det)} % · identificación ${n1(cover.id)} % · vista por 2 o más cámaras ${n1(cover.two)} %`],
-      ['Puntos ciegos (más de 0,5 m)', BLIND.length ? BLIND.map(b => `${n1(b.len)} m junto a ${b.near} (lado ${b.side})`).join(' · ') : 'ninguno'],
-      ['Aberturas exteriores vistas por una cámara', `${EXT.length - uncovered.length} de ${EXT.length}${uncovered.length ? `; sin cámara: ${join(uncovered.map(o => o.label))}` : ''}`],
-      ['Puertos PoE', `${poe.cams} cámaras${poe.other.length ? ` + ${poe.other.length} del plano de Red (${join(poe.other)})` : ''} = ${poe.need}; `
-        + (poe.switchPorts ? `el switch del rack tiene ${poe.switchPorts} (dato del plano de Red)${poe.need > poe.switchPorts ? ': no alcanza, hace falta un grabador con PoE propio o un switch más grande' : ''}` : 'sin dato del switch en el plano de Red')],
-      ['Grabación', `≈ ${n1(storageTB)} TB = ${CAMS.length} cámaras × ${CAM.mbps} Mb/s × 86.400 s × ${CAM.days} días ÷ 8 (supuestos: grabación continua, H.265 a 4 MP). Grabador de 8 canales o más en el rack de ${rackRoom}, o al lado si no entra.`],
-      ['Respaldo', `central ~${n0(batteryH)} h con su batería (supuesto); cámaras y grabador dependen de la UPS del rack${backup.ups ? '' : ' (no figura en el plano eléctrico)'}, de capacidad sin definir`],
-      ['Inalámbricos', 'ninguno: todo va por cable (la casa está por hacerse y la cañería se deja prevista).'],
-      ['Lote y cochera abiertos', 'Sin cercos ni portones, nada frena a nadie antes de llegar a la casa: la primera línea es la casa misma. Por eso todas las aberturas exteriores llevan contacto, las cámaras cuidan la franja a 1 m de la fachada y conviene luz exterior en las fachadas que miran (encendida de noche o con sensor de movimiento; criterio de esta propuesta). '
-        + `Lo que da a la cochera cuenta como exterior: ${join(garage.map(o => o.label))}, con contacto y ${garageCams.length ? `vistas por ${join(garageCams)}` : 'sin cámara'}${garage.some(o => o.door) ? '' : '; no hay puerta de la cochera a la casa'}.`],
-      ['Mascotas', 'Detectores de movimiento inmunes a mascotas, hasta el peso que declare el fabricante del modelo elegido. La inmunidad baja las falsas alarmas pero no las elimina: con mascotas sueltas adentro conviene apoyarse en los contactos y la rotura de vidrio y armar «En casa», que deja afuera el movimiento.'],
-    ];
-    $('segSumBody').innerHTML = rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('');
-    $('segSumBadge').textContent = `${n0(cover.det)} % perímetro`;
+    const garage = EXT.filter(o => o.label.includes(`→ ${roomName('cochera')}`));
     const zones = Object.values(SEG_ZONES);
     $('segZonesBadge').textContent = `${zones.length} zonas`;
     $('segZonesBody').innerHTML = zones.map(z => `<tr><td><strong>${z.n}</strong> ${z.name}</td><td>${z.kind}</td><td>${z.devs.length}</td></tr>`).join('');
-    const beyondCams = CAMS.filter(c => c.beyond < RANGE), many = beyondCams.length > 1;
-    $('segPrivacy').textContent = 'Privacidad: las cámaras no deben apuntar a la propiedad de los vecinos ni grabar la vía pública más de lo que permitan las normas locales. '
-      + (beyondCams.length ? `En el plano las coberturas se cortan en el límite del lote, pero la imagen real sigue: ${join(beyondCams.map(c => `${c.code} (hacia ${whereTo(c)})`))} ${many ? 'ven' : 've'} más allá y ${many ? 'necesitan' : 'necesita'} máscaras de privacidad, que se configuran en la cámara o en el grabador.` : '');
+    // The outdoor cameras whose picture goes past the lot line, grouped by where to: "hacia la calle, C1 y C2; ..."
+    const beyondCams = EXT_CAMS.filter(c => c.beyond < RANGE), beyondBy = {};
+    for (const c of beyondCams) (beyondBy[whereTo(c)] = beyondBy[whereTo(c)] || []).push(c.code);
+    const beyondTxt = `${beyondCams.length === EXT_CAMS.length ? `las ${beyondCams.length}` : `${beyondCams.length} de las ${EXT_CAMS.length}`} cámaras exteriores ${beyondCams.length > 1 ? 'ven' : 've'} más allá del límite del lote: `
+      + Object.entries(beyondBy).map(([w, cs]) => `hacia ${w}, ${join(cs)}`).join('; ');
+    const extWord = n => `${n} ${n > 1 ? 'exteriores' : 'exterior'}`, inWord = n => `${n} ${n > 1 ? 'interiores' : 'interior'}`;
+    function paint(t) {
+      const ext = useExt(), inn = useIn(), uncovered = EXT.filter(o => !seenBy(o).length), gc = new Set(garage.flatMap(seenBy));
+      const garageCams = CAMS.map(c => c.code).filter(c => gc.has(c));
+      const rows = [
+        ['Cámaras', `${mode === 'both' ? `${t.n}: ${extWord(EXT_CAMS.length)} y ${inWord(IN_CAMS.length)} (propuesta)` : ext ? extWord(t.n) : `${inWord(t.n)} (propuesta)`}, cableadas con PoE`],
+        ['Contactos magnéticos', `${cnt('contacto')}: todas las puertas y ventanas exteriores`],
+        ['Movimiento · rotura de vidrio', `${cnt('pir')} · ${cnt('vidrio')}`],
+        ['Humo y CO', `${cnt('fuego')} detectores (${SMOKE.filter(s => s.co).length} con CO)`],
+        ['Central · teclados · sirenas', `1 · ${centralCnt('seg_tec')} · ${centralCnt('seg_sir')}`],
+        ['Franja perimetral a 1 m', ext ? `${n0(ringM)} m: detección ${n1(cover.det)} % · identificación ${n1(cover.id)} % · vista por 2 o más cámaras ${n1(cover.two)} %`
+          : `${n0(ringM)} m: sin cámaras exteriores, no la ve ninguna (las suman «Solo exteriores» o «Ambas»)`],
+        ...(ext ? [['Puntos ciegos (más de 0,5 m)', BLIND.length ? BLIND.map(b => `${n1(b.len)} m junto a ${b.near} (lado ${b.side})`).join(' · ') : 'ninguno']] : []),
+        ...(inn ? [['Qué ven las interiores', `del piso, ${roomsTxt(IN_ROOMS)}, con las puertas cerradas; desde adentro, ${join(EXT.filter(o => o.inCams.length).map(o => o.label)) || 'ninguna abertura exterior'}`]] : []),
+        ['Aberturas exteriores vistas por una cámara', `${EXT.length - uncovered.length} de ${EXT.length}${uncovered.length ? `; sin cámara: ${join(uncovered.map(o => o.label))}` : ''}`],
+        ['Puertos PoE', `${t.n} cámaras${t.poe.other.length ? ` + ${t.poe.other.length} del plano de Red (${join(t.poe.other)})` : ''} = ${t.rack.poePorts}, `
+          + `hasta ${n0(t.rack.poeW)} W de PoE; las cámaras, ${n1(t.poeW)} W (${POE_SRC}). Lo previsto en el rack ${t.rack.ok ? 'alcanza' : 'no alcanza'}: la cuenta está en Red y Wi-Fi.`],
+        ['Grabación', `≈ ${n1(t.tb)} TB = ${t.n} cámaras × ${CAM.mbps} Mb/s × 86.400 s × ${CAM.days} días ÷ 8 (supuestos: grabación continua, H.265 a 4 MP). Grabador de ${t.ch} canales o más en el rack de ${rackRoom}, o al lado si no entra.`],
+        ['Respaldo', `central ~${n0(batteryH)} h con su batería (supuesto); cámaras y grabador dependen de la UPS del rack${backup.ups ? '' : ' (no figura en el plano eléctrico)'}, de capacidad sin definir`],
+        ['Inalámbricos', 'ninguno: todo va por cable (la casa está por hacerse y la cañería se deja prevista).'],
+        ['Lote y cochera abiertos', `Sin cercos ni portones, nada frena a nadie antes de llegar a la casa: la primera línea es la casa misma. Por eso todas las aberturas exteriores llevan contacto, ${ext ? 'las cámaras cuidan la franja a 1 m de la fachada' : 'aunque sin cámaras exteriores nadie graba la franja a 1 m de la fachada,'} y conviene luz exterior en las fachadas que miran (encendida de noche o con sensor de movimiento; criterio de esta propuesta). `
+          + `Lo que da a la cochera cuenta como exterior: ${join(garage.map(o => o.label))}, con contacto y ${garageCams.length ? `vistas por ${join(garageCams)}` : 'sin cámara'}${garage.some(o => o.door) ? '' : '; no hay puerta de la cochera a la casa'}.`],
+        ['Mascotas', 'Detectores de movimiento inmunes a mascotas, hasta el peso que declare el fabricante del modelo elegido. La inmunidad baja las falsas alarmas pero no las elimina: con mascotas sueltas adentro conviene apoyarse en los contactos y la rotura de vidrio y armar «En casa», que deja afuera el movimiento.'],
+      ];
+      $('segSumBody').innerHTML = rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('');
+      $('segSumBadge').textContent = ext ? `${n0(cover.det)} % perímetro` : `${inWord(t.n)}`;
+      $('sc_per').textContent = ext ? `${n0(cover.det)} %` : '—';
+      $('segPrivacy').textContent = `Privacidad: ${[...(ext ? ['las cámaras no deben apuntar a la propiedad de los vecinos ni grabar la vía pública más de lo que permitan las normas locales.'] : []),
+        ...(ext && beyondCams.length ? [`${beyondTxt[0].toUpperCase()}${beyondTxt.slice(1)}. En el plano su cobertura se corta en ese límite, pero la imagen real sigue: necesitan máscaras de privacidad, que se configuran en la cámara o en el grabador.`] : []),
+        ...(inn ? [ext ? `${IN_PRIV[0].toUpperCase()}${IN_PRIV.slice(1)}` : IN_PRIV] : [])].join(' ')}`;
+    }
     const NOTES = [
       `Cámaras (supuesto): 4 MP, ${CAM.px} píxeles de ancho, lente de 2,8 mm con ~${CAM.hfov}° × ${CAM.vfov}°, a +${num(CAM.y)} m, el borde de arriba de la imagen ${CAM.top}° bajo el horizonte, infrarrojo de ${CAM.ir} m.`,
+      `Cámaras interiores (propuesta, solo con «Solo interiores» o «Ambas»): ${IN_CAMS.length}, en el ingreso, la zona social y el pasillo, que es por donde se entra y se circula; nunca en dormitorios, baños, vestidor ni oficinas. La misma cámara supuesta que afuera; su campo se corta en muros, aberturas y puertas cerradas.`,
       `Identificación y detección: EN 62676-4:2015 (IEC 62676-4:2014) pide 250 píxeles por metro para identificar y 25 para detectar. Con esa cámara: identifica hasta ~${n1(D_ID)} m y detectaría hasta ~${n0(D_DET)} m, cortado acá por el infrarrojo. Distancias medidas hasta una cara a 1,6 m del suelo; valores verificados en el resumen de la norma de un fabricante, no en su texto oficial.`,
-      'Franja perimetral: una línea a 1 m de la fachada, alrededor de techos y deck, dentro del lote. Cuenta como vista si alguna cámara ve el suelo en ese punto. El perímetro del lote entero no se cubre con cámaras en esta propuesta.',
+      'Franja perimetral: una línea a 1 m de la fachada, alrededor de techos y deck, dentro del lote. Cuenta como vista si alguna cámara exterior ve el suelo en ese punto. El perímetro del lote entero no se cubre con cámaras en esta propuesta.',
+      `Alimentación PoE (supuesto): ${POE_SRC}. El AP y el videoportero del plano de Red suman sus propios puertos; la cuenta del switch y del patch panel está en Red y Wi-Fi.`,
       `Movimiento (supuesto): detectores inmunes a mascotas, sector de ${PIR.fov}° y ${PIR.r} m a +${num(PIR.y)} m. El peso que ignoran y la altura de montaje dependen del modelo elegido; que un animal que trepa o se acerca al detector igual puede dispararlo lo advierten guías de instalación de detectores inmunes a mascotas.`,
-      `Rotura de vidrio (supuesto): alcance de ${GB_R} m; uno por ambiente con vidrios de ${BIG_GLASS} m² o más (criterio de esta propuesta). Que un ladrido fuerte cerca puede dispararlo, según el modelo y su sensibilidad, lo advierten guías de soporte de empresas de alarmas.`,
+      `Rotura de vidrio (supuesto): alcance de ${GB_R} m; uno por ambiente con vanos vidriados de ${BIG_GLASS} m² o más, medidos con el marco (criterio de esta propuesta). Que un ladrido fuerte cerca puede dispararlo, según el modelo y su sensibilidad, lo advierten guías de soporte de empresas de alarmas.`,
       'Humo: NFPA 72 (2022) art. 29.8.1.1 (cada dormitorio, fuera del área de dormitorios a menos de 6,4 m de su puerta y uno por nivel), a 3 m o más del anafe y a 0,9 m o más de la puerta de un baño con ducha; verificado en un resumen municipal de la norma. CO: criterio de esta propuesta (no hay gas en la casa; ver la ficha).',
       `Batería de la central (supuesto): ${BAT.ah} Ah a 12 V, usando el ${n0(BAT.use * 100)} %. Consumo en reposo supuesto, mA: central ${MA.central}, comunicador ${MA.comunicador}, sirena exterior ${MA.sirenaExt}, cada teclado ${MA.teclado}, cada detector de movimiento ${MA.pir}, de vidrio ${MA.vidrio}, de humo ${String(MA.humo).replace('.', ',')}. Horas = Ah × ${n0(BAT.use * 100)} % ÷ consumo.`,
-      `Grabación (supuesto): ${CAM.mbps} Mb/s por cámara, continua, ${CAM.days} días. TB = cámaras × Mb/s × 86.400 × días ÷ 8 ÷ 1.000.000.`,
+      `Grabación (supuesto): ${CAM.mbps} Mb/s por cámara, continua, ${CAM.days} días. TB = cámaras × Mb/s × 86.400 × días ÷ 8 ÷ 1.000.000. Grabadores en sus tamaños habituales: ${join(NVR_CH.map(String))} canales.`,
       'No cuentan: árboles, autos, muebles del quincho ni la luz de noche (sin infrarrojo o con luz de frente la imagen empeora).',
     ];
     const ul = $('segNotes');
     for (const t of NOTES) ul.appendChild(Object.assign(document.createElement('li'), { textContent: t }));
+
+    // ---- The camera choice: network runs and rack (33d), texts, cards, symbols and fields on the ground ----
+    function setMode(m) {
+      mode = m;
+      $('segCamMode').value = m;
+      redPlan.setCams(CAMS.map(c => ({ id: c.id, x: c.x, z: c.z, y: CAM.y, w: CAM.poeW, on: camOn(c) })));
+      paint(tally());
+      cards();
+      plan.refresh();
+      syncGround();
+      const sel = entries.find(e => e.group === selTarget);   // an open card follows the change, or closes with its camera
+      if (sel) { if (sel.group.visible) showInspector(sel.group, sel.group.userData.info, true); else clearSelection(); }
+    }
+    $('segCamMode').addEventListener('change', e => {
+      setMode(e.target.value);
+      try { localStorage.setItem(MKEY, JSON.stringify({ mode })); } catch (err) { /* storage blocked */ }
+      dispatchEvent(new CustomEvent('casa:seg-change'));
+    });
+    setMode(mode);
 
     // ---- For the other modules ----
     const r1 = v => Math.round(v * 10) / 10;
@@ -23229,21 +23509,31 @@ void main() {
       if (e) showInspector(e.group, e.group.userData.info, true);
       else hud.querySelector('details.eh-summary').open = true;
     };
-    // Window.__casaSummary (33e-fan.js): the design is fixed, so are these numbers
-    plan.summary = () => ({ segCamaras: CAMS.length, segSensores: cnt('contacto') + cnt('pir') + cnt('vidrio'), segHumoCO: cnt('fuego'),
-      segZonas: zones.length, segCoberturaPerimetro: r1(cover.det), segIdentificacionPerimetro: r1(cover.id), segPerimetroM: r1(ringM),
-      segPuntosCiegos: BLIND.length, segPuntosCiegosM: r1(BLIND.reduce((s, b) => s + b.len, 0)), segAberturasSinCamara: uncovered.length,
-      segPuertosPoe: poe.need, segGrabacionTB: r1(storageTB), segAutonomiaH: r1(batteryH) });
-    // The "Recomendaciones" panel (33g-recs.js)
-    plan.facts = () => ({
-      openings: EXT.map(o => ({ label: o.label, door: o.door, cams: o.cams, id: `mg_${o.idx}` })),
-      cover, ringM, blind: BLIND.map(({ len, side, near }) => ({ len, side, near })), poe, storageTB, backup,
-      privacy: CAMS.filter(c => c.beyond < RANGE).map(c => ({ code: c.code, id: c.id, from: c.beyond })),
-    });
+    // Window.__casaSummary (33e-fan.js): the numbers of the current camera choice (the checks run the default one)
+    plan.summary = () => {
+      const t = tally(), ext = useExt();
+      return { segCamaras: t.n, segSensores: cnt('contacto') + cnt('pir') + cnt('vidrio'), segHumoCO: cnt('fuego'),
+        segZonas: zones.length, segCoberturaPerimetro: ext ? r1(cover.det) : 0, segIdentificacionPerimetro: ext ? r1(cover.id) : 0, segPerimetroM: r1(ringM),
+        segPuntosCiegos: ext ? BLIND.length : null, segPuntosCiegosM: r1(ext ? BLIND.reduce((s, b) => s + b.len, 0) : ringM),
+        segAberturasSinCamara: EXT.filter(o => !seenBy(o).length).length, segPuertosPoe: t.rack.poePorts, segPoeW: r1(t.poeW),
+        segGrabacionTB: r1(t.tb), segAutonomiaH: r1(batteryH) };
+    };
+    // The "Recomendaciones" panel (33g-recs.js) and the electrical plan (33-elec.js): cams, poeW and alarmW for the
+    // current choice, with their assumptions in poeSrc / alarmSrc
+    plan.facts = () => {
+      const t = tally(), ext = useExt(), inn = useIn();
+      return {
+        mode, ext, int: inn, cams: t.n, extCams: ext ? EXT_CAMS.length : 0, inCams: inn ? IN_CAMS.length : 0,
+        poeW: r1(t.poeW), poeCamW: CAM.poeW, poeSrc: POE_SRC, alarmW: r1(12 * mA / 1000), alarmSrc: ALARM_SRC,
+        openings: EXT.map(o => ({ label: o.label, door: o.door, cams: seenBy(o), id: `mg_${o.idx}` })),
+        cover, ringM, blind: BLIND.map(({ len, side, near }) => ({ len, side, near })), poe: t.poe, rack: t.rack, storageTB: t.tb, channels: t.ch, backup,
+        privacy: ext ? beyondCams.map(c => ({ code: c.code, id: c.id, from: c.beyond, where: whereTo(c) })) : [], privacyTxt: ext ? beyondTxt : '',
+        inRooms: inn ? IN_ROOMS.map(({ name, pct }) => ({ name, pct })) : [], inIds: IN_CAMS.map(c => c.id),
+      };
+    };
     return plan;
   })();
-  try { recsPanel.refresh(); }                      // the dock count, now with this layer's rules (33g-recs.js counted without them)
-  catch (e) { console.warn('Recomendaciones: no se pudo calcular la lista', e); }
+  dispatchEvent(new CustomEvent('casa:seg-change'));   // Recomendaciones (33g) and the plans built before this one, with the saved choice
   // ---- Static batching: ~3,100 fixed meshes become a few hundred draw calls ----
   // Opaque meshes that never move, swap material or toggle visibility on their own are baked into one geometry per
   // (material, shadow flags, attribute layout, 8 m cell) under the group whose visibility they follow. The cell keeps
@@ -23509,6 +23799,9 @@ void main() {
     const V = TOUR[m[2] || (m[1] === 'vertical' || m[1] === 'feed' ? 'short' : 'long')];
     const duration = V.shots[V.shots.length - 1][1];
     const hq0 = live ? $('hq').checked : CASA_QUALITY.hqAllowed;          // live: no HD download nobody asked for
+    // "Reduce motion", live only (the recording never asks): one still camera per shot, straight cuts, photos without
+    // zoom, the sun in hourly steps as in «Un día de sol» (30)
+    const still = live && REDUCED_MOTION;
     const before = live && { view: viewState(), fov: camera.fov, near: camera.near, badges: $('hvacShowBadges').checked, save,
       menu: $('panel').classList.contains('collapsed') };   // phones: opening Seguridad folds the menu (33h)
 
@@ -23659,13 +23952,13 @@ void main() {
         if (!(o > 0)) return;
         s.el.style.opacity = o;
         const u = (t - s.a) / (s.z - s.a) - 0.5;   // slow zoom and drift, the other way on every other photo
-        s.imgs.forEach((img, j) => {
+        if (!still) s.imgs.forEach((img, j) => {
           const d = (i + j) % 2 ? 1 : -1;
           img.style.transform = `scale(${(1.05 + d * 0.06 * u).toFixed(4)}) translateX(${(d * 1.6 * u).toFixed(3)}%)`;
         });
       });
     }
-    const dipAt = V.shots.map(s => s[0]).filter(a => !(V.photos || []).some(([p0, p1]) => a >= p0 && a <= p1));   // under a photo: no dip
+    const dipAt = still ? [] : V.shots.map(s => s[0]).filter(a => !(V.photos || []).some(([p0, p1]) => a >= p0 && a <= p1));   // under a photo: no dip
     // The solar HUD's monthly chart, restyled for video: the bars' shape without this house's figures (no key figures, no
     // axis values: the video ends up on the sales page)
     function fillChart() {
@@ -23742,10 +24035,10 @@ void main() {
     function pose(s, u) {
       if (s.hud === 'hvac') setBadges(u < (s.badges || 0));
       if (s.sun) {
-        const h = Math.round(lerpKeys(s.sun, u) * 600) / 600;               // 6 s steps: no relight for sub-pixel changes
+        const q = still ? 1 : 600, h = Math.round(lerpKeys(s.sun, u) * q) / q;   // 6 s steps: no relight for sub-pixel changes
         if (h !== sunHour) { sunHour = h; $('night').checked = elev() < 3; lightState.override = null; apply(true); }
       }
-      const portrait = camera.aspect < 1, path = portrait && s.port || s.land, k = ease(u);
+      const portrait = camera.aspect < 1, path = portrait && s.port || s.land, k = still ? 0.5 : ease(u);
       path.pos.getPoint(k, pos);
       path.look.getPoint(k, look);
       let fov = s.fov ? lerpKeys(s.fov, k) : s.fp ? 64 : 45;
@@ -23781,7 +24074,7 @@ void main() {
         endEl.style.opacity = 0;
         if (capTxt.textContent !== txt) capTxt.textContent = txt;
         capEl.style.opacity = capO;
-        capEl.style.transform = `translate(-50%, ${((1 - capO) * 0.6).toFixed(3)}em)`;
+        capEl.style.transform = `translate(-50%, ${still ? 0 : ((1 - capO) * 0.6).toFixed(3)}em)`;
       }
       const cardAt = s.card === 'recs' ? 0.3 : camera.aspect < 1 ? 1.6 : 0.6;                                     // portrait: solar panels first
       chartEl.style.opacity = s.card ? Math.max(0, Math.min(1, (t - shot[0] - cardAt) / 0.5)) : 0;
@@ -23851,8 +24144,7 @@ void main() {
       camera.clearViewOffset();
       camera.fov = before.fov; camera.near = before.near;
       camera.updateProjectionMatrix();
-      camera.position.fromArray(v.pos);
-      controls.target.fromArray(v.target);
+      reopen(v);                                    // the camera and the plan layer that was open (30)
       controls.enabled = navMode === 'orbit';
       save = before.save;
       apply(true);

@@ -2,9 +2,17 @@
   // Two rAFs guarantee the browser paints the exact bar width & spinner before the next WebGL work chunk runs.
   const nextPaint = () => new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
   let modeTransitionId = 0;
+  // While the card is up the rest of the page is inert: no key reaches a button it hides. The focus comes back after.
+  let refocus = null;
   function setLoadingUI(show, title = '', step = '', pct = 0) {
     const ov = $('loadingOverlay');
     if (!ov) return;
+    if (show && !refocus) refocus = document.activeElement || document.body;
+    for (const el of document.body.children) if (el !== ov) el.inert = show;
+    if (!show && refocus) {
+      if (document.activeElement === document.body && refocus.isConnected) refocus.focus({ preventScroll: true });
+      refocus = null;
+    }
     if (!show) {
       ov.classList.remove('show');
       setTimeout(() => { if (!ov.classList.contains('show')) { ov.hidden = true; ov.classList.remove('boot'); } }, 180);   // boot: the start-up picture (styles.css)
@@ -64,6 +72,7 @@
       renderer.setRenderTarget(null);
       try { await ready; } catch (e) { /* ignore driver warnings */ }
       for (const p of slice) stage.remove(p);
+      if (myId !== modeTransitionId) return false;   // a newer call owns the card now (it may have closed it)
       done += slice.length;
       const frac = done / total;
       const pct = pctStart + frac * (pctEnd - pctStart);
@@ -143,7 +152,8 @@
     }
     syncStudioModeUI();
 
-    if (!needsHeavy) {
+    if (!needsHeavy) {                            // the newest call wins: a load still on its way stops at its next step
+      setLoadingUI(false);
       apply();
       return;
     }

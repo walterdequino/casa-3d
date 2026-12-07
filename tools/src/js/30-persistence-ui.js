@@ -1,12 +1,35 @@
   // Remember what the user was looking at (checkboxes + sun + lighting + camera + nav mode) across reloads, in this browser only.
   // A shared link carries the same state in ?view= (base64 of the JSON): it wins over this browser's memory once and
   // is then dropped from the address, so a reload keeps whatever the visitor changed afterwards.
+  // An open plan layer (its HUD) goes in too, as layer: the HUD's id. Its switches are the ones from before it opened
+  // (layerBoxes, taken by its dock button below), which closing it gives back, and reopen() opens it with that button.
+  // [data-keep] marks one more control to keep (a <select> or a checkbox, with an id): its value goes in keep.
   const KEY = storeKey('view'), BOXES = ['real', 'hq', 'roof', 'tags', 'roomTags', 'night', 'pvShow'];
-  let saving = 0;
+  const LAYER_BTNS = { hvacHud: 'btnHvacSim', elecHud: 'btnElecPlan', redHud: 'btnRedPlan', aguaHud: 'btnAguaPlan', solarHud: 'btnSolar', segHud: 'btnSegPlan', recsHud: 'btnRecs' };
+  const openHud = () => document.querySelector('aside[id$="Hud"]:not([hidden])');
+  let saving = 0, layerBoxes = null;
   function viewState() {
-    const s = { pos: camera.position.toArray(), target: controls.target.toArray(), navMode, hour: sunHour, season, wallMode, lightState };
+    const s = { pos: camera.position.toArray(), target: controls.target.toArray(), navMode, hour: sunHour, season, wallMode, lightState, keep: {} };
     for (const id of BOXES) s[id] = $(id).checked;
+    const hud = openHud();
+    if (hud) Object.assign(s, layerBoxes, { layer: hud.id });
+    for (const el of document.querySelectorAll('[data-keep]')) s.keep[el.id] = el.type === 'checkbox' ? el.checked : el.value;
     return s;
+  }
+  // The saved camera, the saved layer (opened by its dock button, after the camera: that is the view it flies back to
+  // on closing) and the kept controls, then the saved camera again over the layer's own framing
+  function reopen(s) {
+    const cam = () => { cancelFocusAnim(); camera.position.fromArray(s.pos); controls.target.fromArray(s.target); };
+    const btn = LAYER_BTNS[s.layer] && $(LAYER_BTNS[s.layer]), keep = s.keep && typeof s.keep === 'object' ? s.keep : {};
+    cam();
+    if (btn && btn.getAttribute('aria-pressed') !== 'true') btn.click();
+    for (const el of document.querySelectorAll('[data-keep]')) {
+      const v = keep[el.id], box = el.type === 'checkbox';
+      if (box ? typeof v !== 'boolean' || v === el.checked : v === el.value || ![...(el.options || [])].some(o => o.value === v)) continue;
+      if (box) el.checked = v; else el.value = v;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    cam();
   }
   function save() {
     clearTimeout(saving);
@@ -14,6 +37,7 @@
       try { localStorage.setItem(KEY, JSON.stringify(viewState())); } catch (e) { /* storage blocked */ }
     }, 300);
   }
+  document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-keep]')) save(); });
   function restore() {
     const query = new URLSearchParams(location.search), shared = query.get('view');
     let s;
@@ -49,8 +73,7 @@
     } else {
       apply();
     }
-    camera.position.fromArray(s.pos);
-    controls.target.fromArray(s.target);
+    reopen(s);
     if (s.navMode === 'fp') {
       setNavMode('fp', false);
       syncFpAnglesFromLook();
@@ -91,7 +114,8 @@
   const phoneMenu = matchMedia('(max-width: 720px)');
   const backLayers = [
     [() => rmDlg.open, () => closeRenderModal()],
-    [() => !!document.querySelector('aside[id$="Hud"]:not([hidden])'), () => closeOverlays()],
+    [() => !$('inspector').hidden, () => clearSelection()],   // an element's card: over a plan layer, it goes first
+    [() => !!openHud(), () => closeOverlays()],
     [() => navMode === 'fp', () => setNavMode('orbit')],
     [() => phoneMenu.matches && !$('panel').classList.contains('collapsed'), () => setPanelCollapsed(true)],
   ];
@@ -114,6 +138,7 @@
     backBusy = false;
     syncBack();
   });
+  new MutationObserver(syncBack).observe($('inspector'), { attributes: true, attributeFilter: ['hidden'] });
   $('btnPanelCollapse').addEventListener('click', () => setPanelCollapsed(true));
   $('panelToggle').addEventListener('click', () => setPanelCollapsed(false));
   // Phones and portrait tablets open with the menu folded: the first thing seen is the house, not the menu
@@ -126,7 +151,7 @@
     setTimeout(more, 0);                         // once the later modules have set their buttons' texts
   }
   // Phones: a plan HUD is a bottom sheet and the open menu would cover its header (grip, fold, ×)
-  for (const id of ['btnHvacSim', 'btnElecPlan', 'btnRedPlan', 'btnAguaPlan', 'btnSolar', 'btnRecs', 'btnSegPlan']) {
+  for (const id of Object.values(LAYER_BTNS)) {
     $(id).addEventListener('click', () => { if (matchMedia('(max-width: 720px)').matches) setPanelCollapsed(true); });
   }
 
@@ -203,12 +228,17 @@
     };
     let before = null;
     for (const b of document.querySelectorAll('#actionDock button[aria-pressed]')) {   // capture: before the layer moves the camera
-      b.addEventListener('click', () => { if (!anyOpen()) before = { pos: camera.position.clone(), target: controls.target.clone(), mode: navMode }; }, true);
+      b.addEventListener('click', () => {                                               // and turns its switches off (viewState)
+        if (anyOpen()) return;
+        before = { pos: camera.position.clone(), target: controls.target.clone(), mode: navMode };
+        layerBoxes = { roof: $('roof').checked, tags: $('tags').checked, roomTags: $('roomTags').checked };
+      }, true);
     }
     for (const id of ['reset', 'vPersp', 'vTop', 'vEye', 'roomJump', 'rmJump', 'btnTour']) {
       $(id).addEventListener(id === 'roomJump' ? 'change' : 'click', () => { before = null; }, true);
     }
-    const watch = new MutationObserver(() => {
+    const watch = new MutationObserver(recs => {
+      for (const r of recs) if (r.attributeName === 'hidden' && !r.target.hidden) $(LAYER_BTNS[r.target.id]).scrollIntoView({ block: 'nearest', inline: 'nearest' });   // phones: its button in sight in the dock
       syncSheet();
       syncBack();
       if (before && !anyOpen()) { flyTo(before.pos, before.target, before.mode, 420); before = null; }
@@ -411,11 +441,12 @@
   // Each step goes through apply() like the slider: one shadow pass per change (the maps are on demand, 01-core). Steps of
   // 2 min, 30 min on the low tier, 1 h with "reduce motion"; the clock waits while a lamp regime compiles under the card.
   // It stops on a second press, at sunset, or as soon as anything else sets the hour or the season (slider, quick hours,
-  // night, tour, Volver al inicio): the hour stays where it stopped, the moment that was on screen.
+  // night, tour, Volver al inicio): the hour stays where it stopped, the moment that was on screen. Leaving for Plano stops
+  // it too and puts back the hour from before it started.
   const sunDay = (() => {
     const btn = $('btnSunDay'), label = btn.textContent, DUR = 20;
     const step = REDUCED_MOTION ? 1 : CASA_QUALITY.tier === 'low' ? 0.5 : 1 / 30;
-    let raf = 0, h = 0, a = 0, b = 0, t = 0, last = 0, played = '';
+    let raf = 0, h = 0, h0 = 0, a = 0, b = 0, t = 0, last = 0, played = '';
     const show = on => { btn.setAttribute('aria-pressed', on); btn.textContent = on ? `⏹ ${fmtHour(sunHour)} · Detener` : label; };
     const go = hour => {
       sunHour = h = hour;
@@ -426,6 +457,7 @@
     };
     function stop() { cancelAnimationFrame(raf); raf = 0; show(false); }
     function frame(now) {
+      if (!$('real').checked) { stop(); sunHour = h0; apply(); return; }   // left for Plano: the hour from before the day
       if (sunHour !== h || season !== played) { stop(); return; }   // something else moved the hour or the season
       const busy = loadBusy || regimeBusy;                         // the card is up: no frames drawn, the day waits
       if (!busy && last) t += Math.min(0.25, (now - last) / 1000); // slow frames keep the pace; a stalled tab pauses, never jumps
@@ -442,9 +474,11 @@
       a = Math.ceil(rise / step) * step;
       b = Math.floor(set / step) * step;
       raf = -1;                                                      // busy while Realista loads: a second press stops
+      h0 = sunHour;
       show(true);
       if (!$('real').checked) await transitionVisualMode(true, false);   // the shadows live in Realista
       if (raf !== -1) return;
+      if (!$('real').checked) { stop(); return; }                    // back to Plano before Realista was ready
       played = season; t = 0; last = 0;
       go(a);
       raf = requestAnimationFrame(frame);
