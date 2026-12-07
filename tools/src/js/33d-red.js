@@ -11,7 +11,7 @@
     // Rack on the west wall of Oficina Walter at +1,85 m: between the desk (north wall) and the shelf (z 16,58), clear of
     // door P3 (z 17,89-18,79) and window V4 (east wall); the UPS outlet is beside it (electrical plan, of2_ups)
     const RACK = { x: 13.70, z: 16.20, y: 1.85, top: 2.02 };
-    const RACK_EQ = { sw: 8, patch: 12 };          // what the rack spec below plans: 8-port PoE+ switch, 12-port patch panel
+    const RACK_EQ = { sw: 24, patch: 24 };         // what the rack spec below plans: 24-port PoE+ switch, 24-port patch panel
     const NET_POINTS = [
       {
         id: 'of2_hub', room: 'oficina2', cat: 'net', code: 'HUB', circ: 'NET',

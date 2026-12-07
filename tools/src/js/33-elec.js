@@ -486,8 +486,8 @@
     }
     // Board size: IGA 4P (4) + SPD 3F+N (4) + one 2P RCD per phase (6) + priority relay and its contactor (3) + the
     // circuits, with at least 20 % of the enclosure free (AEA 90364-7-770, 770.16.4), rounded up to a standard enclosure.
-    // TP_PREV: the enclosure that was enough with 3 lighting circuits.
-    const TP_USED = 17 + CIRCUITS.reduce((s, c) => s + (c.mod || 2), 0), TP_PREV = 96;
+    // TP_PREV: the enclosure the drawn box is sized for (5 rows of 24 modules).
+    const TP_USED = 17 + CIRCUITS.reduce((s, c) => s + (c.mod || 2), 0), TP_PREV = 120;
     const TP_MODS = [36, 48, 54, 72, 96, 120, 144].find(m => m >= TP_USED / 0.8);
 
     // ---- Electrical inventory (power) ----
@@ -499,7 +499,7 @@
       {
         id: 'tp_main', room: 'lavadero', cat: 'tablero', code: 'TP', circ: 'TP',
         x: 12.26, z: 19.02, y: 1.55, face: 'west', dx: -0.22, dz: -0.05, size: 0.56,
-        box: [0.55, 0.80, 0.14],
+        box: [0.55, 0.95, 0.14],
         title: `Tablero Principal (TP) · ${TP_MODS} Módulos DIN`,
         get spec() { return `IGA 4P (trifásico 3×380/220 V) y acometida: ${igaTxt} · 3× ID 2P 30mA Clase A (uno por fase), calibre a definir por el instalador: ${rcdTxt} · además ID 4P ${BOILER_BRK >= 40 ? 63 : 40}A/30mA caldera + ID 4P 25A/30mA anafe + ID 2P 25A/30mA bomba + ID 2P 40A/30mA solar · SPD Tipo 2 · ${CIRCUITS.length} circuitos, ${LUZ_CIRCS.length} de ellos de iluminación (térmicas bipolares; tetrapolares en caldera y anafe) · relé de prioridad caldera/anafe (propuesta) · ${TP_USED} módulos ocupados + al menos 20 % de reserva (AEA 770.16.4) = gabinete de ${TP_MODS} módulos${TP_MODS > TP_PREV ? `: no entra en uno de ${TP_PREV}, el que alcanzaba con 3 circuitos de iluminación (o se pasa la iluminación a un tablero seccional: lo define el instalador)` : ''} · PAT < 5 Ω`; },
         use: 'Centro de distribución en muro Este de Lavadero (eje geométrico de cargas: Cocina, Oficinas, Dormitorio, Living y Cochera, oculto de zona social).'
