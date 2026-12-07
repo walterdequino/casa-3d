@@ -19270,7 +19270,7 @@ void main() {
     // (771.7.6; 770.6.6 a) I in the 2017 edition), 150 VA per outlet × 0,66 (771.9.1) on the outlets counted below, or the
     // model's LED watts if higher; TUG 2.200 VA, TUE 3.300 VA; dedicated loads at rated power (splits: frigorías × 1,163 /
     // COP 3,3 as in 32-hvac.js; pump input: ESTIMATE). fix: always-on load counted in full on top of a general circuit
-    // (C16: the network rack and the alarm, set by calc()). mod: DIN modules when not a bipolar breaker (2); the boiler and
+    // (C16: the network rack; C10: the alarm panel, in the Lavadero; set by calc()). mod: DIN modules when not a bipolar breaker (2); the boiler and
     // the hob carry a 4P breaker + 4P RCD, the pump and the solar feed a 2P + 2P.
     // C14 and C17 take the quoted boiler and water heater (heatEquip() in 32-hvac.js, manufacturer data). Boiler: Ib =
     // P / (√3 · 380 V) per phase. Cable: the first section of BOILER_CABLE whose admissible current (AEA 90364-7-771,
@@ -19295,7 +19295,7 @@ void main() {
       { id: 'C7',   ph: 'L2', gen: 1, va: 3300, name: 'Cocina Mesada / Lavavaj.', spec: '4,0 mm² · C20A' },
       { id: 'C8',   ph: 'L2+L3', va: 7200, mod: 8, name: 'Anafe Inducción 4Z 7,2 kW (2 fases)', spec: '4×4 mm² · 4P C20A + ID' },
       { id: 'C9',   ph: 'L2', gen: 1, va: 3300, name: 'Torre Horno + Microondas', spec: '4,0 mm² · C20A' },
-      { id: 'C10',  ph: 'L3', gen: 1, va: 3300, name: 'Lavadero + Baños GFCI',    spec: '2,5 mm² · C20A' },
+      { id: 'C10',  ph: 'L3', gen: 1, va: 3300, fix: 0, name: 'Lavadero + Baños GFCI + alarma', spec: '2,5 mm² · C20A' },
       { id: 'C11',  ph: 'L3', gen: 1, va: 3300, name: 'Quincho + Deck IP55',      spec: '2,5 mm² · C20A' },
       { id: 'C12a', ph: 'L1', va: splitVa(6000), name: 'Split Living 6000 fg',             spec: '4,0 mm² · C20A' },
       { id: 'C12b', ph: 'L1', va: splitVa(3500), name: 'Split Dormitorio 3500 fg',         spec: '2,5 mm² · C20A' },
@@ -19304,7 +19304,7 @@ void main() {
       { id: 'C13',  ph: 'L3', gen: 1, va: 3300, name: 'Tomas Cochera IP55',       spec: '2,5 mm² · C20A' },
       { id: 'C14',  ph: '3F', va: EQ.boiler.kw * 1000, mod: 8, name: `Caldera Eléctrica ${EQ.boiler.kw} kW`, spec: `4×${BOILER_CABLE[0]} mm² · 4P C${BOILER_BRK}A + ID` },
       { id: 'C15',  ph: 'L2', va: 550, mod: 4, name: 'Bomba ½ HP Cisterna',       spec: '2,5 mm² · C10A + ID' },
-      { id: 'C16',  ph: 'L1', gen: 1, va: 2200, fix: 0, name: 'Tomas Oficinas + rack de red y alarma', spec: '2,5 mm² · C16A' },
+      { id: 'C16',  ph: 'L1', gen: 1, va: 2200, fix: 0, name: 'Tomas Oficinas + rack de red', spec: '2,5 mm² · C16A' },
       { id: 'C17',  ph: 'L1', va: EQ.dhw.watts, name: `Termotanque Eléctrico ${EQ.dhw.nominalL} L`, spec: '2,5 mm² · C16A' },
       // Outdoor lighting on circuits of its own, as AEA 90364-7-770 (770.6.6 a)) recommends for outdoor places
       { id: 'C18a', ph: 'L3', gen: 1, luz: 1, name: 'Ilum. Ext. Frente, Acceso y Rampa', spec: '1,5 mm² · C10A' },
@@ -19313,7 +19313,7 @@ void main() {
       { id: 'C18d', ph: 'L3', gen: 1, luz: 1, name: 'Ilum. Ext. Fachada Oeste, Deck y Sendero Oeste', spec: '1,5 mm² · C10A' },
       { id: 'CFV',  ph: 'L1', va: 0, mod: 4, name: 'Tablero Solar TS',            spec: '2×6 mm² · 2P C32A + ID' },
     ];
-    const LUZ_CIRCS = CIRCUITS.filter(c => c.luz), C16 = CIRCUITS.find(c => c.id === 'C16');
+    const LUZ_CIRCS = CIRCUITS.filter(c => c.luz), C16 = CIRCUITS.find(c => c.id === 'C16'), C10 = CIRCUITS.find(c => c.id === 'C10');
     // Design current per phase, A at 220 V: general circuits × 0,7 (AEA simultaneity for the top electrification grade),
     // dedicated and always-on (fix) loads in full. shed: with the proposed priority relay the boiler waits while the hob
     // draws, so a phase sees the larger of the two and not their sum.
@@ -19329,9 +19329,9 @@ void main() {
       return (0.7 * gen + ded + (shed ? Math.max(hob, boil) : hob + boil)) / 220;
     });
     const a1 = v => v.toFixed(1).replace('.', ','), range = a => `${Math.round(Math.min(...a))}–${Math.round(Math.max(...a))} A`;
-    // Always-on loads of C16 (the UPS outlet of the rack, of2_ups, where the alarm panel also plugs in), W ≈ VA: ONT,
+    // Always-on loads of C16 (the UPS outlet of the rack, of2_ups), W ≈ VA: ONT,
     // router, switch and recorder without PoE (RACK_W, ASSUMED until there are datasheets), the PoE of the network plan's
-    // devices (AP, door camera), and the security plan's camera PoE and alarm. redPlan and segPlan (33d, 33h) are
+    // devices (AP, door camera) and the security plan's camera PoE. The alarm panel hangs in the Lavadero: C10. redPlan and segPlan (33d, 33h) are
     // evaluated after this file and may lack these fields: read lazily, 0 when missing.
     const RACK_W = 60;
     const segLoad = () => {
@@ -19347,7 +19347,8 @@ void main() {
     let seg, dFree, dShed, rcdAmps, rcdTxt, igaTxt;
     function calc() {
       seg = segLoad();
-      C16.fix = RACK_W + seg.net + seg.poe + seg.alarm;
+      C16.fix = RACK_W + seg.net + seg.poe;
+      C10.fix = seg.alarm;
       dFree = demand(false); dShed = demand(true);
       rcdAmps = ['L1', 'L2', 'L3'].map(p => CIRCUITS.filter(c => c.ph === p && !c.spec.includes('+ ID'))
         .reduce((s, c) => s + (c.gen ? 0.7 : 1) * c.va + (c.fix || 0), 0) / 220);
@@ -19992,7 +19993,7 @@ void main() {
         + ` Cada circuito de iluminación se calcula con 150 VA por boca × 0,66 (AEA 771.9.1): las luminarias del modelo suman ${luzW} W LED, menos que ese mínimo, así que no cambian la demanda.`
         + ` C16 suma completos, además de las tomas de las oficinas, los equipos que quedan siempre prendidos en la toma con UPS del rack: ${Math.round(C16.fix)} W = ${RACK_W} W supuestos de ONT, router, switch y grabador`
         + (seg.net ? ` + ${Math.round(seg.net)} W de PoE del punto de acceso y el videoportero (plano de Red)` : '')
-        + (seg.poe || seg.alarm ? ` + ${Math.round(seg.poe)} W de PoE de ${seg.cams ? `las ${seg.cams} cámaras` : 'las cámaras'} + ${Math.round(seg.alarm)} W de la alarma (plano de Seguridad).` : '; las cámaras y la alarma no se suman porque el plano de Seguridad no informa su consumo.');
+        + (seg.poe || seg.alarm ? ` + ${Math.round(seg.poe)} W de PoE de ${seg.cams ? `las ${seg.cams} cámaras` : 'las cámaras'} (plano de Seguridad). La central de alarma, en el lavadero, suma ${Math.round(seg.alarm)} W a C10.` : '; las cámaras y la alarma no se suman porque el plano de Seguridad no informa su consumo.');
     }
     update();
     const plan = pointPlan({
@@ -22998,9 +22999,9 @@ void main() {
       { id: 'cam_in_ingreso', code: 'CI1', room: 'estar', inside: true, x: 13.389, z: 26.45, face: 'west', yaw: 225,
         title: 'Cámara interior CI1 · Ingreso y estar',
         why: 'En el muro Este del estar, entre el ventanal al quincho y las ventanas a la cochera, mirando al Suroeste: identifica la cara de quien entra por la puerta principal P1 y ve el estar.' },
-      { id: 'cam_in_social', code: 'CI2', room: 'cocina', inside: true, x: 9.70, z: 20.454, face: 'south', yaw: 160,
+      { id: 'cam_in_social', code: 'CI2', room: 'cocina', inside: true, x: 9.70, z: 20.836, face: 'south', yaw: 160,
         title: 'Cámara interior CI2 · Comedor y cocina',
-        why: 'En el muro Norte de la cocina, mirando al Sur, un poco hacia el Este: ve el comedor con sus dos puertas ventana PV1 (al exterior y al quincho) y, al fondo, el estar hasta la puerta principal; de la cocina ve solo una parte.' },
+        why: 'En el frente de las alacenas del muro Norte de la cocina, mirando al Sur, un poco hacia el Este: ve el comedor con sus dos puertas ventana PV1 (al exterior y al quincho) y, al fondo, el estar hasta la puerta principal; de la cocina ve solo una parte.' },
       { id: 'cam_in_pasillo', code: 'CI3', room: 'pasillo', inside: true, x: 13.402, z: 12.80, face: 'west', yaw: 190,
         title: 'Cámara interior CI3 · Pasillo',
         why: 'En el extremo Norte del pasillo, de espaldas a la puerta del dormitorio, mirando a lo largo hacia el Sur: ve la puerta ventana PV2 del deck y a quien va de la zona social a los dormitorios u oficinas. Las puertas de los ambientes las ve de costado, sin mirar hacia adentro.' },
@@ -23127,7 +23128,7 @@ void main() {
       lavadero: 'Ventanas · lavadero y baño de servicio', bano_serv: 'Ventanas · lavadero y baño de servicio',
     };
     const POINTS = [];
-    const put = (pt, z) => { pt.zone = z; if (z) z.devs.push(pt); POINTS.push(pt); return pt; };
+    const put = (pt, z) => { pt.zone = z; pt.bare = true; if (z) z.devs.push(pt); POINTS.push(pt); return pt; };   // bare: the body is the real model below
     for (const c of CAMS) {
       const [nx, nz] = FACE_N[c.face];
       put({ ...c, cat: 'cam', circ: 'PoE', y: CAM.y, dx: nx * 0.45, dz: nz * 0.45, size: 0.46, box: [0.12, 0.12, 0.26], kind: 'cam', cam: c }, null);
@@ -23159,13 +23160,15 @@ void main() {
         zone(priv ? 'gbPriv' : 'gbSoc', priv ? 'Rotura de vidrio · dormitorio y oficinas' : 'Rotura de vidrio · zona social y pasillo', 'Instantánea'));
     }
     // Motion detectors: the two circulation areas an intruder has to cross
+    // (the kitchen's North wall is covered floor to ceiling by the wall cabinets, 13-cocina.js: what goes on it, this
+    // detector and camera CI2, sits on their front, z 20.836; the detector East of the fridge tower, which ends at x ~9.2)
     const PIRS = [
       { id: 'pir_pas', room: 'pasillo', x: 13.26, z: 12.573, face: 'south', yaw: 190, title: 'Detector de movimiento · Pasillo',
         mode: 'Interior: se anula al armar «En casa» o «Noche»',
         why: 'En el extremo Norte del pasillo, al lado de la puerta del dormitorio, mirando a lo largo: todo el que va de la zona social a los dormitorios u oficinas lo cruza, también quien entre por la puerta ventana PV2 del deck.' },
-      { id: 'pir_soc', room: 'cocina', x: 8.56, z: 20.454, face: 'south', yaw: 135, title: 'Detector de movimiento · Cocina, comedor y estar',
+      { id: 'pir_soc', room: 'cocina', x: 9.40, z: 20.836, face: 'south', yaw: 135, title: 'Detector de movimiento · Cocina, comedor y estar',
         mode: 'Interior: se anula al armar «En casa»; con «Noche» queda activo',
-        why: 'En la esquina Noroeste de la cocina, mirando en diagonal: un solo sector de 90° abarca la cocina, el comedor y el estar, con las dos puertas ventana PV1 y la puerta principal.' },
+        why: 'En el frente de las alacenas del muro Norte de la cocina, pasando la torre de la heladera, mirando en diagonal: un solo sector de 90° abarca la cocina, el comedor y el estar, con las dos puertas ventana PV1 y la puerta principal.' },
     ];
     for (const p of PIRS) {
       p.rays = [];
@@ -23194,10 +23197,10 @@ void main() {
     for (const s of SMOKE) put({ ...s, code: s.co ? 'H+CO' : 'H', cat: 'fuego', circ: 'Alarma', y: H - 0.03, face: 'ceil', size: 0.36, box: [0.11, 0.05, 0.11], kind: 'fuego' }, fire);
     // Panel, keypads and sirens
     const CENTRAL = [
-      { id: 'seg_central', code: 'CEN', room: 'oficina2', x: 13.561, z: 16.20, y: 1.15, face: 'east', size: 0.46, box: [0.30, 0.36, 0.09],
+      { id: 'seg_central', code: 'CEN', room: 'lavadero', x: 12.263, z: 18.57, y: 2.05, face: 'west', size: 0.46, box: [0.30, 0.36, 0.09],
         title: 'Central de alarma con batería y comunicador',
-        why: `Adentro y fuera de la vista desde la calle, debajo del rack de red de ${rackRoom} (el comunicador va por cable al switch) y al lado de la toma con UPS del plano eléctrico.` },
-      { id: 'seg_tec1', code: 'TEC', room: 'estar', x: 11.70, z: 28.858, y: 1.45, face: 'north', size: 0.38, box: [0.15, 0.11, 0.03],
+        why: `En el lavadero, adentro y fuera de la vista desde la calle y de la zona social, en el muro Este al lado del tablero principal (arriba del lugar previsto para el tablero de cargas críticas). El comunicador va por cable de red hasta el switch del rack de ${rackRoom}.` },
+      { id: 'seg_tec1', code: 'TEC', room: 'estar', x: 12.03, z: 28.858, y: 1.45, face: 'north', size: 0.38, box: [0.15, 0.11, 0.03],
         title: 'Teclado 1 · Entrada principal', why: 'Al lado de la puerta principal P1, del lado de adentro: es la puerta con retardo, por donde se entra a desarmar.' },
       { id: 'seg_tec2', code: 'TEC', room: 'pasillo', x: 12.416, z: 13.10, y: 1.45, face: 'east', size: 0.38, box: [0.15, 0.11, 0.03],
         title: 'Teclado 2 · Pasillo de los dormitorios', why: 'Junto a la puerta del dormitorio: para armar «Noche» (perímetro y zona social) sin ir hasta la entrada.' },
@@ -23233,6 +23236,91 @@ void main() {
       } });
     const { LAYERS } = plan;
     entries = plan.entries;
+
+    // ---- The devices as real objects in the model (Realista, with or without this layer open): white plastic bodies at
+    // their mounting spot, clickable like the plan symbols. Shapes are generic (no model chosen yet). The fixed ones are
+    // batched with the rest of the house (34-startup.js); the cameras follow the camera choice, so they stay apart. ----
+    const segExtCams = new THREE.Group(), segInCams = new THREE.Group();
+    {
+      const white = new THREE.MeshStandardMaterial({ color: 0xf1f3f4, roughness: 0.55 }), dark = new THREE.MeshStandardMaterial({ color: 0x14181c, roughness: 0.25, metalness: 0.4 });
+      const lens = new THREE.MeshStandardMaterial({ color: 0xcfd6dc, roughness: 0.3 }), strobe = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 0.25, roughness: 0.4 });
+      const fixed = new THREE.Group();
+      realView.add(fixed, segExtCams, segInCams);
+      const holders = [];
+      const holder = (pt, parent) => { const g = tagInfo(new THREE.Group(), entries.find(e => e.pt === pt).group.userData.info); parent.add(g); holders.push([pt, g]); return g; };
+      // A box on the wall of pt: w along the wall, h tall, d deep, `out` off the wall face, `along` / `up` off the point
+      const wallBox = (g, pt, mat, w, h, d, out = 0, along = 0, up = 0) => {
+        const [nx, nz] = FACE_N[pt.face], m = new THREE.Mesh(nx ? new THREE.BoxGeometry(d, h, w) : new THREE.BoxGeometry(w, h, d), mat);
+        m.position.set(pt.x + nx * (out + d / 2) - nz * along, pt.y + up, pt.z + nz * (out + d / 2) + nx * along);
+        g.add(m);
+      };
+      const disc = (g, pt, mat, r, h, below = 0) => {      // on the ceiling, `below` it
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), mat);
+        m.position.set(pt.x, H - below - h / 2, pt.z);
+        g.add(m);
+      };
+      const tilt = (CAM.top + CAM.vfov / 2) * RAD;
+      const camBody = new THREE.CylinderGeometry(0.036, 0.036, 0.17, 18).rotateX(Math.PI / 2), camLens = new THREE.CylinderGeometry(0.027, 0.027, 0.012, 18).rotateX(Math.PI / 2);
+      for (const pt of POINTS) {
+        const g = holder(pt, pt.kind === 'cam' ? (pt.cam.inside ? segInCams : segExtCams) : fixed), b = pt.box;
+        if (pt.kind === 'cam') {                           // bullet camera: wall base, arm and a body aimed like its field
+          wallBox(g, pt, white, 0.09, 0.09, 0.018);
+          wallBox(g, pt, white, 0.028, 0.028, CAM.arm, 0.018);
+          const head = new THREE.Group();
+          head.position.set(pt.cam.ox, CAM.y, pt.cam.oz);
+          head.rotation.set(-tilt, -pt.cam.yaw * RAD, 0, 'YXZ');
+          const body = new THREE.Mesh(camBody, white), front = new THREE.Mesh(camLens, dark);
+          body.position.z = -0.03; front.position.z = -0.119;
+          g.add(head.add(body, front));
+          g.traverse(m => { m.renderOrder = 1; });         // keeps them out of the static batch: their group is switched
+        } else if (pt.kind === 'contacto') {               // sensor on the frame, magnet beside it
+          wallBox(g, pt, white, 0.055, 0.022, 0.016, 0, -0.012);
+          wallBox(g, pt, white, 0.03, 0.018, 0.012, 0, 0.036);
+        } else if (pt.kind === 'pir') {
+          wallBox(g, pt, white, b[0], b[1], b[2]);
+          wallBox(g, pt, lens, 0.05, 0.045, 0.006, b[2], 0, -0.018);
+        } else if (pt.kind === 'vidrio') {
+          disc(g, pt, white, 0.045, 0.028);
+          disc(g, pt, dark, 0.012, 0.004, 0.028);
+        } else if (pt.kind === 'fuego') {
+          disc(g, pt, white, 0.06, 0.022);
+          disc(g, pt, white, 0.04, 0.02, 0.022);
+        } else if (pt.code === 'TEC') {
+          wallBox(g, pt, white, b[0], b[1], b[2]);
+          wallBox(g, pt, dark, 0.10, 0.04, 0.004, b[2], 0, 0.022);
+        } else if (pt.code === 'SE') {
+          wallBox(g, pt, white, b[0], b[1], b[2]);
+          wallBox(g, pt, strobe, 0.16, 0.07, 0.02, b[2], 0, -0.07);
+        } else {                                           // panel cabinet, indoor siren
+          wallBox(g, pt, white, b[0], b[1], b[2]);
+          wallBox(g, pt, dark, pt.code === 'SI' ? 0.07 : 0.02, pt.code === 'SI' ? 0.07 : 0.02, 0.004, b[2], 0, pt.code === 'SI' ? 0 : -0.10);
+        }
+      }
+      // For the checks: devices a tagged object of the model (furniture, fittings; not walls or openings) runs into
+      // ("choca", more than 5 mm) or stands within 0,4 m in front of ("tapado"). Boxes, so a slanted piece may be a false alarm.
+      window.__casaSegClashes = () => {
+        world.updateMatrixWorld(true);
+        const own = new Set([fixed, segExtCams, segInCams]), not = new Set([...wallRecords.map(w => w.mesh), ...openingMeshes]), solids = [];
+        (function walk(o, name) {
+          for (const ch of o.children) {
+            if (own.has(ch) || not.has(ch) || !ch.visible) continue;
+            const n = ch.userData.info ? ch.userData.info.name : name;
+            if (ch.isMesh && n && !ch.userData.noPick) solids.push([new THREE.Box3().setFromObject(ch), n]);
+            walk(ch, n);
+          }
+        })(realView, '');
+        const deep = (a, b) => Math.min(...['x', 'y', 'z'].map(k => Math.min(a.max[k], b.max[k]) - Math.max(a.min[k], b.min[k])));
+        const out = [];
+        for (const [pt, g] of holders) {
+          const box = new THREE.Box3().setFromObject(g), front = box.clone(), [nx, nz] = FACE_N[pt.face] || [0, 0];
+          if (pt.face === 'ceil') front.min.y -= 0.4;
+          else { front.min.x += Math.min(nx, 0) * 0.4; front.max.x += Math.max(nx, 0) * 0.4; front.min.z += Math.min(nz, 0) * 0.4; front.max.z += Math.max(nz, 0) * 0.4; }
+          const hit = solids.find(([b]) => deep(box, b) > 0.005), ahead = hit || pt.kind === 'contacto' || pt.kind === 'vidrio' ? null : solids.find(([b]) => deep(front, b) > 0.01);   // a contact sits behind its curtain, a glass-break one listens
+          if (hit || ahead) out.push({ id: pt.id, title: pt.title, kind: hit ? 'choca' : 'tapado', con: (hit || ahead)[1] });
+        }
+        return out;
+      };
+    }
 
     // ---- Drawn on the ground: camera fields (darker where they identify) and the perimeter strip (gold seen, red blind:
     // both stand out on the white drawing and on the grass). Two copies: flat on the drawing in Plano (planView) and on
@@ -23340,7 +23428,7 @@ void main() {
     const PROP = 'Propuesta orientativa: no reemplaza a un instalador de seguridad habilitado ni lo que pida la aseguradora, y ninguna ubicación garantiza detectar todo.';
     const whereTo = c => (c.street && c.neighbour ? 'la calle y un lote vecino' : c.street ? 'la calle' : 'un lote vecino');
     const zoneTxt = p => (p.zone ? `Zona ${p.zone.n} de la central · ${p.zone.name} (${p.zone.kind}).` : '');
-    const wire = `Cable de alarma desde la central (${rackRoom}), por cañería.`;
+    const wire = `Cable de alarma desde la central (${roomName('lavadero')}), por cañería.`;
     const IN_PRIV = 'las cámaras interiores graban la vida diaria de la casa. Conviene que lo sepan quienes viven, trabajan o la visitan y, si el equipo lo permite, que graben solo con la alarma armada. Esta propuesta no pone cámaras en dormitorios, baños, vestidor ni oficinas; con una puerta abierta, revisar que no se vea hacia adentro y, si hace falta, usar una máscara de privacidad.';
     const camLine = o => {                           // who sees an exterior opening, with the cameras of the current choice
       const say = (list, where) => (list.length ? `${where} la ve${list.length > 1 ? 'n las cámaras' : ' la cámara'} ${join(list)}` : `${where} no la ve ninguna cámara`);
@@ -23399,7 +23487,7 @@ void main() {
       if (p.id === 'seg_central') return [
         'Qué es: central de alarma (placa, fuente y batería en un gabinete) con comunicador por red y, si se quiere, por celular como respaldo.',
         `Por qué acá: ${p.why}`,
-        `${h} (centro del gabinete), en el muro Oeste, debajo del rack.`,
+        `${h} (centro del gabinete), en el muro Este del lavadero. Se alimenta del circuito de tomas del lavadero (C10 del plano eléctrico); el instalador puede preferir un circuito propio.`,
         `Zonas: ${Object.keys(SEG_ZONES).length} (tabla «Zonas de la central» del panel): una por puerta, las ventanas agrupadas por ala, rotura de vidrio, movimiento y fuego.`,
         `Respaldo: con una batería de ${BAT.ah} Ah a 12 V (supuesto), usando el ${n0(BAT.use * 100)} %, y ${n0(mA)} mA de consumo en reposo (suma de valores típicos supuestos), dura ~${n0(batteryH)} h sin luz. Con los equipos elegidos se recalcula con sus fichas.`,
         backup.tcc ? 'El plano eléctrico propone un Tablero de Cargas Críticas (sin definir) en la salida de respaldo del inversor solar: si se arma, la central, el rack y la UPS pueden ir ahí, además de la batería propia de la central.' : '',
@@ -23493,6 +23581,7 @@ void main() {
       cards();
       plan.refresh();
       syncGround();
+      segExtCams.visible = useExt(); segInCams.visible = useIn();
       const sel = entries.find(e => e.group === selTarget);   // an open card follows the change, or closes with its camera
       if (sel) { if (sel.group.visible) showInspector(sel.group, sel.group.userData.info, true); else clearSelection(); }
     }
@@ -23518,7 +23607,7 @@ void main() {
         segZonas: zones.length, segCoberturaPerimetro: ext ? r1(cover.det) : 0, segIdentificacionPerimetro: ext ? r1(cover.id) : 0, segPerimetroM: r1(ringM),
         segPuntosCiegos: ext ? BLIND.length : null, segPuntosCiegosM: r1(ext ? BLIND.reduce((s, b) => s + b.len, 0) : ringM),
         segAberturasSinCamara: EXT.filter(o => !seenBy(o).length).length, segPuertosPoe: t.rack.poePorts, segPoeW: r1(t.poeW),
-        segGrabacionTB: r1(t.tb), segAutonomiaH: r1(batteryH) };
+        segGrabacionTB: r1(t.tb), segAutonomiaH: r1(batteryH), segChoques: window.__casaSegClashes().length };
     };
     // The "Recomendaciones" panel (33g-recs.js) and the electrical plan (33-elec.js): cams, poeW and alarmW for the
     // current choice, with their assumptions in poeSrc / alarmSrc

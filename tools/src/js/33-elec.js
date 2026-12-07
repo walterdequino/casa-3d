@@ -396,7 +396,7 @@
     // (771.7.6; 770.6.6 a) I in the 2017 edition), 150 VA per outlet × 0,66 (771.9.1) on the outlets counted below, or the
     // model's LED watts if higher; TUG 2.200 VA, TUE 3.300 VA; dedicated loads at rated power (splits: frigorías × 1,163 /
     // COP 3,3 as in 32-hvac.js; pump input: ESTIMATE). fix: always-on load counted in full on top of a general circuit
-    // (C16: the network rack and the alarm, set by calc()). mod: DIN modules when not a bipolar breaker (2); the boiler and
+    // (C16: the network rack; C10: the alarm panel, in the Lavadero; set by calc()). mod: DIN modules when not a bipolar breaker (2); the boiler and
     // the hob carry a 4P breaker + 4P RCD, the pump and the solar feed a 2P + 2P.
     // C14 and C17 take the quoted boiler and water heater (heatEquip() in 32-hvac.js, manufacturer data). Boiler: Ib =
     // P / (√3 · 380 V) per phase. Cable: the first section of BOILER_CABLE whose admissible current (AEA 90364-7-771,
@@ -421,7 +421,7 @@
       { id: 'C7',   ph: 'L2', gen: 1, va: 3300, name: 'Cocina Mesada / Lavavaj.', spec: '4,0 mm² · C20A' },
       { id: 'C8',   ph: 'L2+L3', va: 7200, mod: 8, name: 'Anafe Inducción 4Z 7,2 kW (2 fases)', spec: '4×4 mm² · 4P C20A + ID' },
       { id: 'C9',   ph: 'L2', gen: 1, va: 3300, name: 'Torre Horno + Microondas', spec: '4,0 mm² · C20A' },
-      { id: 'C10',  ph: 'L3', gen: 1, va: 3300, name: 'Lavadero + Baños GFCI',    spec: '2,5 mm² · C20A' },
+      { id: 'C10',  ph: 'L3', gen: 1, va: 3300, fix: 0, name: 'Lavadero + Baños GFCI + alarma', spec: '2,5 mm² · C20A' },
       { id: 'C11',  ph: 'L3', gen: 1, va: 3300, name: 'Quincho + Deck IP55',      spec: '2,5 mm² · C20A' },
       { id: 'C12a', ph: 'L1', va: splitVa(6000), name: 'Split Living 6000 fg',             spec: '4,0 mm² · C20A' },
       { id: 'C12b', ph: 'L1', va: splitVa(3500), name: 'Split Dormitorio 3500 fg',         spec: '2,5 mm² · C20A' },
@@ -430,7 +430,7 @@
       { id: 'C13',  ph: 'L3', gen: 1, va: 3300, name: 'Tomas Cochera IP55',       spec: '2,5 mm² · C20A' },
       { id: 'C14',  ph: '3F', va: EQ.boiler.kw * 1000, mod: 8, name: `Caldera Eléctrica ${EQ.boiler.kw} kW`, spec: `4×${BOILER_CABLE[0]} mm² · 4P C${BOILER_BRK}A + ID` },
       { id: 'C15',  ph: 'L2', va: 550, mod: 4, name: 'Bomba ½ HP Cisterna',       spec: '2,5 mm² · C10A + ID' },
-      { id: 'C16',  ph: 'L1', gen: 1, va: 2200, fix: 0, name: 'Tomas Oficinas + rack de red y alarma', spec: '2,5 mm² · C16A' },
+      { id: 'C16',  ph: 'L1', gen: 1, va: 2200, fix: 0, name: 'Tomas Oficinas + rack de red', spec: '2,5 mm² · C16A' },
       { id: 'C17',  ph: 'L1', va: EQ.dhw.watts, name: `Termotanque Eléctrico ${EQ.dhw.nominalL} L`, spec: '2,5 mm² · C16A' },
       // Outdoor lighting on circuits of its own, as AEA 90364-7-770 (770.6.6 a)) recommends for outdoor places
       { id: 'C18a', ph: 'L3', gen: 1, luz: 1, name: 'Ilum. Ext. Frente, Acceso y Rampa', spec: '1,5 mm² · C10A' },
@@ -439,7 +439,7 @@
       { id: 'C18d', ph: 'L3', gen: 1, luz: 1, name: 'Ilum. Ext. Fachada Oeste, Deck y Sendero Oeste', spec: '1,5 mm² · C10A' },
       { id: 'CFV',  ph: 'L1', va: 0, mod: 4, name: 'Tablero Solar TS',            spec: '2×6 mm² · 2P C32A + ID' },
     ];
-    const LUZ_CIRCS = CIRCUITS.filter(c => c.luz), C16 = CIRCUITS.find(c => c.id === 'C16');
+    const LUZ_CIRCS = CIRCUITS.filter(c => c.luz), C16 = CIRCUITS.find(c => c.id === 'C16'), C10 = CIRCUITS.find(c => c.id === 'C10');
     // Design current per phase, A at 220 V: general circuits × 0,7 (AEA simultaneity for the top electrification grade),
     // dedicated and always-on (fix) loads in full. shed: with the proposed priority relay the boiler waits while the hob
     // draws, so a phase sees the larger of the two and not their sum.
@@ -455,9 +455,9 @@
       return (0.7 * gen + ded + (shed ? Math.max(hob, boil) : hob + boil)) / 220;
     });
     const a1 = v => v.toFixed(1).replace('.', ','), range = a => `${Math.round(Math.min(...a))}–${Math.round(Math.max(...a))} A`;
-    // Always-on loads of C16 (the UPS outlet of the rack, of2_ups, where the alarm panel also plugs in), W ≈ VA: ONT,
+    // Always-on loads of C16 (the UPS outlet of the rack, of2_ups), W ≈ VA: ONT,
     // router, switch and recorder without PoE (RACK_W, ASSUMED until there are datasheets), the PoE of the network plan's
-    // devices (AP, door camera), and the security plan's camera PoE and alarm. redPlan and segPlan (33d, 33h) are
+    // devices (AP, door camera) and the security plan's camera PoE. The alarm panel hangs in the Lavadero: C10. redPlan and segPlan (33d, 33h) are
     // evaluated after this file and may lack these fields: read lazily, 0 when missing.
     const RACK_W = 60;
     const segLoad = () => {
@@ -473,7 +473,8 @@
     let seg, dFree, dShed, rcdAmps, rcdTxt, igaTxt;
     function calc() {
       seg = segLoad();
-      C16.fix = RACK_W + seg.net + seg.poe + seg.alarm;
+      C16.fix = RACK_W + seg.net + seg.poe;
+      C10.fix = seg.alarm;
       dFree = demand(false); dShed = demand(true);
       rcdAmps = ['L1', 'L2', 'L3'].map(p => CIRCUITS.filter(c => c.ph === p && !c.spec.includes('+ ID'))
         .reduce((s, c) => s + (c.gen ? 0.7 : 1) * c.va + (c.fix || 0), 0) / 220);
@@ -1118,7 +1119,7 @@
         + ` Cada circuito de iluminación se calcula con 150 VA por boca × 0,66 (AEA 771.9.1): las luminarias del modelo suman ${luzW} W LED, menos que ese mínimo, así que no cambian la demanda.`
         + ` C16 suma completos, además de las tomas de las oficinas, los equipos que quedan siempre prendidos en la toma con UPS del rack: ${Math.round(C16.fix)} W = ${RACK_W} W supuestos de ONT, router, switch y grabador`
         + (seg.net ? ` + ${Math.round(seg.net)} W de PoE del punto de acceso y el videoportero (plano de Red)` : '')
-        + (seg.poe || seg.alarm ? ` + ${Math.round(seg.poe)} W de PoE de ${seg.cams ? `las ${seg.cams} cámaras` : 'las cámaras'} + ${Math.round(seg.alarm)} W de la alarma (plano de Seguridad).` : '; las cámaras y la alarma no se suman porque el plano de Seguridad no informa su consumo.');
+        + (seg.poe || seg.alarm ? ` + ${Math.round(seg.poe)} W de PoE de ${seg.cams ? `las ${seg.cams} cámaras` : 'las cámaras'} (plano de Seguridad). La central de alarma, en el lavadero, suma ${Math.round(seg.alarm)} W a C10.` : '; las cámaras y la alarma no se suman porque el plano de Seguridad no informa su consumo.');
     }
     update();
     const plan = pointPlan({
