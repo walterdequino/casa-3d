@@ -38,6 +38,18 @@
     const h = y1 - y0, geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv;
     const face = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];           // +x -x +y -y +z -z
     for (let f = 0; f < 6; f++) for (let i = f * 4; i < f * 4 + 4; i++) uv.setXY(i, uv.getX(i) * face[f][0] / tileSize, uv.getY(i) * face[f][1] / tileSize);
+    if (Array.isArray(material)) {           // one draw per material, not per face: faces sharing one go in one group
+      const idx = geo.index.array, order = [], groups = [];
+      for (const [k, mat] of material.entries()) {
+        if (material.indexOf(mat) !== k) continue;
+        const start = order.length;
+        for (const g of geo.groups) if (material[g.materialIndex] === mat) order.push(...idx.subarray(g.start, g.start + g.count));
+        groups.push([start, order.length - start, k]);
+      }
+      geo.setIndex(order);
+      geo.clearGroups();
+      for (const [s, c, k] of groups) geo.addGroup(s, c, k);
+    }
     const m = new THREE.Mesh(geo, material);
     m.position.set(x + w / 2, (y0 + y1) / 2, z + d / 2);
     m.castShadow = m.receiveShadow = true;
@@ -81,7 +93,7 @@
   const trackWall = m => { m.userData.isWall = true; wallRecords.push({ mesh: m, mat: m.material }); return m; };
   const trackOpening = m => { m.userData.isWall = true; openingMeshes.push(m); return m; };
   const FR = 0.05, FD = 0.09;           // window frame section / depth
-  const pickMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false });
+  const pickMat = new THREE.MeshBasicMaterial({ visible: false });   // never drawn; pickHits (29) ray-tests it directly
   const num = v => v.toFixed(2).replace('.', ',');
 
   // ---- Complete Structural Walls (merges CAD hatch fragments, text-island patches, lintels & sills into full walls) ----

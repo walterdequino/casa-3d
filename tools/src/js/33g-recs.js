@@ -322,7 +322,7 @@
     btn.addEventListener('click', () => setActive(!active));
     $('recsClose').addEventListener('click', () => { setActive(false); btn.focus(); });
     hud.addEventListener('keydown', e => { if (e.key === 'Escape') { setActive(false); btn.focus(); } });
-    $('reset').addEventListener('click', () => setActive(false));
+    $('reset').addEventListener('click', () => setActive(false), true);   // capture, like the plan layers: before reset() (31)
     // A change in any panel (panels count, EPS, access point, reserve option...) moves the list: recount once things settle
     let timer = 0;
     addEventListener('casa:seg-change', refresh);   // the camera choice in Seguridad (33h): also once when it is built

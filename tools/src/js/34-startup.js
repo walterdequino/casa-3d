@@ -91,6 +91,22 @@
   })();
 
   for (const b of document.querySelectorAll('.hv-focus')) b.setAttribute('aria-label', b.title);   // the 🎯 alone names nothing
+  // Button groups (role="group") mark the chosen button with the class .on: screen readers get it as aria-pressed. Only
+  // groups that use .on (one has it now, or a button's class just changed); groups that set aria-pressed themselves keep theirs.
+  {
+    const sync = g => { for (const b of g.querySelectorAll('button')) b.setAttribute('aria-pressed', b.classList.contains('on')); };
+    const groups = document.querySelectorAll('[role="group"]');
+    for (const g of groups) if (g.querySelector('button.on')) sync(g);
+    const watch = new MutationObserver(recs => {
+      const touched = new Set();
+      for (const r of recs) {
+        const g = r.target.closest('[role="group"]');
+        if (g && (r.type === 'attributes' ? r.target.tagName === 'BUTTON' : g.querySelector('button.on'))) touched.add(g);
+      }
+      touched.forEach(sync);
+    });
+    for (const g of groups) watch.observe(g, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  }
   resize();
   if (location.hash.startsWith('#tour')) reset(true);                // the tour (35) starts from a clean Plano state
   else if (!restore()) reset();
@@ -104,7 +120,7 @@
   // (Plano, a saved Realista view, #snap=) closes it once its first frame is drawn; 80 ms: after restore()'s HD timer.
   setTimeout(() => { if (!modeTransitionId) nextPaint().then(() => { if (!modeTransitionId) setLoadingUI(false); }); }, 80);
 
-  // ---- Optional Headless Capture / Verification Hash (#snap=room:<key> | hvac | elec | red | agua[:3d] | solar | roof:<0|1>) ----
+  // ---- Optional Headless Capture / Verification Hash (#snap=room:<key> | hvac | elec | red | agua[:3d] | seg | solar | plan | roof:<0|1>) ----
   if (location.hash && location.hash.startsWith('#snap=')) {
     const spec = location.hash.slice(6);
     const ox = world.position.x, oz = world.position.z;
@@ -178,6 +194,12 @@
       solarPlan.setCount(10);
       solarPlan.setActive(true);
       setCam([21.0, 13.5, 1.5], [14.5, 3.4, 12.5], 'orbit');
+    } else if (spec === 'plan') {                     // Plano with the room labels, framed as «Perspectiva» (promo/plano.webp)
+      $('panel').style.display = 'none';
+      transitionVisualMode(false, false);              // also over a page that starts in Realista (the demo: reset above)
+      $('tags').checked = false;
+      apply();
+      view();
     } else if (spec.startsWith('roof:')) {
       const rf = spec.slice(5) === '1';
       $('panel').style.display = 'none';

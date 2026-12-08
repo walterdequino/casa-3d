@@ -82,11 +82,11 @@
  "segPuntosCiegosM": 4.4,
  "segSensores": 20,
  "segZonas": 13,
- "solarCoverPct": 39.05092472672641,
+ "solarCoverPct": 39.283686845228885,
  "solarGenKwh": 8747,
  "solarImportKwh": 11765,
  "solarKwp": 5.85,
- "solarLoadKwh": 19303,
+ "solarLoadKwh": 19377,
  "solarLostKwh": 1024,
  "solarSelfPct": 88.29312907282497,
  "solarUsedKwh": 7723

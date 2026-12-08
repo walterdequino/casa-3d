@@ -5,8 +5,10 @@ Defaults: tools/out/exp_data.json, tools/lib/three.bundle.js, demo.html at the r
 Runs build.py into a temp file, applies SANITIZE to the page (app code, styles and the embedded plan data; the three.js
 bundle never matches), drops the surroundings from the plan data (site.around: the aerial photo and the neighbours' houses
 and trees traced on it; without it the viewer paints a plain hillside and two straight streets, so the neighbourhood
-cannot be recognised), copies the office renders under neutral names and fails if anything in FORBIDDEN survives.
+cannot be recognised), fails if anything in FORBIDDEN survives and, only when it writes the repo's demo.html, makes the
+missing WebP (renders.py) and copies the office renders under neutral names.
 When a new personal string shows up (names, plan or lot numbers, suppliers, the town), add it to both lists.
+build.py already drops the // comments of the viewer's JS, so the rules only need to cover code, texts and data.
 The demo also names no province, utility, local rule, altitude, household routine or product brand: those go through the
 tolerant ("re?") rules, written to catch strings added later, and anything they miss fails the FORBIDDEN check.
 The owner's purchase status and work-in-progress notes go too ("presupuesto", "nada comprado todavía", "pendientes de
@@ -18,7 +20,7 @@ The page says it is the demo through the config metas of shell.html: casa-id "de
 renders/render-cochera-demo.jpg / render-cochera-2-demo.jpg are committed copies of the garage renders with the house
 number painted out (made once by hand; regenerate them if those renders change).
 """
-import glob, json, math, os, re, shutil, subprocess, sys, tempfile
+import filecmp, glob, json, math, os, re, shutil, subprocess, sys, tempfile
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
@@ -37,9 +39,6 @@ SANITIZE = [
     ("Exp. 721 aprobado · Villa Carlos Paz", "Casa de ejemplo · plano municipal aprobado"),
     ("(Exp. 721 aprobado y Plano 92)", "(plano municipal aprobado)"),
     ("Exp. 721 y Plano 92", "Plano aprobado"),
-    ("Exp. 721 approved municipal sheet & Plano 92", "the approved municipal plan"),
-    ("from Exp. 721 & Plano 92", "from the approved plan"),
-    ("según plano aprobado (Exp. 721)", "según plano aprobado"),
     ("(Exp. 721)", "(plano aprobado)"),
     ("Exp. 721", "Plano aprobado"),
     ("(Plano 92)", "(plano de obra)"),
@@ -52,27 +51,19 @@ SANITIZE = [
     ("Sol · Villa Carlos Paz", "Sol"),
     ("Recorrido Solar · Córdoba", "Recorrido Solar"),
     ("Código de Edificación de Villa Carlos Paz", "Código de Edificación municipal"),
-    ("(Villa Carlos Paz, Córdoba: 31.424° S, 64.498° W, UTC-3)", "(UTC-3)"),
-    ("Villa Carlos Paz", "the town"),                          # the rest are code comments
     (" · aviso a infoagua@villacarlospaz.gov.ar", " · aviso previo al municipio"),
     ("LAT = -31.424 *", "LAT = -31.4 *"),
     ("LON = -64.498,", "LON = -64.5,"),
-    ("(-31.42, -64.50)", "(-31.4, -64.5)"),
     # people: the two offices
     ("Oficina Daniela (Of. 1)", "Oficina 1"),
-    ("Oficina Daniela (Oficina 1)", "Oficina 1"),
     ("Oficina 1 (Daniela)", "Oficina 1"),
     ("OFICINA 1 (DANIELA)", "OFICINA 1"),
-    ("OFICINA DANIELA / OFICINA 1", "OFICINA 1"),
     ("Escritorio Daniela", "Escritorio Oficina 1"),
     ("Oficina Daniela", "Oficina 1"),
     ("Of. Daniela", "Of. 1"),
-    ("OFICINA WALTER (OFICINA 2)", "OFICINA 2"),
-    ("OFICINA WALTER (ex Oficina 2 · ", "OFICINA 2 ("),
     ("Escritorio Walter", "Escritorio Oficina 2"),
     ("Oficina Walter", "Oficina 2"),
     ("Of. Walter", "Of. 2"),
-    ("model WALTER.skp", "model"),
     ("render-oficina-walter", "render-oficina-2"),           # files copied below
     # house number, parcel, car plate
     ("fillText('283'", "fillText(''"),
@@ -82,13 +73,14 @@ SANITIZE = [
     ('+ Peugeot 3008 Ocean Blue + placa "283"', "+ SUV compacto + placa de numeración"),
     ("Peugeot 3008 (Ocean Blue)", "SUV compacto (azul)"),
     ("+ Peugeot 3008 Ocean Blue", "+ SUV compacto"),
-    ("re", r"Peugeot 3008(?: SUV)?", "SUV"),                  # the rest are code comments
-    ("re", r"\bOcean Blue\b", "blue"),
+    ("re?", r"\boceanBlue\b", "carPaint"),                     # the paint's variable name in 24-barrio-car.js
+    # the car's card: no exact sizes of the model (they name it), rounded ones
+    ("re?", r"'Largo: [^']*', 'Altura total con barras: [^']*', ", ""),
+    ("re?", r"w: 1\.841, h: 1\.624, d: 4\.447, y0: 0, y1: 1\.624", "w: 1.8, h: 1.6, d: 4.4, y0: 0, y1: 1.6"),
+    ("re?", r" \(exact [\d.]+ x [\d.]+ x [\d.]+ m, WB [\d.]+ m\)", ""),
     ("'render-cochera.jpg'", "'render-cochera-demo.jpg'"),
     ("'render-cochera-2.jpg'", "'render-cochera-2-demo.jpg'"),
     # builder and supplier
-    ('(Marcsuar steel frame "obra gris"; Abest quote S-1157)', '(steel frame "obra gris" and window quote)'),
-    ("// Abest windows by plan label", "// Windows by plan label"),
     ("(coordinar con Abest)", "(coordinar con el proveedor de aberturas)"),
     # province, utility and local rules (specific wordings first, then whatever else names them)
     ("re?", r"registro Ley\s*N?°?\s*10[.,]?281", "registro según la normativa eléctrica local"),
@@ -114,6 +106,7 @@ SANITIZE = [
     ("re?", r"\s*\(\$\{abs\((?:[^()]|\([^()]*\))*\)\} m s\.n\.m\.\)", ""),
     ("re?", r" · NPT = ' \+ abs\(0\) \+ ' m s\.n\.m\. \(estimado del corte a-a\)'", "'"),
     ("re?", r"(?<![\w.,+/])661 ?m\b", "the site's altitude"),
+    ("re?", r"~650 m\b", "the site's altitude"),                   # 33c-solar.js: clear-sky gain
     # household routine
     ("re?", r"\d+ personas con teletrabajo", "perfil de uso de ejemplo"),
     ("re?", r"quincho abierto s[áa]bados y domingos[^;·.']*", "quincho con un perfil de uso de ejemplo"),
@@ -193,6 +186,7 @@ SANITIZE = [
     ("re?", r"Equipos del presupuesto(?: del instalador)?", "Equipos previstos"),
     ("re?", r"\blos del presupuesto(?: del instalador)?", "los equipos previstos"),
     ("re?", r"Hoy el presupuesto\b", "El equipo previsto"),
+    ("re?", r"\bPresupuestad[oa]s?(?=, a confirmar)", "Equipo previsto"),   # a card that starts with it
     ("re?", r"\bpresupuestad[oa]s?(?=, a confirmar)", "equipo previsto"),
     ("re?", r"(?i)\bpresupuestad([oa]s?)\b", r"previst\1"),
     ("re?", r"\b(El|el|del) presupuesto(?: del instalador)?\b", r"\1 equipo previsto"),
@@ -201,15 +195,16 @@ SANITIZE = [
     ("re", r',"datum":-?[\d.]+', ""),
     ("re", r'("floor":)-?\d[\d.]*', r"\g<1>0"),
 ]
-# Case-insensitive; numbers only when standalone (not inside a coordinate like 12.283)
+# Case-insensitive; numbers only when standalone (not inside a coordinate like 12.283 or a decimal like 283,5; a full stop
+# or comma right after still counts)
 FORBIDDEN = [r"walter", r"daniela", r"\bdani\b", r"dequino", r"marcsuar", r"abest", r"af ?308", r"1[.,]?949[.,]11",
-             r"expediente", r"exp\. ?\d", r"plano 92", r"(?<![\w.,])(?:721|283|003)(?![\w.,])", r"kit elegido",
+             r"expediente", r"exp\. ?\d", r"plano 92", r"(?<![\w.,])(?:721|283|003)(?!\w|[.,]\d)", r"kit elegido",
              r"S-1157", r"render-oficina-walter", r"'render-cochera(?:-2)?\.jpg'",
-             r"peugeot", r"ocean blue", r"muchtek", r"sketchframer", r"14/11/20\d\d", r"growatt",
-             r"carlos ?paz", r"infoagua", r"(?<![\d.])31\.424", r"(?<![\d.])64\.498", r"-31\.42, -64\.50",
+             r"peugeot", r"ocean ?blue", r"muchtek", r"sketchframer", r"14/11/20\d\d", r"growatt",
+             r"carlos ?paz", r"infoagua", r"(?<![\d.])31[.,]424", r"(?<![\d.])64[.,]498", r"-31\.42, -64\.50",
              # province, utility, local rules, altitude, household routine, brands (\b: the page embeds base64 textures)
-             r"\bVCP\b", r"c[oó]rdob", r"\bEPEC\b", r"(?<![\d.,-])10[.,]281(?!\d)", r"(?<![\d.,-])10[.,]604(?!\d)", r"obras privadas",
-             r"(?<![\w.,+/])661 ?m\b", r"s\.\s?n\.\s?m", r"05/2025", r"teletrabajo", r"s[áa]bados y domingos",
+             r"\bVCP\b", r"\bV\.\s?C\.\s?P\b", r"\bcba\.", r"c[oó]rdob", r"\bEPEC\b", r"(?<![\d.,-])10[.,]281(?!\d)", r"(?<![\d.,-])10[.,]604(?!\d)", r"obras privadas",
+             r"(?<![\w.,+/])661 ?m\b", r"(?<![\w.,+/])6[5-9]\d ?m\b", r"s\.\s?n\.\s?m", r"\bmsnm\b", r"05/2025", r"teletrabajo", r"s[áa]bados y domingos",
              r"\bdeye\b", r"SG0\dLP", r"\bjinko", r"JKM\d", r"\bariston\b", r"\bvelis\b", r"\bflowing\b", r"\bpedrollo\b",
              r"\bPKm\b", r"\basua\b", r"\bdimar\b", r"grundfos", r"awaduct", r"luz ?desing", r"LDV\d", r"\balisio\b",
              r"\bLG C4\b", r"\bapple\b", r"playstation", r"\bPS5\b", r"dualsense",
@@ -244,7 +239,8 @@ def street_point(m):
 def main(argv):
     data = argv[0] if len(argv) > 0 else os.path.join(TOOLS, "out", "exp_data.json")
     three = argv[1] if len(argv) > 1 else os.path.join(TOOLS, "lib", "three.bundle.js")
-    out = argv[2] if len(argv) > 2 else os.path.join(ROOT, "demo.html")
+    site_demo = os.path.join(renders.SITE, "demo.html")
+    out = argv[2] if len(argv) > 2 else site_demo
     with tempfile.TemporaryDirectory() as tmp:
         raw = os.path.join(tmp, "raw.html")
         subprocess.run([sys.executable, "-I", os.path.join(TOOLS, "build.py"), data, three, raw], check=True, stdout=subprocess.DEVNULL)
@@ -263,19 +259,34 @@ def main(argv):
     tail, n = re.subn(DESC, short_desc, tail)
     assert n > 20, "gallery descriptions not found (31-gallery.js changed?): %d" % n
     html = head + lib + tail
+    # The privacy checks are explicit, not asserts: `python -O` must not skip them
     html, n = re.subn(AROUND, "", html)
-    assert n == 1 and "data:image/jpeg" not in html, "expected exactly one site.around with the aerial photo, found %d" % n
+    if n != 1 or "data:image/" in html:                     # the aerial photo is the page's only embedded image
+        sys.exit("expected exactly one site.around with the aerial photo, found %d" % n)
     html, n = re.subn(SURVEY, street_point, html)
     assert n == 1, "expected exactly one site.survey in the plan data, found %d" % n
     page = html.replace(lib, "")                             # check everything except the third-party bundle
     left = [(p, m.group(0), page[max(0, m.start() - 40):m.end() + 40]) for p in FORBIDDEN for m in re.finditer(p, page, re.I)]
-    assert not left, "%d forbidden strings left in the demo:\n" % len(left) + "\n".join("%s -> %r in ...%s..." % x for x in left)
-    renders.main()
-    for f in glob.glob(os.path.join(RENDERS, "render-oficina-walter*")):
-        shutil.copy2(f, f.replace("render-oficina-walter", "render-oficina-2"))   # keeps the date: renders.py compares them
+    if left:
+        sys.exit("%d forbidden strings left in the demo:\n" % len(left) + "\n".join("%s -> %r in ...%s..." % x for x in left))
+    # renders/ is only touched for the repo's own demo.html (check.py builds its copy elsewhere): missing WebP, and the
+    # office renders under neutral names when absent or different
+    own = os.path.normcase(os.path.abspath(out)) == os.path.normcase(os.path.abspath(site_demo))
+    if own:
+        renders.main()
+        for f in glob.glob(os.path.join(RENDERS, "render-oficina-walter*")):
+            dst = f.replace("render-oficina-walter", "render-oficina-2")
+            if not os.path.isfile(dst) or not filecmp.cmp(f, dst, shallow=False):
+                shutil.copy2(f, dst)
     gallery = [n for f in re.findall(r"'(render-[\w-]+)\.jpg'", html) for n in [f + ".jpg"] + ["%s-%d.webp" % (f, w) for w in renders.WIDTHS]]
     for name in gallery + re.findall(RENDER_FILES, html):
         assert os.path.exists(os.path.join(RENDERS, name)), "file missing in renders/: " + name
+    if own:                                         # the demo site serves its own copy of the images the demo shows
+        os.makedirs(os.path.join(renders.SITE, "renders"), exist_ok=True)
+        for name in {n for n in gallery if n.endswith(".webp")} | set(re.findall(RENDER_FILES, html)):
+            dst = os.path.join(renders.SITE, "renders", name)
+            if not os.path.isfile(dst) or not filecmp.cmp(os.path.join(RENDERS, name), dst, shallow=False):
+                shutil.copy2(os.path.join(RENDERS, name), dst)
     open(out, "w", encoding="utf-8", newline="\n").write(html)
     print("wrote", out, len(html.encode("utf-8")), "bytes,", len(SANITIZE), "rules, 0 personal strings left")
 

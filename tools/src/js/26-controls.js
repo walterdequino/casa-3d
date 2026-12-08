@@ -327,6 +327,10 @@
     }
     navRaf = requestAnimationFrame(navStep);
   }
+  // Arrows on a slider, a select or a text field belong to that control: OrbitControls listens on window (above) and would
+  // pan the camera and cancel the control's step. Stopped on the way up at the document, so the control's own listeners
+  // and the capture ones on window still run (no preventDefault: the control keeps its step)
+  document.addEventListener('keydown', e => { if (e.code.startsWith('Arrow') && isTypingTarget(e.target)) e.stopPropagation(); });
   window.addEventListener('keydown', e => {
     modCtrl = e.ctrlKey || e.metaKey; modShift = e.shiftKey; modAlt = e.altKey;
     syncModUI();

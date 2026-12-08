@@ -378,7 +378,8 @@
         render();
       });
     }
-    $('reset').addEventListener('click', () => { if (active) setActive(false); });
+    // Capture phase: closes (putting back roof and labels) before reset() sets the opening view, not after it
+    $('reset').addEventListener('click', () => { if (active) setActive(false); }, true);
     refresh();
     return api;
   }
@@ -1053,7 +1054,7 @@
     world.updateMatrixWorld(true);
     realView.traverse(o => {
       const i = o.userData.info;
-      if (!i || !(/^Iluminación ·/.test(i.cat) || /Líneas LED|Retroiluminad/.test(i.name)) || /Lámpara de Pie/.test(i.name)) return;
+      if (!i || !(/^Iluminación ·/.test(i.cat) || /Líneas LED|Retroiluminad/.test(i.name))) return;
       let Z = null;
       o.traverse(m => { Z = Z || zoneOfMat.get(m.material); });
       if (!Z) return;
@@ -1061,20 +1062,22 @@
       const [, type, code, face] = LUZ_TYPES.find(([re]) => re.test(i.name));
       const w = [...new Set(i.notes.join(' ').match(/\d+ W\b/g))];
       lamps.push({ Z, type, code, face, name: i.name, x: c.x, y: (i.y0 + i.y1) / 2, z: c.z, box: [i.w, i.h, i.d],
-        own: w.length === 1 ? parseInt(w[0], 10) : 0, watts: w.length === 1 ? `${w[0]} LED (ficha del modelo 3D)` : '' });
+        own: w.length === 1 ? parseInt(w[0], 10) : 0, watts: w.length === 1 ? `${w[0]} LED (ficha del modelo 3D)` : '', plug: /Lámpara de Pie/.test(i.name) });
     });
     for (const s of LED_STRIPS) {
       const Z = ZONES[s.zoneKey];
       lamps.push({ Z, type: 'Tira LED', code: 'TL', face: 'tira embutida', name: `Tira LED ${num(s.len)} m (${Z.name})`,
         x: s.x, y: s.y, z: s.z, box: [s.len, 0.018, 0.018], own: s.watts, watts: `${s.watts} W LED (largo × W/m del modelo 3D)` });
     }
-    const zoneW = {};    // per zone: [W given by the fixtures' own cards, fixtures without a figure, fixtures]
-    for (const L of lamps) { const z = zoneW[L.Z.key] = zoneW[L.Z.key] || [0, 0, 0]; z[0] += L.own; z[1] += !L.own; z[2]++; }
+    // per zone: [W given by the fixtures' own cards, fixtures without a figure, fixtures]; the floor lamp's W are in the
+    // zone's total but it is not a fixture of the plan: counted as given, so they are not spread over the circuit's fixtures
+    const zoneW = {};
+    for (const L of lamps) { const z = zoneW[L.Z.key] = zoneW[L.Z.key] || [0, 0, 0]; z[0] += L.own; if (!L.plug) { z[1] += !L.own; z[2]++; } }
     for (const L of lamps) {
       const [known, unk, n] = zoneW[L.Z.key], rest = Math.max(0, L.Z.watts - known);
       L.w = L.own ? L.own + (unk ? 0 : rest / n) : rest / unk;
     }
-    const LUZ_POINTS = lamps.map((L, n) => {
+    const LUZ_POINTS = lamps.filter(L => !L.plug).map((L, n) => {
       const own = ELEC_POINTS.filter(p => p.cat === 'llave' && p.room === L.Z.key);
       const sw = own.length ? own : SW_EXT.filter(([z, re]) => z === L.Z.key && re.test(L.name)).map(([, , id]) => ELEC_POINTS.find(p => p.id === id));
       const k = LUZ_CIRC[L.Z.key], c = CIRCUITS.find(q => q.id === (typeof k === 'function' ? k(L) : k));

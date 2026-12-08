@@ -35,7 +35,7 @@ def stream(objs, num):
     head = body[:s]
     raw = body[s + 6:]
     raw = raw[2:] if raw[:2] == b"\r\n" else raw[1:]
-    m = re.search(rb"/Length (\d+)(?! \d+ R)", head)
+    m = re.search(rb"/Length (\d+)(?!\d| \d+ R)", head)       # not an indirect "/Length 12 0 R" (nor its first digit)
     raw = raw[:int(m.group(1))] if m else raw[:raw.rfind(b"endstream")]
     f = re.search(rb"/Filter\s*(\[[^\]]*\]|/\w+)", head)
     for name in re.findall(rb"/(\w+)", f.group(1)) if f else []:

@@ -9,23 +9,19 @@ Run it again after every model.py run (model.py rewrites the JSON without site.a
 Usage: python -I entorno.py <exp_data.json> <entorno.json> [check.html]
 The optional check page draws the lot, the house and the surveyed trees over the photo (2x, with a pixel grid).
 """
-import base64, cmath, json, math, struct, sys
+import base64, cmath, io, json, math, os, sys
 
 model_path, cfg_path = sys.argv[1], sys.argv[2]
 model = json.load(open(model_path, encoding="utf-8"))
 cfg = json.load(open(cfg_path, encoding="utf-8"))
 site = model["site"]
-raw = open(cfg_path.replace("\\", "/").rsplit("/", 1)[0] + "/" + cfg["image"], "rb").read()
-if raw[:8] == b"\x89PNG\r\n\x1a\n":
-    mime = "image/png"
-    width, height = struct.unpack(">II", raw[16:24])
-elif raw[:2] == b"\xff\xd8":
-    mime = "image/jpeg"
-    from PIL import Image
-    import io
-    width, height = Image.open(io.BytesIO(raw)).size
-else:
-    raise AssertionError("photo must be PNG or JPEG")
+from PIL import Image
+im = Image.open(os.path.join(os.path.dirname(cfg_path), cfg["image"]))   # beside the config (also a bare file name)
+assert im.format in ("PNG", "JPEG"), "photo must be PNG or JPEG"
+width, height = im.size
+buf = io.BytesIO()                                              # embedded as WebP: about half the JPEG's bytes
+im.convert("RGB").save(buf, "WEBP", quality=80, method=6)
+raw, mime = buf.getvalue(), "image/webp"
 
 # least-squares similarity px = a * sheet + b (both x right / y down, so no mirror)
 pairs = [(complex(*site["lot"][int(i)]), complex(*p)) for i, p in cfg["corners"].items()]

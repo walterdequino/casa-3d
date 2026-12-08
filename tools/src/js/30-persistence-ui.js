@@ -336,11 +336,12 @@
     }, 'image/jpeg', 0.92));
   });
 
-  // ---- First visit: three short steps with this device's gestures (once per browser and house) ----
+  // ---- First visit: short steps with this device's gestures (once per browser and house) ----
   // Not modal: the 3D view stays usable behind it. "Saltar", finishing the steps or Esc closes it for good.
+  // A shared link (?view=) opens on what was shared: no guide over it (it still shows on a later plain visit).
   {
-    const HINT = storeKey('hint'), el = $('firstHint');
-    const steps = matchMedia('(pointer: coarse)').matches ? [
+    const HINT = storeKey('hint'), el = $('firstHint'), touch = matchMedia('(pointer: coarse)').matches;
+    const steps = touch ? [
       'Con un dedo girás la casa. Con dos dedos la acercás o la movés.',
       'Tocá un mueble, una abertura o un ambiente para ver su ficha con medidas.',
       'Abrí «☰ Menú» y elegí un ambiente para entrar y recorrerlo por dentro.',
@@ -349,7 +350,10 @@
       'Hacé clic en un mueble, una abertura o un ambiente para ver su ficha con medidas.',
       'Elegí un ambiente en «Ir adentro de un ambiente» para entrar y recorrerlo por dentro.',
     ];
-    let step = 0, seen = AUTOMATED;
+    const layers = [...document.querySelectorAll('#actionDock button[aria-pressed]')].map(b => b.firstChild.textContent.replace(/^[^\p{L}]+/u, '').trim());
+    if (layers.length) steps.push(`Abajo está la barra de capas (${layers.slice(0, 2).join(', ')}${layers.length > 2 ? '…' : ''}): `
+      + (touch ? 'deslizala de costado y tocá una para verla sobre la casa.' : 'cada botón muestra una sobre la casa, de a una por vez.'));
+    let step = 0, seen = AUTOMATED || new URLSearchParams(location.search).has('view');
     try { seen = seen || !!localStorage.getItem(HINT); } catch (e) { /* storage blocked: it shows on every visit */ }
     const show = () => {
       $('fhStep').textContent = `${step + 1} de ${steps.length}`;

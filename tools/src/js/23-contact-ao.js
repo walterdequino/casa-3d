@@ -6,16 +6,10 @@
     const aoStripMat = new THREE.MeshBasicMaterial({ map: aoGradTex, transparent: true, depthWrite: false, opacity: 0.36, polygonOffset: true, polygonOffsetFactor: -1 });
     const aoPoolMat = new THREE.MeshBasicMaterial({ map: aoDiscTex, transparent: true, depthWrite: false, opacity: 0.42, polygonOffset: true, polygonOffsetFactor: -1 });
     const stripGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    const addStrip = (x, z, len, w, ry, y = 0.008) => {
-      const m = new THREE.Mesh(stripGeo, aoStripMat);
-      m.position.set(x, y, z); m.scale.set(len, 1, w); m.rotation.y = ry;
-      aoGroup.add(m);
-    };
-    const addPool = (x, z, sx, sz, y = 0.009) => {
-      const m = new THREE.Mesh(stripGeo, aoPoolMat);
-      m.position.set(x, y, z); m.scale.set(sx, 1, sz);
-      aoGroup.add(m);
-    };
+    // strips and pools are collected here and drawn as one InstancedMesh each (end of this block): two draw calls
+    const strips = [], pools = [], o = new THREE.Object3D();
+    const addStrip = (x, z, len, w, ry, y = 0.008) => strips.push([x, y, z, len, w, ry]);
+    const addPool = (x, z, sx, sz, y = 0.009) => pools.push([x, y, z, sx, sz, 0]);
     // Soft floor-to-wall contact AO along both sides of every wall
     const W = 0.30;
     for (const [x, z, w, d] of [...D.walls, [13.554, 26.087, 6.152, 0.165]]) {
@@ -85,6 +79,16 @@
     addPool(14.38, 26.48, 1.56, 0.58, 0.008);
     const lowR = D.roof.filter(r => r[5] < 3);
     addPool(Math.max(...lowR.map(r => r[0] + r[2])) - 1.6, Math.max(...lowR.map(r => r[1] + r[3])) - 3, 2.35, 4.75);
+    for (const [list, mat] of [[strips, aoStripMat], [pools, aoPoolMat]]) {
+      const m = new THREE.InstancedMesh(stripGeo, mat, list.length);
+      list.forEach(([x, y, z, sx, sz, ry], i) => {
+        o.position.set(x, y, z); o.scale.set(sx, 1, sz); o.rotation.y = ry;
+        o.updateMatrix();
+        m.setMatrixAt(i, o.matrix);
+      });
+      m.frustumCulled = false;            // instances are spread over the whole lot (as boxes() in 04)
+      aoGroup.add(m);
+    }
     noPick(aoGroup);
   }
 

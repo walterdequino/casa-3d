@@ -5,20 +5,26 @@ Uso:
   python -I tools/check.py --update            regenera todas las referencias (tras un cambio visual intencional)
   python -I tools/check.py --only plan,hvac    solo esas vistas
   python -I tools/check.py --tol 2             % máximo de píxeles distintos (más de 16 niveles); por defecto 1
+  python -I tools/check.py --servicio <ruta>   revisa esa página de venta (por defecto servicio.html del repo)
 Compila el visor en tools/out/check/check.html y lo abre en Edge sin ventana, con WebGL por software
 (SwiftShader: mismo resultado en cualquier PC). Las capturas nuevas y los mapas de diferencias quedan en tools/out/check/.
-La vista demo_day abre la demo anónima (la compila tools/demo.py en la carpeta de salida) y mobile usa una pantalla de 390×844.
+La vista demo_day abre la demo anónima (la compila tools/demo.py en la carpeta de salida) y mobile emula un celular de 390×844
+(viewport móvil y pantalla táctil: el visor elige la calidad y los gestos del celular).
 Si la página expone window.__casaSummary(), la vista plan además compara sus números con tools/ref/summary.json
 (SUMMARY_TOL: diferencia relativa admitida) y deja los medidos en tools/out/check/summary.json; --update reescribe la referencia.
 Variables: CHECK_OUT (otra carpeta de salida, para correr dos chequeos a la vez) y CHECK_REF (otra carpeta de referencias).
 Requiere Microsoft Edge o Chrome (variable EDGE con la ruta si no lo encuentra), Pillow y tools/out/exp_data.json.
-Antes de las vistas revisa servicio.html (check_servicio): textos prohibidos, cantidades propias de la casa y enlaces rotos.
+Antes de las vistas revisa que cada panel de shell.html tenga su aviso propio (check_avisos) y la página de venta
+(check_servicio): textos prohibidos, marcas, precios, contacto, cantidades propias de la casa, tres planes, que venda cada
+botón del visor (PARITY), vistas compartidas que abran una capa y enlaces rotos (con mayúsculas exactas).
 Cada vista informa además los segundos hasta quedar lista (solo informativo: depende de la PC y no hace fallar).
 El presupuesto de draw calls de cada vista está en VIEWS: si un cambio lo supera a propósito, subilo ahí.
 """
 import base64, functools, http.server, json, os, re, shutil, socket, struct, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
+# the public demo site (sibling clone of its own repo): where servicio.html lives
+SITE = os.environ.get("CASA3D_SITE") or os.path.join(os.path.dirname(os.path.dirname(TOOLS)), "casa-3d-demo")
 OUT = os.environ.get("CHECK_OUT") or os.path.join(TOOLS, "out", "check")   # CHECK_OUT: separate folder for parallel runs
 REF = os.environ.get("CHECK_REF") or os.path.join(TOOLS, "ref")
 W, H = 1280, 800                 # references are stored at half size to keep the repo light
@@ -31,21 +37,21 @@ NIGHT = dict(DAY, hour=21.5, night=True)
 # name: (query, hash, saved view or None for the default one, max draw calls in one frame[, extras])
 # extras: {"page": "demo"} checks the anonymous demo build, {"size": (w, h)} a phone-sized viewport
 VIEWS = {
-    "plan":        ("", "", None, 750),
-    "real_day":    ("", "", DAY, 2100),
-    "real_night":  ("", "", NIGHT, 2700),
-    "hq_night":    ("", "", dict(NIGHT, hq=True), 2800),
-    "room_cocina": ("", "snap=room:cocina", None, 1100),
-    "hvac":        ("", "snap=hvac", None, 1800),
-    "elec":        ("", "snap=elec", None, 2400),
-    "red":         ("", "snap=red", None, 2100),
-    "agua":        ("", "snap=agua", None, 2000),
-    "roof_open":   ("", "snap=roof:0", None, 1650),
-    "solar":       ("", "snap=solar", None, 2300),
-    "seg":         ("", "snap=seg", None, 2100),
-    "low_day":     ("q=low", "", DAY, 2100),
-    "demo_day":    ("", "", DAY, 2100, {"page": "demo"}),
-    "mobile":      ("", "", DAY, 2100, {"size": (390, 844)}),
+    "plan":        ("", "", None, 270),
+    "real_day":    ("", "", DAY, 1500),
+    "real_night":  ("", "", NIGHT, 2150),
+    "hq_night":    ("", "", dict(NIGHT, hq=True), 2150),
+    "room_cocina": ("", "snap=room:cocina", None, 650),
+    "hvac":        ("", "snap=hvac", None, 1250),
+    "elec":        ("", "snap=elec", None, 1900),
+    "red":         ("", "snap=red", None, 1450),
+    "agua":        ("", "snap=agua", None, 1350),
+    "roof_open":   ("", "snap=roof:0", None, 1100),
+    "solar":       ("", "snap=solar", None, 1350),
+    "seg":         ("", "snap=seg", None, 1350),
+    "low_day":     ("q=low", "", DAY, 1500),
+    "demo_day":    ("", "", DAY, 1400, {"page": "demo"}),
+    "mobile":      ("", "", DAY, 1200, {"size": (390, 844)}),
 }
 
 # Runs before the viewer's own scripts in every page: saved view from ?view=, draw-call counter.
@@ -76,34 +82,40 @@ class Browser:
         self.proc = subprocess.Popen([exe, "--headless=new", "--hide-scrollbars", "--enable-unsafe-swiftshader", *flags,
                                       "--no-first-run", "--disable-extensions", "--remote-debugging-port=0", "--user-data-dir=" + self.prof,
                                       "--window-size=%d,%d" % (w, h), "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        port_file = os.path.join(self.prof, "DevToolsActivePort")
-        for _ in range(100):
-            if os.path.isfile(port_file) and open(port_file).read().strip():
-                break
-            time.sleep(0.2)
-        else:
-            self.close(); fail("el navegador no abrió el puerto de DevTools")
-        port = open(port_file).read().split()[0]
-        pages = json.load(urllib.request.urlopen("http://127.0.0.1:%s/json/list" % port))
-        u = urllib.parse.urlsplit(next(p for p in pages if p["type"] == "page")["webSocketDebuggerUrl"])
-        self.sock = socket.create_connection((u.hostname, u.port))
-        self.f = self.sock.makefile("rb")
-        self.sock.sendall(("GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                           "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n"
-                           % (u.path, u.netloc, base64.b64encode(os.urandom(16)).decode())).encode())
-        if b" 101 " not in self.f.readline():
-            fail("DevTools rechazó la conexión")
-        while self.f.readline() not in (b"\r\n", b""):
-            pass
-        self.id, self.events = 0, []
-        for m in ("Page.enable", "Runtime.enable", "Log.enable"):
-            self.call(m)
-        self.size(w, h)
-        if probe:
-            self.call("Page.addScriptToEvaluateOnNewDocument", source=probe)
+        try:
+            port_file = os.path.join(self.prof, "DevToolsActivePort")
+            for _ in range(100):
+                if os.path.isfile(port_file) and open(port_file).read().strip():
+                    break
+                time.sleep(0.2)
+            else:
+                fail("el navegador no abrió el puerto de DevTools")
+            port = open(port_file).read().split()[0]
+            pages = json.load(urllib.request.urlopen("http://127.0.0.1:%s/json/list" % port))
+            u = urllib.parse.urlsplit(next(p for p in pages if p["type"] == "page")["webSocketDebuggerUrl"])
+            self.sock = socket.create_connection((u.hostname, u.port))
+            self.f = self.sock.makefile("rb")
+            self.sock.sendall(("GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                               "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n"
+                               % (u.path, u.netloc, base64.b64encode(os.urandom(16)).decode())).encode())
+            if b" 101 " not in self.f.readline():
+                fail("DevTools rechazó la conexión")
+            while self.f.readline() not in (b"\r\n", b""):
+                pass
+            self.id, self.events = 0, []
+            for m in ("Page.enable", "Runtime.enable", "Log.enable"):
+                self.call(m)
+            self.size(w, h)
+            if probe:
+                self.call("Page.addScriptToEvaluateOnNewDocument", source=probe)
+        except BaseException:                           # any failure (fail() included) closes the browser: no orphan Edge
+            self.close()
+            raise
 
-    def size(self, w, h):
-        self.call("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=False)
+    def size(self, w, h, mobile=False):
+        """mobile: a phone (mobile viewport and touch only), so the viewer picks the phone's quality and touch UI."""
+        self.call("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=mobile)
+        self.call("Emulation.setTouchEmulationEnabled", enabled=mobile, **({"maxTouchPoints": 5} if mobile else {}))
 
     def _recv(self):
         msg = b""
@@ -253,25 +265,107 @@ def check_summary(b, update):
 
 
 # The sales page names capabilities only: a figure with a technical unit would be a number of the example house.
-HOUSE_QTY = r"\d[\d.,]*\s?(?:kWh|kW|kcal|W|A|V|L|HP|m²|m2|mm²|°C|dBm|frigor[ií]as|bocas|circuitos|paneles|tomas|ambientes|dormitorios)(?!\w)"
+# Case-insensitive, except the one-letter units ("de 1 a 3" is no current, "900w" in a srcset no power).
+HOUSE_QTY = (r"\d[\d.,]*\s?(?:kWh|kWp|kW|kVA|kcal|(?-i:W|A|V|L)|HP|m²|m2|m³|m3|mm²|°C|dBm|Mbps|Gbps|frigor[ií]as|litros|bocas|"
+             r"circuitos|paneles|tomas|ambientes|dormitorios|c[aá]maras)(?!\w)")
+PRICE = r"(?:\$|U\$S|\bUSD|\bARS)\s?\d"
+# Third-party brands the page must not name (phones, browsers, design software, headsets, social networks); the demo's
+# FORBIDDEN list (equipment, suppliers, the town) is checked too
+BRANDS = [r"\biphone", r"\bipad", r"\bapple\b", r"\bandroid", r"\bsamsung", r"\bxiaomi", r"\bmotorola", r"\bhuawei", r"\bgoogle",
+          r"\bchrome\b", r"\bsafari\b", r"\bfirefox", r"\bmicrosoft", r"\bwindows\b", r"\bsketch ?up", r"\bautocad", r"\brevit\b",
+          r"\barchicad", r"\blumion", r"\benscape", r"\bv-?ray\b", r"\btwinmotion", r"\bblender\b", r"\bunreal\b", r"\bmeta quest",
+          r"\boculus", r"\bquest ?\d", r"\bvision pro\b", r"\bpico ?\d", r"\bhtc\b", r"\bwhatsapp", r"\binstagram", r"\btiktok",
+          r"\bfacebook", r"\byoutube", r"\bmercado ?(?:libre|pago)"]
+NOT_COPY = r'rel="apple-touch-icon"|name="twitter:\w+"'   # brand words that are HTML, not copy
+# Contact: no e-mail, phone or messaging link; the one way out is the service's own page
+CONTACT, CONTACT_OK = r"[\w.+-]+@[\w-]+\.\w|\b(?:mailto|tel|sms):|wa\.me|\+?\d[\d\s().-]{8,}\d", "https://dot-w.github.io/presentation/"
 LOCAL_FILE = r"[\w./-]+\.(?:html|webp|jpe?g|png|mp4)"
+# Parity: each layer, mode or tool button of the viewer and the phrase that sells it on the page (visible text, any case).
+# A new button fails the check until it gets its entry here and its line on the page.
+PARITY = {
+    "btnRenders": "imágenes realistas", "btnHvacSim": "aires acondicionados", "btnElecPlan": "plano eléctrico",
+    "btnRedPlan": "red y wi-fi", "btnAguaPlan": "sanitaria", "btnSolar": "energía solar", "btnSegPlan": "seguridad",
+    "btnRecs": "recomendaciones", "btnFpQuick": "primera persona", "btnMeasure": "medidas punto a punto",
+    "plan": "modos plano", "real": "realista", "hq": "modo hd", "btnNightQuick": "modo noche",
+    "btnTour": "recorrido automático", "btnXr": "realidad virtual", "btnSunDay": "un día de sol",
+    "btnDoorsAll": "puertas que abren", "btnLite": "calidad gráfica automática",
+}
 
 
-def check_servicio(path=os.path.join(os.path.dirname(TOOLS), "servicio.html")):
-    """Problems of the hand-written sales page: the demo's FORBIDDEN strings, house-specific quantities, and links,
-    images or anchors that point nowhere."""
+def viewer_buttons():
+    """Ids of the viewer's layer, mode and tool buttons: the dock's (shell.html, and the ones a module appends to it), the
+    view modes (data-vmode) and the menu's extra modes (class st-lite)."""
+    src = os.path.join(TOOLS, "src")
+    shell = open(os.path.join(src, "shell.html"), encoding="utf-8").read()
+    ids = re.findall(r'<button id="(\w+)"', re.search(r'(?s)<nav id="actionDock".*?</nav>', shell).group(0))
+    ids += re.findall(r'data-vmode="(\w+)"', shell) + re.findall(r'<button id="(\w+)" class="st-lite"', shell)
+    for f in sorted(os.listdir(os.path.join(src, "js"))):
+        js = open(os.path.join(src, "js", f), encoding="utf-8").read()
+        if "$('actionDock').append" in js:
+            ids += re.findall(r"\.id = '(btn\w+)'", js)
+    return ids
+
+
+def exists_exact(root, rel):
+    """rel is a file under root with this exact case: GitHub Pages tells case apart, os.path.isfile on Windows does not."""
+    for part in rel.split("/"):
+        if not os.path.isdir(root) or part not in os.listdir(root):
+            return False
+        root = os.path.join(root, part)
+    return os.path.isfile(root)
+
+
+def check_avisos():
+    """Every panel of shell.html (<aside id="...Hud">, or any with data-aviso) carries its own caveat (replicar/reglas.md §3)."""
+    shell = open(os.path.join(TOOLS, "src", "shell.html"), encoding="utf-8").read()
+    out = []
+    for tag in re.findall(r"<aside\b[^>]*>", shell):
+        hud, aviso = re.search(r'\bid="(\w+)"', tag), re.search(r'\bdata-aviso="([^"]*)"', tag)
+        if (aviso or hud and hud.group(1).endswith("Hud")) and not (aviso and aviso.group(1).strip()):
+            out.append("shell.html: el panel %s no tiene su aviso propio (data-aviso)" % (hud.group(1) if hud else tag[:40]))
+    return out
+
+
+def check_servicio(path=os.path.join(SITE, "servicio.html")):
+    """Problems of the hand-written sales page: the demo's FORBIDDEN strings, third-party brands, prices, contact data,
+    house-specific quantities, a plan count other than three, viewer buttons it does not sell (PARITY), shared views
+    (demo.html?view=) that do not decode to a layer, and links, images or anchors that point nowhere (file names with their
+    exact case). Everything on the page without its <style> and its HTML comments."""
     sys.path.insert(0, TOOLS)                           # -I leaves the script's folder out of sys.path
     from demo import FORBIDDEN
-    html = open(path, encoding="utf-8").read()
-    body = re.sub(r"(?s)<style>.*?</style>", "", html)   # CSS sizes are not quantities
-    text = html.replace('rel="apple-touch-icon"', "")    # the one brand word that is HTML, not copy
-    out = ["servicio.html: texto prohibido %r" % m.group(0) for p in FORBIDDEN for m in re.finditer(p, text, re.I)]
-    out += ["servicio.html: cantidad propia de la casa %r" % m.group(0) for m in re.finditer(HOUSE_QTY, body)]
-    refs = re.findall(r'\b(?:href|src|poster|content)="(%s)"' % LOCAL_FILE, html)
-    refs += [u.split()[0] for srcset in re.findall(r'\bsrcset="([^"]+)"', html) for u in srcset.split(",")]
-    out += ["servicio.html: falta el archivo %s" % f for f in sorted(set(refs)) if not os.path.isfile(os.path.join(os.path.dirname(path), f))]
-    out += ["servicio.html: el enlace #%s no tiene destino" % a for a in sorted(set(re.findall(r'href="#([^"]+)"', html))) if 'id="%s"' % a not in html]
-    return out
+    name, root = os.path.basename(path), os.path.dirname(os.path.abspath(path))
+    html = re.sub(r"(?s)<style>.*?</style>|<!--.*?-->", "", open(path, encoding="utf-8").read())   # CSS sizes are not quantities
+    views = re.findall(r'href="demo\.html\?view=([^"#&]+)', html)
+    body = re.sub(r"\?view=[^\"#&]+", "?view=", html)  # a base64 view may spell anything
+    text = re.sub(NOT_COPY, "", body)
+    copy = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body)).lower()   # the visible text
+    out = ["texto prohibido %r" % m.group(0) for p in FORBIDDEN for m in re.finditer(p, text, re.I)]
+    out += ["marca de terceros %r" % m.group(0) for p in BRANDS for m in re.finditer(p, text, re.I)]
+    out += ["precio %r" % m.group(0) for m in re.finditer(PRICE, text, re.I)]
+    out += ["cantidad propia de la casa %r" % m.group(0) for m in re.finditer(HOUSE_QTY, body, re.I)]
+    out += ["dato de contacto %r" % m.group(0) for m in re.finditer(CONTACT, copy + " " + " ".join(re.findall(r'\bhref="([^"]+)"', body)), re.I)]
+    out += ["enlace externo %s (el contacto es %s)" % (u, CONTACT_OK) for u in re.findall(r'\bhref="((?:https?:)?//[^"]+)"', body) if u != CONTACT_OK]
+    plans = len(re.findall(r'\bclass="plan(?:\s[^"]*)?"', body))
+    out += ["hay %d planes y tienen que ser 3" % plans] if plans != 3 else []
+    out += ["no vende el botón %s del visor (agregalo a PARITY de check.py)" % b for b in viewer_buttons() if b not in PARITY]
+    out += ["falta la frase %r (botón %s del visor)" % (p, b) for b, p in PARITY.items() if p not in copy]
+    js = open(os.path.join(TOOLS, "src", "js", "30-persistence-ui.js"), encoding="utf-8").read()
+    layers = re.findall(r"(\w+): '", re.search(r"LAYER_BTNS = \{([^}]*)\}", js).group(1))
+    point = lambda v: isinstance(v, list) and len(v) == 3 and all(isinstance(c, (int, float)) for c in v)
+    for v in views:
+        try:
+            s = json.loads(base64.b64decode(urllib.parse.unquote(v), validate=True))
+        except ValueError:
+            out.append("una vista compartida (demo.html?view=) no se puede leer")
+            continue
+        if not (isinstance(s, dict) and s.get("layer") in layers and point(s.get("pos")) and point(s.get("target"))):
+            out.append("una vista compartida (demo.html?view=) no abre ninguna capa: %r" % (s.get("layer") if isinstance(s, dict) else s))
+    refs = re.findall(r'\b(?:href|src|poster|content)="(%s)(?:[?#][^"]*)?"' % LOCAL_FILE, body)
+    refs += [u.split()[0] for srcset in re.findall(r'\bsrcset="([^"]+)"', body) for u in srcset.split(",")]
+    out += ["falta el archivo %s (con esas mayúsculas)" % f for f in sorted(set(refs)) if not exists_exact(root, f)]
+    ids = set(re.findall(r'\sid="([^"]+)"', body))
+    out += ["el enlace #%s no tiene destino" % a for a in sorted(set(re.findall(r'href="#([^"]+)"', body))) if a not in ids]
+    return ["%s: %s" % (name, p) for p in out]
 
 
 def run_view(b, base_url, run, query, hash_, view):
@@ -312,19 +406,23 @@ def main(argv):
     os.makedirs(REF, exist_ok=True)
     assert summary_diff(flat({"a": {"b": [100, "x"]}, "c": 1}), flat({"a": {"b": [100.5, "y"]}, "d": 1})) == [
         "resumen: a.b.1 era 'x' y ahora da 'y'", "resumen: c ya no está", "resumen: d es nuevo (correr con --update)"]
-    page_problems = check_servicio()
-    print("%-5s servicio.html" % ("OK" if not page_problems else "FALLA"))
-    for p in page_problems:
-        print("        -", p)
+    page = argv[argv.index("--servicio") + 1] if "--servicio" in argv else os.path.join(SITE, "servicio.html")
+    if not os.path.isfile(page):
+        fail("no existe la página de venta %s (pasá la ruta con --servicio)" % page)
+    bad = 0
+    for what, problems in (("avisos de los paneles", check_avisos()), (os.path.abspath(page), check_servicio(page))):
+        print("%-5s %s" % ("OK" if not problems else "FALLA", what))
+        for p in problems:
+            print("        -", p)
+        bad += bool(problems)
     urls = build(any(VIEWS[n][4:] and VIEWS[n][4].get("page") == "demo" for n in only))
     b = Browser(find_browser())
-    bad = int(bool(page_problems))
     try:
         for run, name in enumerate(only, 1):
             query, hash_, view, budget = VIEWS[name][:4]
             extra = VIEWS[name][4] if VIEWS[name][4:] else {}
             w, h = extra.get("size", (W, H))
-            b.size(w, h)
+            b.size(w, h, "size" in extra)                # a phone-sized view is a phone
             png, still, draws, problems, secs = run_view(b, urls[extra.get("page", "")], run, query, hash_, view)
             if name == "plan":
                 problems += check_summary(b, update)

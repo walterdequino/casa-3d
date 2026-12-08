@@ -6,7 +6,8 @@ Uso:
   python -I tools/tour.py --fps 30 --page demo.html --version short
   python -I tools/tour.py --solo-redes             no graba: rehace las copias (redes, web, portadas) desde los MP4 ya grabados
   python -I tools/tour.py --solo-redes --audio pista.mp3 --voz locucion.mp3     les agrega música y/o locución
-  python -I tools/tour.py --promo                  no graba: captura promo/seguridad.webp desde la demo (vista #snap=seg)
+  python -I tools/tour.py --promo                  no graba: captura las imágenes de STILLS (promo/plano.webp, electrica,
+                                                   red-wifi, sanitaria, seguridad, clima y solar) desde la demo (#snap=)
 Abre la página en Edge/Chrome sin ventana (con la GPU), sirve la raíz del repo por http (texturas y renders son relativos),
 avanza __tour.seek(t) cuadro por cuadro, captura cada uno y lo pasa a ffmpeg: H.264 yuv420p, CRF 18, faststart.
 Salida en tools/out/video/ (o --out), siempre las tres versiones de cada formato más las portadas:
@@ -30,9 +31,10 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)                        # -I leaves the script's folder out of sys.path
 import check                                     # noqa: E402  DevTools client, http server and browser lookup
+import renders                                   # noqa: E402  smaller copies of the promo stills
 
 OUT = os.path.join(TOOLS, "out", "video")
-PROMO = os.path.join(ROOT, "promo")
+PROMO = renders.PROMO                            # promo/ of the demo site (renders.SITE)
 SIZES = {"horizontal": (1920, 1080), "vertical": (1080, 1920), "feed": (1080, 1350)}
 GPU = ("--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio")   # check.py pins SwiftShader for pixel-stable references
 # Copies re-encoded from the master: suffix -> format -> (size, CRF, max video bitrate kbit/s, audio kbit/s, size target MB)
@@ -44,10 +46,13 @@ COPIES = {
 PAGE_FORMAT = "vertical"                         # the one servicio.html embeds (promo/tour.mp4 + promo/tour-poster.jpg)
 COVERS = (1, 0, -2)                              # captions whose mid frame becomes a cover: renders (the page's poster), opening, last before the end
 COVER_WIDTH = {"horizontal": 1280}               # YouTube thumbnail size; the other formats keep the master's (1080 wide)
-# --promo: stills of the viewer for servicio.html, file -> #snap= view (34-startup.js), taken from the demo like the video.
-# Same frame as the other technical stills (promo/electrica.webp...): a 1200×750 window, WebP as renders.py makes them.
-STILLS = {"seguridad.webp": "seg"}
+# --promo: stills of the viewer for servicio.html, file -> #snap= view (34-startup.js), taken from the demo like the video
+# (no brands, no town): a 1200×750 window, WebP as renders.py makes them. renders.py then makes their smaller copies.
+STILLS = {"plano.webp": "plan", "electrica.webp": "elec", "red-wifi.webp": "red", "sanitaria.webp": "agua:3d",
+          "seguridad.webp": "seg", "clima.webp": "hvac", "solar.webp": "solar"}
 STILL_SIZE, STILL_QUALITY = (1200, 750), 82
+# widgets that filtering software injects next to <body> (35-tour.js drops them from the video the same way)
+STRAYS = "for (const e of [...document.documentElement.children]) if (e !== document.head && e !== document.body) e.remove()"
 
 
 def find_ffmpeg():
@@ -176,6 +181,7 @@ def stills(url, exe, folder):
                 check.fail("la vista #snap=%s no terminó de cargar en 4 minutos" % snap)
             time.sleep(1.5)                      # a mode switch may start a moment after load (as in check.py)
             b.wait(ready, 240)
+            b.eval(STRAYS)
             dst = os.path.join(folder, name)
             Image.open(io.BytesIO(b.stable_png()[0])).convert("RGB").save(dst, "WEBP", quality=STILL_QUALITY, method=6)
             print("%s (%d×%d, %.0f KB)" % (dst, *STILL_SIZE, os.path.getsize(dst) / 1024))
@@ -184,6 +190,7 @@ def stills(url, exe, folder):
         b.close()
     for e in errors:
         print("  error de consola:", e)
+    renders.promo(folder)                        # their smaller copies for the page's srcset
     return not errors
 
 
@@ -192,7 +199,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--format", choices=[*SIZES, "both", "all"], default="both", help="both: horizontal y vertical; all: los tres")
     ap.add_argument("--fps", type=int, default=30)
-    ap.add_argument("--page", default=os.path.join(ROOT, "demo.html"), help="visor compilado (por defecto demo.html)")
+    ap.add_argument("--page", default=os.path.join(renders.SITE, "demo.html"), help="visor compilado (por defecto demo.html)")
     ap.add_argument("--version", choices=["short", "long"], help="por defecto: larga en horizontal, corta en vertical")
     only = ap.add_mutually_exclusive_group()
     only.add_argument("--solo-redes", action="store_true", help="no graba: rehace redes, web y portadas desde los MP4 existentes")

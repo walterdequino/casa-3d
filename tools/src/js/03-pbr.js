@@ -40,11 +40,12 @@
     if (pbrLoadingPromise) return pbrLoadingPromise;
     pbrLoadingPromise = (async () => {
       const res = window.CASA_QUALITY && window.CASA_QUALITY.pbrRes === '1k' ? '1k' : '2k';
+      const SMALL = new Set(['bark', 'marble', 'fabric', 'metal']);   // small or far objects: 1K is enough (6 MB less on 2K)
       const jobs = [];
       const out = {};
       for (const [k, chans] of Object.entries(PBR_SETS)) {
         out[k] = { d: null, n: null, r: null };
-        for (const ch of chans) jobs.push({ k, ch, url: `textures/pbr/${k}_${ch}_${res}.${ch === 'r' ? 'jpg' : 'webp'}` });
+        for (const ch of chans) jobs.push({ k, ch, url: `textures/pbr/${k}_${ch}_${SMALL.has(k) ? '1k' : res}.${ch === 'r' ? 'jpg' : 'webp'}` });
       }
       const fetchTex = j => fetch(j.url)
         .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })

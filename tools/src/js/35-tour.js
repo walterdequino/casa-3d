@@ -18,9 +18,9 @@
       // captions: [from s, to s, text], faded in and out inside the span; over the 'end' shot it is the card's title.
       //   No figures of this house in them: they say what the viewer does. tools/tour.py takes its covers from the
       //   middle of captions 1, 0 and the one before last: keep those moments clear of a crossfade.
-      short: {                                     // ~48 s reel: #tour=vertical or #tour=feed (or #tour=horizontal:short)
-        shots: [[15.5, 21, 'walk'], [21, 25, 'sun'], [25, 27.5, 'elec'], [27.5, 30, 'agua'], [30, 33, 'seg'],
-                [33, 35.5, 'thermal'], [35.5, 39.5, 'solar'], [39.5, 43.5, 'recs'], [43.5, 47.5, 'end']],
+      short: {                                     // ~50 s reel: #tour=vertical or #tour=feed (or #tour=horizontal:short)
+        shots: [[15.5, 21, 'walk'], [21, 25, 'sun'], [25, 27.5, 'elec'], [27.5, 30, 'agua'], [30, 32.5, 'red'], [32.5, 35.5, 'seg'],
+                [35.5, 38, 'thermal'], [38, 42, 'solar'], [42, 46, 'recs'], [46, 50, 'end']],
         photos: [[-0.5, 16, [['estar:1', 'comedor:1'], ['cocina:1', 'dormitorio:1'], ['quincho:2', 'comedor:3'], ['quincho:3', 'dormitorio:3']]]],
         captions: [
           [0, 2.3, 'Tu casa, antes de construirla'],
@@ -29,19 +29,20 @@
           [16, 21, 'Entrá y caminá cada ambiente'],
           [21, 25, 'Un día de sol, con sus sombras'],
           [25, 30, 'Eléctrica, sanitaria y losa radiante'],
-          [30, 33, 'Seguridad: qué ve cada cámara'],
-          [33, 39.5, 'Confort térmico y energía solar'],
-          [39.5, 43.5, 'Y qué conviene revisar antes de construir'],
-          [43.5, 47.5, 'Tu casa, antes de construirla'],
+          [30, 32.5, 'Red y Wi-Fi en cada ambiente'],
+          [32.5, 35.5, 'Seguridad: qué ve cada cámara'],
+          [35.5, 42, 'Confort térmico y energía solar'],
+          [42, 46, 'Y qué conviene revisar antes de construir'],
+          [46, 50, 'Tu casa, antes de construirla'],
         ],
       },
-      long: {                                      // ~83 s: #tour or #tour=horizontal (or #tour=vertical:long)
+      long: {                                      // ~87 s: #tour or #tour=horizontal (or #tour=vertical:long)
         shots: [[23.5, 27.5, 'plan'], [27.5, 30.5, 'approach'], [30.5, 38, 'walk'], [38, 41.5, 'sunWinter'], [41.5, 46, 'sun'],
-                [46, 49.5, 'elec'], [49.5, 53, 'agua'], [53, 56.5, 'seg'], [56.5, 58.7, 'thermalWinter'], [58.7, 60.9, 'thermal'],
-                [60.9, 63.5, 'fan'], [63.5, 68, 'solar'], [68, 72, 'recs'], [79, 83, 'end']],
+                [46, 49.5, 'elec'], [49.5, 53, 'agua'], [53, 56.5, 'red'], [56.5, 60, 'seg'], [60, 62.2, 'thermalWinter'],
+                [62.2, 64.4, 'thermal'], [64.4, 67, 'fan'], [67, 71.5, 'solar'], [71.5, 75.5, 'recs'], [82.5, 86.5, 'end']],
         photos: [
           [-0.5, 24, [['estar:1', 'comedor:1'], ['cocina:1', 'dormitorio:1'], ['quincho:2', 'estar:2'], ['comedor:2', 'cocina:2'], ['vestidor:1', 'bano_ppal:2']]],
-          [71.5, 79.5, [['comedor:3', 'quincho:3'], ['cocina:3', 'dormitorio:3']]],
+          [75, 83, [['comedor:3', 'quincho:3'], ['cocina:3', 'dormitorio:3']]],
         ],
         captions: [
           [0, 3, 'Tu casa, antes de construirla'],
@@ -54,13 +55,14 @@
           [41.5, 46, 'Un día de sol, de la mañana a la noche'],
           [46, 49.5, 'Eléctrica: bocas y circuitos'],
           [49.5, 53, 'Agua, cloaca, pluvial y losa radiante'],
-          [53, 56.5, 'Cámaras, alarma y lo que ve cada cámara'],
-          [56.5, 60.9, 'Confort térmico en invierno y verano'],
-          [60.9, 63.5, 'Flujo de aire del ventilador de techo'],
-          [63.5, 68, 'Paneles solares: generación y consumo'],
-          [68, 72, 'Y qué conviene revisar antes de construir'],
-          [72, 78, 'Y de noche, con cada luz encendida'],
-          [79, 83, 'Tu casa, antes de construirla'],
+          [53, 56.5, 'Red y Wi-Fi: la señal en cada ambiente'],
+          [56.5, 60, 'Cámaras, alarma y lo que ve cada cámara'],
+          [60, 64.4, 'Confort térmico en invierno y verano'],
+          [64.4, 67, 'Flujo de aire del ventilador de techo'],
+          [67, 71.5, 'Paneles solares: generación y consumo'],
+          [71.5, 75.5, 'Y qué conviene revisar antes de construir'],
+          [75.5, 81.5, 'Y de noche, con cada luz encendida'],
+          [82.5, 86.5, 'Tu casa, antes de construirla'],
         ],
       },
     };
@@ -94,6 +96,8 @@
       sun: { season: 'summer', sun: [[0, 7.2], [0.78, 19.9], [1, 21.2]], cam: [[[27, 16, 37.5], [14, 0, 20]], [[24.5, 14.5, 39.5], [13.5, 0.3, 20]]] },
       elec: { hud: 'elec', cam: [[[14.3, 24, 18.8], [14, 0, 18.8]], [[14.25, 20, 18.8], [14, 0, 18.8]]],
               v: [[[14, 33, 19.3], [14, 0, 18.8]], [[14, 29, 19.25], [14, 0, 18.8]]] },
+      red: { hud: 'red', cam: [[[14.3, 24, 18.8], [14, 0, 18.8]], [[14.25, 20, 18.8], [14, 0, 18.8]]],     // the electrical plan's camera
+             v: [[[14, 33, 19.3], [14, 0, 18.8]], [[14, 29, 19.25], [14, 0, 18.8]]] },
       agua: { hud: 'agua', cam: [[[13.2, 30, 20.8], [13.5, 0, 20.3]], [[2, 17, 36], [13.5, -0.8, 17.5]]] },
       thermalWinter: { hud: 'hvac', hvac: 'heat', season: 'winter', hour: 10, badges: 1, cam: [[[6.8, 17.5, 29], [13.5, 0.5, 17.8]], [[5.5, 19, 24], [13.5, 0.5, 17.8]]] },
       thermal: { hud: 'hvac', hvac: 'cool', season: 'summer', hour: 15.5, badges: 1, cam: [[[5.5, 19, 24], [13.5, 0.5, 17.8]], [[6.8, 17.5, 29], [13.5, 0.5, 17.8]]] },
@@ -107,7 +111,7 @@
               v: [[[14.6, 15, -4], [14.4, 7, 13]], [[14.5, 17, -1.5], [14.4, 7.5, 13]]] },
       end: { season: 'summer', hour: 21.6, end: true, cam: arc([14, 1, 19], 36, 17, 15, 45) },
     };
-    const HUDS = { elec: elecPlan, agua: aguaPlan, hvac: hvacSim, solar: solarPlan, seg: segPlan };
+    const HUDS = { elec: elecPlan, red: redPlan, agua: aguaPlan, hvac: hvacSim, solar: solarPlan, seg: segPlan };
     const ox = world.position.x, oz = world.position.z;
     const curve = keys => new THREE.CatmullRomCurve3(keys.map(p => new THREE.Vector3(p[0] + ox, p[1], p[2] + oz)), false, 'centripetal');
     for (const s of Object.values(SHOTS)) {
@@ -413,6 +417,7 @@
       camera.fov = before.fov; camera.near = before.near;
       camera.updateProjectionMatrix();
       reopen(v);                                    // the camera and the plan layer that was open (30)
+      setNavMode(v.navMode, false);                 // the shots' overlays fly in Orbital: back to 1ª Persona if that was it
       controls.enabled = navMode === 'orbit';
       save = before.save;
       apply(true);

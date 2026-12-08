@@ -320,7 +320,7 @@
     // ---- Annual numbers for the current choice ----
     function year(o = { n, heat, div: divOn(), inj }) {
       const sim = SIM[`${o.n}${o.heat}${+o.div}`], part = (a, i) => a.slice(12 * i, 12 * i + 12);
-      const gen = genMonths(o.n), load = LOAD[o.heat];
+      const gen = genMonths(o.n), load = part(sim, 0);                 // the model's load: with the diverter, its energy included
       const exp = part(sim, 1), imp = part(sim, 2), batt = part(sim, 3), dv = part(sim, 4);
       const sum = a => a.reduce((s, v) => s + v, 0), G = sum(gen), L = sum(load), E = sum(exp), I = sum(imp);
       return { gen, load, exp, imp, G, L, E, I, D: sum(dv), B: sum(batt), self: (G - E) / G, autarky: 1 - I / L, night: sum(batt) / sum(NIGHT[o.heat]) };

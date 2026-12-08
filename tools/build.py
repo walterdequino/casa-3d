@@ -5,8 +5,83 @@ tools/src/shell.html is the page; its /*__STYLES__*/ line takes tools/src/styles
 tools/src/js/*.js concatenated in name order (one shared IIFE scope: order matters, keep the NN- prefixes).
 The optional extra script is appended for automated checks only (never for the deliverable).
 The gallery renders (renders/) are not inlined: they are served next to the output file.
+Our own JS goes in without its // comments (strip_comments; three.js and the plan data are never touched).
 """
 import glob, hashlib, os, sys
+
+REGEX_AFTER, REGEX_WORDS = set("(,=:[!&|?{};+-*%<>~^"), {"return", "typeof", "instanceof", "in", "of", "new", "delete", "void", "throw", "case", "do", "else", "yield", "await"}
+
+
+def strip_comments(js):
+    """js without its // comments: a minimal tokenizer steps over strings, template literals (and the code in their ${}),
+    /* */ comments and regex literals, so a // inside any of them stays. A line left blank by it goes; a line keeps its
+    code otherwise. A / is a regex after an operator, an opening bracket or a keyword like return (else a division), and a
+    regex must close on its own line (else it was a division after all)."""
+    out, i, n, tmpl, depth, last, word = [], 0, len(js), [], 0, "", ""
+    while i < n:
+        c = js[i]
+        if c == "`" or (c == "}" and tmpl and depth == tmpl[-1]):   # template text, up to its closing ` or the next ${
+            if c == "}":
+                tmpl.pop()
+            j = i + 1
+            while not (js[j] == "`" or js.startswith("${", j)):
+                j += 2 if js[j] == "\\" else 1
+            if js[j] == "`":
+                j += 1
+            else:
+                j += 2
+                tmpl.append(depth)
+            out.append(js[i:j])
+            i, last, word = j, "`" if js[j - 1] == "`" else "{", ""
+            continue
+        if c in "\"'":
+            j = i + 1
+            while js[j] != c:
+                assert js[j] != "\n", "unterminated string at %d" % i
+                j += 2 if js[j] == "\\" else 1
+            out.append(js[i:j + 1])
+            i, last, word = j + 1, c, ""
+            continue
+        if js.startswith("//", i):                                # the comment goes, its line break stays
+            j = js.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        if js.startswith("/*", i):
+            j = js.index("*/", i + 2) + 2
+            out.append(js[i:j])
+            i = j
+            continue
+        if c == "/" and (last in REGEX_AFTER or not last or word in REGEX_WORDS):
+            j, cls = i + 1, False
+            while j < n and js[j] != "\n" and (cls or js[j] != "/"):
+                cls = (cls or js[j] == "[") and js[j] != "]"
+                j += 2 if js[j] == "\\" else 1
+            if j < n and js[j] == "/":
+                j += 1
+                while j < n and js[j].isalpha():
+                    j += 1
+                out.append(js[i:j])
+                i, last, word = j, ")", ""                      # a regex is an operand: a / after it divides
+                continue
+        depth += (c == "{") - (c == "}")
+        if not c.isspace():
+            w = c.isalnum() or c in "_$"
+            word = (word if w and i and (js[i - 1].isalnum() or js[i - 1] in "_$") else "") + c if w else ""
+            last = c
+        out.append(c)
+        i += 1
+    lines = []
+    for old, new in zip(js.split("\n"), "".join(out).split("\n")):
+        if new != old:
+            new = new.rstrip()
+            if not new.strip():
+                continue
+        lines.append(new)
+    return "\n".join(lines)
+
+
+assert strip_comments("a = '//x'; // c\n  // whole line\nb = /\\/\\//g.test(s) / 2; // d\nt = `//${ {k: '//'}.k }`; // e\nu = x / y / z;\n") \
+    == "a = '//x';\nb = /\\/\\//g.test(s) / 2;\nt = `//${ {k: '//'}.k }`;\nu = x / y / z;\n"
 
 data, three, out = sys.argv[1:4]
 read = lambda p: open(p, encoding="utf-8").read()
@@ -23,7 +98,7 @@ for path, want in PINNED.items():                 # hash LF bytes: a Windows che
 
 parts = {
     "/*__STYLES__*/\n": read(os.path.join(src, "styles.css")),   # marker lines are replaced newline included
-    "/*__APP__*/\n": "".join(map(read, js)),
+    "/*__APP__*/\n": "".join(strip_comments(read(p)) for p in js),
     "__PLAN_JSON__": read(data).replace("<", "\\u003c"),     # cannot close the script element
     "/*__THREE__*/": read(three),
 }

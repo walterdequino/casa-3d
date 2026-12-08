@@ -38,6 +38,13 @@ Abre la lente a `64°` (estilo gran angular arquitectónico sin recortes de pare
 - **Modo 1ª Persona:** 1 dedo gira 360° en el lugar · 2 dedos (pellizcar) camina adelante/atrás.
 - **Modo Orbital:** 1 dedo rota · 2 dedos zoom y desplazamiento libre.
 
+### Con un visor de realidad virtual
+El botón **🥽 Entrar con visor (VR)** (pestaña **Vista**) aparece solo en el navegador de un visor que lo admite. La casa se recorre a escala real, en modo Realista:
+- **Palanca izquierda:** camina hacia donde mirás. **Palanca derecha:** gira de a 30°.
+- Muros y ventanas frenan; las puertas, abiertas o no, dejan pasar.
+- **Gatillo o pellizco** (también en visores sin palancas): salta al ambiente siguiente, parado y mirando como «Ir adentro de un ambiente».
+- **🥽 Salir del visor** (o el menú del visor) vuelve a la pantalla en 1ª Persona, parado donde terminó la caminata.
+
 ---
 
 ## 2. Atajos de Teclado
@@ -138,11 +145,11 @@ Desde PowerShell en la carpeta del repo. Una vez: `pip install -r requirements.t
   python -I tools/build.py tools/out/exp_data.json tools/lib/three.bundle.js index.html
   ```
   Las texturas PBR (HD) y los cielos HDRI se cargan desde la carpeta `textures/` (fuentes CC0 en `textures/CREDITS.md`) y los renders de la galería desde `renders/`; publicá esas carpetas junto al HTML. Sin `textures/` (o abriendo el archivo local) el visor usa las texturas básicas.
-- **Renders de la galería:** los JPG originales van en `renders\`; después de agregar o cambiar uno, generá sus copias WebP (900 y 1200 px):
+- **Renders de la galería:** los JPG originales van en `renders\`; después de agregar uno, generá sus copias WebP (900 y 1200 px). Si cambiaste un JPG que ya existía, borrá antes sus dos WebP (`<nombre>-900.webp` y `<nombre>-1200.webp`): el script solo crea los que faltan. También rehace las copias chicas de las capturas de `promo\` (600 px, 480 la del hero):
   ```powershell
   python -I tools/renders.py
   ```
-- **Demo anónima para `servicio.html`** (mismo visor sin nombres, números de casa, patente, proveedores ni ciudad, y sin la foto aérea ni las casas vecinas: el suelo es genérico; falla si queda algún dato personal):
+- **Demo anónima para `servicio.html`** (mismo visor sin nombres, números de casa, patente, proveedores ni ciudad, y sin la foto aérea ni las casas vecinas: el suelo se pinta genérico sobre el relieve real; falla si queda algún dato personal):
   ```powershell
   python -I tools/demo.py
   ```
@@ -156,7 +163,7 @@ Desde PowerShell en la carpeta del repo. Una vez: `pip install -r requirements.t
   ```powershell
   python -I tools/tour.py                                   # horizontal y vertical: master, -redes (< 16 MB), -web y portadas
   python -I tools/tour.py --format feed                     # 4:5 (1080×1350) para el feed de Instagram y Facebook
-  python -I tools/tour.py --promo                           # captura promo/seguridad.webp desde demo.html (1200×750)
+  python -I tools/tour.py --promo                           # captura desde demo.html las imágenes técnicas de promo/ (1200×750) y sus copias chicas
   python -I tools/tour.py --solo-redes                      # rehace copias y portadas desde los masters, sin regrabar
   python -I tools/tour.py --solo-redes --audio pista.mp3 --voz locucion.mp3   # lo mismo, con música y locución
   ```

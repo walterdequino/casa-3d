@@ -672,7 +672,7 @@
               const hold = fl.off ? Tr[r] : Math.min(fl.max[r], fl.set + RAD_DT(Math.max(0, G * fl.set - S) / A));
               const tf = fl.mean ? Math.min(fl.max[r], fl.mean[r] + fl.k * (hold - fl.mean[r])) : hold;
               const d = tf - Tr[r], h = d > 0.05 ? RAD_Q(d) / d : (d > 0 ? RAD_Q(0.05) / 0.05 : 7);
-              fl.tf[r] = tf; fl.call[r] = hold > fl.set + 0.02 ? 1 : 0;
+              fl.tf[r] = tf; fl.call[r] = !fl.off && hold > fl.set + 0.02 ? 1 : 0;   // stopped thermostats never call (as quinchoSolve)
               G += A * h; S += A * h * tf;
             }
             gSum[r] = G;
@@ -1652,7 +1652,9 @@
       // Design-day energy with its band, envelope loss and IRAM 11605 levels
       const [dLo, dMid, dHi] = state.dayKwh, f0 = v => v.toFixed(0);
       $('hvacDay').innerHTML = `~${f0(dMid)} kWh<em>${f0(dLo)}–${f0(dHi)}</em>`;
-      $('hvacUa').innerHTML = `${f0(radDesign(22).ua)} W/K<em>${f0(radDesign(22, 'lo').ua)}–${f0(radDesign(22, 'hi').ua)}</em>`;
+      // Envelope loss of this season: the roof's U follows the heat flow (summer U_ROOF.cool; radDesign is the winter design)
+      const ua = sk => cool ? buildNetwork('cool', false, SENS[sk]).rooms.reduce((s, n) => s + n.gEnv + n.gRoof, 0) : radDesign(22, sk).ua;
+      $('hvacUa').innerHTML = `${f0(ua('mid'))} W/K<em>${f0(ua('lo'))}–${f0(ua('hi'))}</em>`;
       $('hvacNorm').textContent = cool
         ? `Verano · muro U ${U_WALL.toFixed(2).replace('.', ',')}: nivel B (A pide ≤ 0,50) · techo U ${U_ROOF.cool.toFixed(2).replace('.', ',')} bajo chapa negra (α ${ALPHA_ROOF.toFixed(2).replace('.', ',')}): no alcanza ningún nivel (C corregido por color pide ≤ 0,58–0,61; sin corregir, ≤ 0,76).`
         : `Invierno (t. de diseño −5,5 °C) · muro U ${U_WALL.toFixed(2).replace('.', ',')}: nivel B (≤ 0,81) · techo U ${U_ROOF.heat.toFixed(2).replace('.', ',')}: nivel C (≤ 1,00).`;
@@ -1875,7 +1877,7 @@
       state.prevRoof = null; // user manually changed roof, don't override on close
       if (state.active) { updateRoomBadges(); render(); }
     });
-    if ($('reset')) $('reset').addEventListener('click', () => { if (state.active) setActive(false); });
+    if ($('reset')) $('reset').addEventListener('click', () => { if (state.active) setActive(false); }, true);   // capture: before reset() (31)
 
     // Deterministic design numbers for window.__casaSummary (33e-fan.js): −5,5 °C outside, 22 °C inside, EPS as proposed
     const summary = () => {

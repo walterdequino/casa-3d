@@ -235,8 +235,9 @@
     }
     const inHouse = (x, z, m) => D.roof.some(([rx, rz, w, d]) => x >= rx - m && x <= rx + w + m && z >= rz - m && z <= rz + d + m);
 
-    // ---- The whole network for one cistern option: runs [{L, d, room, p, dash}] + symbols ----
-    function network(opt) {
+    // ---- The whole network for one cistern option: runs [{L, d, room, p, dash}] + symbols. rd: the radiant floor design
+    // (32-hvac.js radDesign: follows the Clima panel's EPS / quincho options), kept in the result as `rd` ----
+    function network(opt, rd = hvacSim.radDesign ? hvacSim.radDesign(22) : null) {
       const runs = [], syms = [];
       const run = (L, d, room, p, extra) => { const r = Object.assign({ L, d, room, p }, extra); runs.push(r); return r; };
       const sym = (L, code, room, x, z, y0, y1, info, draw) => { const s = { L, code, room, x, z, y0, y1, info, draw }; syms.push(s); return s; };
@@ -312,7 +313,6 @@
         `Recorrido de agua caliente hasta la ducha del Baño Principal ≈ ${num(HOT_BP_LEN)} m: ~${HOT_BP_L.toFixed(1).replace('.', ',')} L de agua fría (~${Math.round(HOT_BP_L / SHOWER_LMIN * 60)} s con una ducha de ${SHOWER_LMIN} L/min) antes de que llegue la caliente · considerar retorno con recirculadora`,
         'Fuente: ariston.com (página, ficha técnica y manual de instalación del producto)']),
         b => solid(b, unitBox, TT.x, (TT.y0 + TT.y1) / 2, TT.z, WH.w, WH.h, WH.d, 0xd9481e, 0.85));
-      const rd = hvacSim.radDesign ? hvacSim.radDesign(22) : null;
       const radNet = rd ? radiant(rd, sym, card) : null;
       sym('fria', 'LP', 'lavadero', 9.90, 18.25, 0.50, 0.60, card('Llave de paso entrada termotanque', 0.10, 0.10, 0.50, 0.60, [`Llave esférica Ø 25 + válvula de retención + válvula de seguridad (el termotanque admite hasta ${WH.bar} bar)`, NORM.ppr]),
         b => solid(b, UNIT_OCT, TT.cin[0], 0.40, TT.cin[1], 0.06, 0.06, 0.06, LAYERS.fria.color, 1));
@@ -468,7 +468,7 @@
         'Caño bajo vereda hasta el cordón cuneta de la calle del fondo (Norte), práctica habitual municipal (confirmar con Obras Privadas)',
         `Cordón ≈ ${sg(g(DC[0], DC[1]))} m respecto del piso: todo el pluvial del lote llega por gravedad`]),
         b => solid(b, unitBox, DC[0], dc[2] + 0.2, DC[1], 0.2, 0.4, 0.2, 0x15803d, 1));
-      return { runs, syms, cis, yE, acomLen: LA, top, bot, pumpY, rad: radNet };
+      return { runs, syms, cis, yE, acomLen: LA, top, bot, pumpY, rad: radNet, rd };
     }
 
     // ---- Radiant floor (proposal): one loop per circuit from the Lavadero technical module, sized with 32-hvac.js radDesign
@@ -635,7 +635,10 @@
     function pumpCheck(net, key) {
       const runs = net.runs, main = runs.find(r => r.name === 'Cañería de impulsión Ø 25'), byName = n => runs.find(r => r.name === n);
       const suc = runLen(byName('Succión').p);
-      const L25 = suc + runLen(main.p) + (key === 'B' ? 0 : 12.92 - 8.40) + runLen(byName(COLD[4].name).p), L20 = runLen(byName(COLD[5].name).p) + 1.4;
+      // A and C: the main ends at the wet wall, then the attic trunk to the Pasillo and north; B: it rises next to the
+      // Baño Principal, a short piece of that trunk away from its wall run
+      const L25 = suc + runLen(main.p) + (key === 'B' ? runLen([main.p[main.p.length - 1], COLD[5].pts[0]]) : 12.92 - 8.40 + runLen(byName(COLD[4].name).p));
+      const L20 = runLen(byName(COLD[5].name).p) + 1.4;
       const qNorm = simul(FIX.filter(f => QF[f.code])), nFix = FIX.filter(f => QF[f.code]).length;
       const wl = net.bot + 0.15, stat = 2.22 - wl, need = 6;                  // 0,60 kg/cm² at shower / basin (Guía 2023, 2.9.1.4)
       const qBpN = simul(FIX.filter(f => f.room === 'bano_ppal'));             // the Ø20 wall run only carries its own bathroom
@@ -880,16 +883,20 @@
     $('aguaTank').addEventListener('change', e => { optKey = e.target.value; if (active) build(); e.target.blur(); });
     for (const cb of hud.querySelectorAll('input[data-alayer]')) cb.addEventListener('change', () => { layerGroups[cb.dataset.alayer].visible = cb.checked; render(); });
 
-    // Deterministic numbers for window.__casaSummary (33e-fan.js): cistern option A
-    // Values for the "Recomendaciones" panel (33g-recs.js), for the reserve option chosen in the HUD. `pending`: the summary
-    // rows that say PENDIENTE / SIN DECIDIR, each cut to the stretch that says so.
+    // Deterministic numbers for window.__casaSummary (33e-fan.js): cistern option A, on the floor design the page opens
+    // with (the Clima panel's options as they start, RD0), whatever those options are now
+    // Values for the "Recomendaciones" panel (33g-recs.js), for the reserve option chosen in the HUD, on the current design:
+    // the network drawn last is rebuilt when the Clima options changed since (radDesign gives one object per set of options).
+    // `pending`: the summary rows that say PENDIENTE / SIN DECIDIR, each cut to the stretch that says so.
+    const RD0 = hvacSim.radDesign ? hvacSim.radDesign(22) : null;
     const facts = () => {
-      const n = net || network(OPT[optKey]), rows = summaryRows(n, optKey).rows;
+      const rd = hvacSim.radDesign ? hvacSim.radDesign(22) : null;
+      const n = net && net.rd === rd ? net : network(OPT[optKey], rd), rows = summaryRows(n, optKey).rows;
       return { pump: pumpCheck(n, optKey), dhw: dhwCheck(), heater: WH, heaterFits: TT_FITS, rad: n.rad, equip: EQ,
         pending: rows.filter(([, t]) => PENDING_RE.test(t)).map(([title, t]) => ({ title, text: t.split(' · ').filter(x => PENDING_RE.test(x)).join(' · ') })) };
     };
     const summary = () => {
-      const n = network(OPT.A), c = pumpCheck(n, 'A');
+      const n = network(OPT.A, RD0), c = pumpCheck(n, 'A');
       return { aguaPumpHeadReqM: c.req, aguaPumpHeadAvailM: c.hAv, aguaPumpOkReal: c.okPump, aguaNormFlowLmin: c.qNorm * 60, aguaNormHeadReqM: c.reqN,
         aguaNormHeadAvailM: c.hN, aguaPumpOkNorm: c.okNorm, aguaRadCircuits: n.rad ? n.rad.circ.length : 0, aguaRadPipeM: n.rad ? n.rad.pipe : 0 };
     };
