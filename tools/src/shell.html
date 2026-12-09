@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <!-- Page config, read by 01-core.js. tools/demo.py flips it for the public demo: casa-id suffixes every localStorage key,
-     casa-demo "1" shows the sales link and the "Quiero el de mi casa" button, casa-start "real" opens in Realista. -->
+     casa-demo "1" shows the sales link, the "Quiero el de mi casa" button and each layer's plan, casa-start "real" opens in Realista. -->
 <meta name="casa-id" content="casa">
 <meta name="casa-demo" content="0">
 <meta name="casa-start" content="plan">
@@ -30,7 +30,7 @@
 <h1 id="pageH1" class="st-sr-only">Casa 3D · Visor 3D interactivo</h1>
 <canvas id="view" role="img" aria-label="Vista 3D interactiva de la casa y el terreno"></canvas>
 
-<a id="demoCta" class="demo-only" href="servicio.html" target="_blank" rel="noopener" hidden>Quiero el de mi casa<span class="st-sr-only"> (se abre en otra pestaña)</span></a>
+<a id="demoCta" class="demo-only" href="servicio.html#planes" target="_blank" rel="noopener" hidden>Quiero el de mi casa<span class="st-sr-only"> (se abre en otra pestaña)</span></a>
 
 <div id="firstHint" role="dialog" aria-labelledby="fhTitle" hidden>
   <div class="fh-head"><strong id="fhTitle">Cómo usar el visor</strong><span id="fhStep"></span></div>
@@ -104,6 +104,7 @@
         </div>
         <button id="btnTour" class="st-lite" type="button" title="Un paseo automático por la casa. Tocá la pantalla o una tecla para cortarlo y seguir por tu cuenta">▶ Recorrido guiado</button>
         <button id="btnXr" class="st-lite" type="button" hidden title="Recorré la casa a escala real con un visor de realidad virtual. Palanca izquierda: caminar. Palanca derecha: girar. Los muros frenan">🥽 Entrar con visor (VR)</button>
+        <p id="xrHint" class="hint" hidden>🥽 Realidad virtual: abrí esta página en el navegador de un visor.</p>
       </div>
 
       <div class="st-card">
@@ -283,7 +284,7 @@
   </details>
 </aside>
 
-<aside id="hvacHud" data-aviso="Clima: no es un balance térmico firmado. Día de diseño, infiltración y sombras son supuestos (lista abajo); el número chico de cada ambiente es el rango." hidden aria-live="polite" aria-label="Control de Aires Acondicionados Inverter y Mapa Térmico">
+<aside id="hvacHud" data-aviso="Clima: no es un balance térmico firmado. Día de diseño, infiltración y sombras son supuestos (lista abajo); el número chico de cada ambiente es el rango." data-calc="Los muros, el techo y las ventanas del plano con el método de IRAM 11601 y 11605, un día de diseño de verano y de invierno estimado para la zona (con datos del Servicio Meteorológico Nacional), el sol de la hora elegida, la gente y los equipos de cada ambiente y la capacidad de cada aire; en invierno, la losa radiante con valores típicos de EN 1264." hidden aria-live="polite" aria-label="Control de Aires Acondicionados Inverter y Mapa Térmico">
   <div class="hv-head">
     <div>
       <h3 class="hv-title" id="hvacTitle">❄️ Control Aires Inverter</h3>
@@ -366,7 +367,7 @@
   </details>
 </aside>
 
-<aside id="elecHud" data-aviso="Eléctrico: propuesta de anteproyecto. La instalación la proyecta, ejecuta y certifica un instalador electricista habilitado (Ley 10.281 de Córdoba): quedan a su cargo el unifilar, la verificación de cables, la caída de tensión y el poder de corte." hidden role="region" aria-label="Plano eléctrico: tableros, circuitos, tomas, llaves y luces">
+<aside id="elecHud" data-aviso="Eléctrico: propuesta de anteproyecto. La instalación la proyecta, ejecuta y certifica un instalador electricista habilitado (Ley 10.281 de Córdoba): quedan a su cargo el unifilar, la verificación de cables, la caída de tensión y el poder de corte." data-calc="Las bocas salen de los ambientes y los muebles del plano; los circuitos, los cables, las protecciones y la demanda por fase siguen los criterios de la reglamentación AEA 90364 para viviendas, con potencias supuestas de los equipos." hidden role="region" aria-label="Plano eléctrico: tableros, circuitos, tomas, llaves y luces">
   <div class="eh-head">
     <div>
       <h3>⚡ Plano Eléctrico</h3>
@@ -447,7 +448,7 @@
   </div>
 </aside>
 
-<aside id="redHud" data-aviso="Red y Wi-Fi: la cobertura es un cálculo con muros y equipos supuestos, sin medición en obra. La señal real depende del equipo que se elija, de dónde se instale, de los muebles y de las redes vecinas; se confirma midiendo con la casa terminada." hidden role="region" aria-label="Plano de red: fibra, rack, Cat6A y cobertura Wi-Fi">
+<aside id="redHud" data-aviso="Red y Wi-Fi: la cobertura es un cálculo con muros y equipos supuestos, sin medición en obra. La señal real depende del equipo que se elija, de dónde se instale, de los muebles y de las redes vecinas; se confirma midiendo con la casa terminada." data-calc="Un modelo de interiores de varios muros (COST 231) a 5 GHz, con lo que atenúa cada muro, vidrio y revestimiento del plano (ITU-R P.2040) y una potencia supuesta del router y los puntos de acceso, sin medición en obra." hidden role="region" aria-label="Plano de red: fibra, rack, Cat6A y cobertura Wi-Fi">
   <div class="eh-head">
     <div>
       <h3>📶 Red / Wi-Fi</h3>
@@ -513,7 +514,7 @@
   </div>
 </aside>
 
-<aside id="aguaHud" data-aviso="Sanitaria: propuesta de trazado con diámetros, niveles y pendientes estimados. El agua, la cloaca y el pluvial los proyecta y ejecuta un sanitarista matriculado según las normas de la empresa de agua y del municipio, y la losa radiante, un instalador de calefacción." hidden role="region" aria-label="Plano sanitario: agua fría y caliente, cisterna, cloaca con sus caños de venteo y pluvial">
+<aside id="aguaHud" data-aviso="Sanitaria: propuesta de trazado con diámetros, niveles y pendientes estimados. El agua, la cloaca y el pluvial los proyecta y ejecuta un sanitarista matriculado según las normas de la empresa de agua y del municipio, y la losa radiante, un instalador de calefacción." data-calc="El recorrido de los caños sobre el plano, de la reserva a cada artefacto; la bomba, los diámetros y las pendientes se verifican con la Guía de Instalaciones Sanitarias 2023 (que actualiza las normas de OSN) y caudales supuestos de los artefactos, y la losa radiante con valores típicos de EN 1264." hidden role="region" aria-label="Plano sanitario: agua fría y caliente, cisterna, cloaca con sus caños de venteo y pluvial">
   <div class="eh-head">
     <div>
       <h3>💧 Instalación Sanitaria</h3>
@@ -561,7 +562,7 @@
   </div>
 </aside>
 
-<aside id="solarHud" data-aviso="Solar: la generación sale de datos de radiación de la zona y de supuestos de equipos, sombras y pérdidas, y un año real puede dar más o menos. La instalación la proyecta y ejecuta un instalador habilitado; inyectar a la red requiere el trámite y el medidor de la distribuidora." hidden role="region" aria-label="Sistema solar fotovoltaico: generación y consumo">
+<aside id="solarHud" data-aviso="Solar: la generación sale de datos de radiación de la zona y de supuestos de equipos, sombras y pérdidas, y un año real puede dar más o menos. La instalación la proyecta y ejecuta un instalador habilitado; inyectar a la red requiere el trámite y el medidor de la distribuidora." data-calc="La generación de cada mes sale de datos horarios de radiación de la zona (PVGIS) con la inclinación y la orientación del techo, sombras y pérdidas supuestas; el consumo, de un perfil de uso supuesto de la casa. Los números del año vienen de un modelo horario calculado aparte." hidden role="region" aria-label="Sistema solar fotovoltaico: generación y consumo">
   <div class="eh-head">
     <div>
       <h3>☀️ Energía Solar</h3>
@@ -613,7 +614,7 @@
   </div>
 </aside>
 
-<aside id="segHud" data-aviso="Seguridad: es una propuesta orientativa hecha sobre el plano, con equipos supuestos, y puede tener errores. No es un proyecto de seguridad: no reemplaza a un instalador de seguridad habilitado ni los requisitos de tu aseguradora, y ninguna ubicación garantiza detectar o evitar una intrusión o un incendio." hidden role="region" aria-label="Plano de seguridad: cámaras, alarma y detectores de humo">
+<aside id="segHud" data-aviso="Seguridad: es una propuesta orientativa hecha sobre el plano, con equipos supuestos, y puede tener errores. No es un proyecto de seguridad: no reemplaza a un instalador de seguridad habilitado ni los requisitos de tu aseguradora, y ninguna ubicación garantiza detectar o evitar una intrusión o un incendio." data-calc="Lo que ve cada cámara se traza contra los muros y las aberturas del plano, con un ángulo y un alcance supuestos y las distancias para reconocer una cara de IEC 62676-4; los detectores de humo siguen NFPA 72, y la batería y la grabación, consumos supuestos." hidden role="region" aria-label="Plano de seguridad: cámaras, alarma y detectores de humo">
   <div class="eh-head">
     <div>
       <h3>🛡️ Seguridad</h3>
@@ -704,7 +705,7 @@
   </div>
 </aside>
 
-<aside id="recsHud" data-aviso="Recomendaciones: son orientativas y salen de los mismos cálculos estimados de los otros paneles. Sirven para saber qué preguntar; cada punto lo tiene que confirmar un profesional matriculado antes de decidir, elegir equipos o construir." hidden role="region" aria-labelledby="recsTitle">
+<aside id="recsHud" data-aviso="Recomendaciones: son orientativas y salen de los mismos cálculos estimados de los otros paneles. Sirven para saber qué preguntar; cada punto lo tiene que confirmar un profesional matriculado antes de decidir, elegir equipos o construir." data-calc="Cada punto compara un número de los otros paneles (clima, eléctrico, sanitaria, red, solar, seguridad y puertas) con el límite de una norma o con un criterio propio de este visor, que se dice como tal." hidden role="region" aria-labelledby="recsTitle">
   <div class="eh-head">
     <div>
       <h3 id="recsTitle" tabindex="-1">💡 Recomendaciones</h3>

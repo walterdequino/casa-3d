@@ -13,11 +13,16 @@
   if (CASA.demo) {
     document.title = $('pageH1').textContent = 'Demo · Visor 3D de tu casa';
     for (const el of document.querySelectorAll('.demo-only')) el.hidden = false;
+    // The plan of servicio.html that includes each button above Base (styles.css shows it as a small tag)
+    const PLANS = { btnRenders: 'Plus', btnFpQuick: 'Plus', btnTour: 'Plus', btnHvacSim: 'Premium', btnElecPlan: 'Premium', btnRedPlan: 'Premium',
+      btnAguaPlan: 'Premium', btnSolar: 'Premium', btnSegPlan: 'Premium', btnRecs: 'Premium', btnXr: 'Premium', xrHint: 'Premium' };
+    for (const [id, plan] of Object.entries(PLANS)) $(id).dataset.plan = plan;
   }
   // ---- Aviso: the viewer's one disclaimer; change the wording here only --------------------------------------
-  // Every plan HUD (shell.html: <aside data-aviso="that panel's own caveat">) shows `short` under its header and, on
-  // "ver más", `full` plus its caveat. The measure tool (33f) and the inspector cards of an open plan (29) show `short`,
-  // the Guía tab `full` (#avisoFull) and the tour (35) `mini` over the technical layers.
+  // Every plan HUD (shell.html: <aside data-aviso="that panel's own caveat" data-calc="its inputs and standards">) shows
+  // `short` under its header and, on "ver más", `full`, its caveat and «Con qué se calcula». The measure tool (33f) and
+  // the inspector cards of an open plan (29) show `short`, the Guía tab `full` (#avisoFull) and the tour (35) `mini` over
+  // the technical layers.
   const AVISO = {
     mini: 'Estimación orientativa · no reemplaza a profesionales matriculados',
     short: 'Estimación orientativa: puede tener errores. No es un proyecto ni reemplaza a profesionales matriculados.',
@@ -33,6 +38,11 @@
     d.innerHTML = '<summary><span></span> <u>ver más</u></summary>';
     d.querySelector('span').textContent = '⚠️ ' + AVISO.short;
     d.append(p(AVISO.full), ...(hud.dataset.aviso ? [p(hud.dataset.aviso)] : []));
+    if (hud.dataset.calc) {
+      const c = p(' ' + hud.dataset.calc);
+      c.prepend(Object.assign(document.createElement('b'), { textContent: 'Con qué se calcula:' }));
+      d.append(c);
+    }
     hud.firstElementChild.after(d);
   }
   $('avisoFull').textContent = AVISO.full;
@@ -188,7 +198,7 @@
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const dx = (H(x + 1, y - 1) + 2 * H(x + 1, y) + H(x + 1, y + 1)) - (H(x - 1, y - 1) + 2 * H(x - 1, y) + H(x - 1, y + 1));
       const dy = (H(x - 1, y + 1) + 2 * H(x, y + 1) + H(x + 1, y + 1)) - (H(x - 1, y - 1) + 2 * H(x, y - 1) + H(x + 1, y - 1));
-      let nx = -dx * strength, ny = dy * strength, nz = 1, l = Math.hypot(nx, ny, nz);
+      let nx = -dx * strength, ny = dy * strength, nz = 1, l = Math.sqrt(nx * nx + ny * ny + 1);   // hypot is far slower per pixel
       const o = (y * w + x) * 4;
       dst[o] = (nx / l * 0.5 + 0.5) * 255; dst[o + 1] = (ny / l * 0.5 + 0.5) * 255; dst[o + 2] = (nz / l * 0.5 + 0.5) * 255; dst[o + 3] = 255;
     }

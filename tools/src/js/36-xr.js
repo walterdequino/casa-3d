@@ -3,9 +3,9 @@
   // windows stop you; doors, open or not, let you through. The trigger or a pinch jumps to the next room. Rendering is the plain Realista path every headset frame
   // (no HD post-processing); the on-demand render() of 26-controls.js stands down while the session runs. ----
   (function xrWalk() {
-    const btn = $('btnXr');
-    if (!navigator.xr || !navigator.xr.isSessionSupported) return;
-    navigator.xr.isSessionSupported('immersive-vr').then(ok => { btn.hidden = !ok; }).catch(() => {});
+    const btn = $('btnXr'), hint = $('xrHint');   // where the button cannot show, a line says where it does
+    if (!navigator.xr || !navigator.xr.isSessionSupported) { hint.hidden = false; return; }
+    navigator.xr.isSessionSupported('immersive-vr').then(ok => { btn.hidden = !ok; hint.hidden = ok; }).catch(() => { hint.hidden = false; });
 
     // What stops a walker: walls standing from the floor past 1,8 m and openings with a sill (windows), as plan boxes
     // [x0, z0, x1, z1] in world coordinates, grown by the walker's radius
@@ -125,7 +125,7 @@
       camera.getWorldDirection(dir);
       room = -1;
       if (camera.position.y - floorAt(x, z) > 2.2 || !free(x, z)) {
-        room = ROOMS.indexOf('estar') - 1;
+        room = Math.max(ROOMS.indexOf('estar'), 0) - 1;   // no living room: the first room
         nextRoom();
       } else place(x, z, dir);
       session.addEventListener('select', nextRoom);

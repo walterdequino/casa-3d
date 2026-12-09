@@ -386,6 +386,7 @@
     sun.shadow.camera.updateProjectionMatrix();
 
     if (real) {
+      if (!hdri.loading.day && (hq || CASA_QUALITY.tier !== 'low')) loadHdriEnv();   // first Realista: its sky light (the low tier waits for HD)
       if (isNight) {
         scene.background = skyNight; scene.fog = hazeNight;
         useEnv(null, envNight, solar);

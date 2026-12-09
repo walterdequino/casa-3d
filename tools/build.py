@@ -15,9 +15,9 @@ REGEX_AFTER, REGEX_WORDS = set("(,=:[!&|?{};+-*%<>~^"), {"return", "typeof", "in
 def strip_comments(js):
     """js without its // comments: a minimal tokenizer steps over strings, template literals (and the code in their ${}),
     /* */ comments and regex literals, so a // inside any of them stays. A line left blank by it goes; a line keeps its
-    code otherwise. A / is a regex after an operator, an opening bracket or a keyword like return (else a division), and a
-    regex must close on its own line (else it was a division after all)."""
-    out, i, n, tmpl, depth, last, word = [], 0, len(js), [], 0, "", ""
+    code otherwise. A / is a regex after an operator, an opening bracket, a keyword like return or the ) of an if, for,
+    while or with (else a division), and a regex must close on its own line (else it was a division after all)."""
+    out, i, n, tmpl, depth, last, word, parens = [], 0, len(js), [], 0, "", "", []
     while i < n:
         c = js[i]
         if c == "`" or (c == "}" and tmpl and depth == tmpl[-1]):   # template text, up to its closing ` or the next ${
@@ -65,9 +65,11 @@ def strip_comments(js):
                 continue
         depth += (c == "{") - (c == "}")
         if not c.isspace():
+            if c == "(":
+                parens.append(word in ("if", "for", "while", "with"))   # a statement may follow its ): a regex can start it
             w = c.isalnum() or c in "_$"
             word = (word if w and i and (js[i - 1].isalnum() or js[i - 1] in "_$") else "") + c if w else ""
-            last = c
+            last = "{" if c == ")" and parens and parens.pop() else c
         out.append(c)
         i += 1
     lines = []
@@ -80,8 +82,9 @@ def strip_comments(js):
     return "\n".join(lines)
 
 
-assert strip_comments("a = '//x'; // c\n  // whole line\nb = /\\/\\//g.test(s) / 2; // d\nt = `//${ {k: '//'}.k }`; // e\nu = x / y / z;\n") \
-    == "a = '//x';\nb = /\\/\\//g.test(s) / 2;\nt = `//${ {k: '//'}.k }`;\nu = x / y / z;\n"
+assert strip_comments("a = '//x'; // c\n  // whole line\nb = /\\/\\//g.test(s) / 2; // d\nt = `//${ {k: '//'}.k }`; // e\nu = x / y / z;\n"
+                      "if (f(a)) /'\\/\\//.test(s); // g\nv = f(a) / g(b); // h\n") \
+    == "a = '//x';\nb = /\\/\\//g.test(s) / 2;\nt = `//${ {k: '//'}.k }`;\nu = x / y / z;\nif (f(a)) /'\\/\\//.test(s);\nv = f(a) / g(b);\n"
 
 data, three, out = sys.argv[1:4]
 read = lambda p: open(p, encoding="utf-8").read()

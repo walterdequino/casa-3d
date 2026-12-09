@@ -9,8 +9,8 @@
   // cameras follows, and each change tells the network plan (redPlan.setCams: runs and rack) and fires 'casa:seg-change'
   // for the others (Recomendaciones, the electrical plan), which read facts().
   // ============================================================================
-  // `var`, not const: 33g-recs.js comes earlier in the bundle and builds its list once while the page loads; it reads
-  // segPlan as undefined then and skips this layer, and the 'casa:seg-change' fired at the end of this file refreshes it.
+  // `var`, not const: 33-elec.js and 33g-recs.js come earlier in the bundle and name it. The 'casa:seg-change' fired at
+  // the end of this file builds the first Recomendaciones list, with this layer in it.
   var segPlan = (() => {
     const btn = $('btnSegPlan'), hud = $('segHud');
     const n1 = v => v.toFixed(1).replace('.', ','), n0 = v => String(Math.round(v));

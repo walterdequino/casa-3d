@@ -113,9 +113,6 @@
   backReady = true;                                // from here on, what opens can be left with Back (30)
   syncBack();
   setTimeout(probeFps, 1500);
-  // The low tier keeps the painted sky as its light (envDay, 25): the photographic one is a ~1 MB download, more than
-  // the whole viewer, and is fetched there only on the way to HD (28).
-  if (CASA_QUALITY.tier !== 'low') setTimeout(loadHdriEnv, 400);
   // The loading card is in the page from its first paint (shell.html). A start with no mode transition of its own
   // (Plano, a saved Realista view, #snap=) closes it once its first frame is drawn; 80 ms: after restore()'s HD timer.
   setTimeout(() => { if (!modeTransitionId) nextPaint().then(() => { if (!modeTransitionId) setLoadingUI(false); }); }, 80);

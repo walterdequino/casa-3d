@@ -3,7 +3,7 @@
 Uso:
   python -I tools/tour.py                          horizontal (1920×1080, versión larga ~75 s) y vertical (1080×1920, ~40 s)
   python -I tools/tour.py --format feed            solo uno: horizontal | vertical | feed (4:5, 1080×1350, ~40 s) | both | all
-  python -I tools/tour.py --fps 30 --page demo.html --version short
+  python -I tools/tour.py --fps 30 --page ../casa-3d-demo/demo.html --version short
   python -I tools/tour.py --solo-redes             no graba: rehace las copias (redes, web, portadas) desde los MP4 ya grabados
   python -I tools/tour.py --solo-redes --audio pista.mp3 --voz locucion.mp3     les agrega música y/o locución
   python -I tools/tour.py --promo                  no graba: captura las imágenes de STILLS (promo/plano.webp, electrica,
@@ -14,7 +14,7 @@ Salida en tools/out/video/ (o --out), siempre las tres versiones de cada formato
   tour-<formato>.mp4          master de alta calidad, sin audio, y tour-<formato>.srt (los textos en pantalla, para subtitular)
   tour-<formato>-redes.mp4    para redes y WhatsApp, menos de 16 MB (ver COPIES: tamaño, CRF, tope de bitrate y peso máximo)
   tour-<formato>-web.mp4      liviano (< 5 MB) para la página; el vertical se copia además a promo/tour.mp4 con su
-                              portada promo/tour-poster.jpg, que es lo que muestra servicio.html
+                              portada promo/tour-poster.webp, que es lo que muestra servicio.html
   tour-<formato>-portada-N.jpg  3 cuadros clave con su texto en pantalla, para usar de portada (horizontal 1280×720,
                               vertical 1080×1920, feed 1080×1350)
 --audio mezcla una pista de música (se repite si es más corta, con fundido de entrada y salida) y --voz una locución; con
@@ -43,7 +43,7 @@ COPIES = {
               "feed": ((1080, 1350), 26, 5000, 160, 16)},
     "web": {"horizontal": ((854, 480), 28, 400, 64, 5), "vertical": ((720, 1280), 28, 800, 96, 5), "feed": ((720, 900), 28, 800, 96, 5)},
 }
-PAGE_FORMAT = "vertical"                         # the one servicio.html embeds (promo/tour.mp4 + promo/tour-poster.jpg)
+PAGE_FORMAT = "vertical"                         # the one servicio.html embeds (promo/tour.mp4 + promo/tour-poster.webp)
 COVERS = (1, 0, -2)                              # captions whose mid frame becomes a cover: renders (the page's poster), opening, last before the end
 COVER_WIDTH = {"horizontal": 1280}               # YouTube thumbnail size; the other formats keep the master's (1080 wide)
 # --promo: stills of the viewer for servicio.html, file -> #snap= view (34-startup.js), taken from the demo like the video
@@ -163,9 +163,12 @@ def copies(ffmpeg, fmt, music, voice, promo):
         still(ffmpeg, master, sum(spans[i]) / 2, os.path.join(OUT, "tour-%s-portada-%d.jpg" % (fmt, n)), COVER_WIDTH.get(fmt))
     print("%s: %d portadas tour-%s-portada-N.jpg" % (fmt, len(COVERS), fmt))
     if promo and fmt == PAGE_FORMAT:
+        from PIL import Image
         shutil.copyfile(os.path.join(OUT, "tour-%s-web.mp4" % fmt), os.path.join(PROMO, "tour.mp4"))
-        still(ffmpeg, master, sum(spans[COVERS[0]]) / 2, os.path.join(PROMO, "tour-poster.jpg"), COPIES["web"][fmt][0][0])
-        print("%s: promo/tour.mp4 y promo/tour-poster.jpg actualizados (servicio.html)" % fmt)
+        poster = os.path.join(OUT, "tour-%s-poster.jpg" % fmt)
+        still(ffmpeg, master, sum(spans[COVERS[0]]) / 2, poster, COPIES["web"][fmt][0][0])
+        Image.open(poster).save(os.path.join(PROMO, "tour-poster.webp"), "WEBP", quality=STILL_QUALITY, method=6)   # about half the JPG
+        print("%s: promo/tour.mp4 y promo/tour-poster.webp actualizados (servicio.html)" % fmt)
     return all(ok)
 
 
@@ -199,7 +202,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--format", choices=[*SIZES, "both", "all"], default="both", help="both: horizontal y vertical; all: los tres")
     ap.add_argument("--fps", type=int, default=30)
-    ap.add_argument("--page", default=os.path.join(renders.SITE, "demo.html"), help="visor compilado (por defecto demo.html)")
+    ap.add_argument("--page", default=os.path.join(renders.SITE, "demo.html"), help="visor compilado (por defecto el demo.html del sitio)")
     ap.add_argument("--version", choices=["short", "long"], help="por defecto: larga en horizontal, corta en vertical")
     only = ap.add_mutually_exclusive_group()
     only.add_argument("--solo-redes", action="store_true", help="no graba: rehace redes, web y portadas desde los MP4 existentes")

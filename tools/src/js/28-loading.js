@@ -164,7 +164,7 @@
     await nextPaint();
     if (myId !== modeTransitionId) return;
 
-    if (wantHq) loadHdriEnv();                    // the low tier did not fetch it at start (34)
+    if (wantHq) loadHdriEnv();                    // the low tier fetches it only for HD (27): start it with the textures
     if (wantHq && !pbrReady) {
       setLoadingUI(true, title, 'Descargando materiales…', 6);
       await nextPaint();

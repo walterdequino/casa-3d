@@ -5,7 +5,7 @@ Uso:
   python -I tools/check.py --update            regenera todas las referencias (tras un cambio visual intencional)
   python -I tools/check.py --only plan,hvac    solo esas vistas
   python -I tools/check.py --tol 2             % máximo de píxeles distintos (más de 16 niveles); por defecto 1
-  python -I tools/check.py --servicio <ruta>   revisa esa página de venta (por defecto servicio.html del repo)
+  python -I tools/check.py --servicio <ruta>   revisa esa página de venta (por defecto servicio.html del sitio)
 Compila el visor en tools/out/check/check.html y lo abre en Edge sin ventana, con WebGL por software
 (SwiftShader: mismo resultado en cualquier PC). Las capturas nuevas y los mapas de diferencias quedan en tools/out/check/.
 La vista demo_day abre la demo anónima (la compila tools/demo.py en la carpeta de salida) y mobile emula un celular de 390×844
@@ -14,9 +14,11 @@ Si la página expone window.__casaSummary(), la vista plan además compara sus n
 (SUMMARY_TOL: diferencia relativa admitida) y deja los medidos en tools/out/check/summary.json; --update reescribe la referencia.
 Variables: CHECK_OUT (otra carpeta de salida, para correr dos chequeos a la vez) y CHECK_REF (otra carpeta de referencias).
 Requiere Microsoft Edge o Chrome (variable EDGE con la ruta si no lo encuentra), Pillow y tools/out/exp_data.json.
-Antes de las vistas revisa que cada panel de shell.html tenga su aviso propio (check_avisos) y la página de venta
-(check_servicio): textos prohibidos, marcas, precios, contacto, cantidades propias de la casa, tres planes, que venda cada
-botón del visor (PARITY), vistas compartidas que abran una capa y enlaces rotos (con mayúsculas exactas).
+Antes de las vistas revisa que cada panel de shell.html tenga su aviso propio y diga con qué se calcula (check_avisos), la
+página de venta (check_servicio): textos prohibidos, marcas, precios, contacto, cantidades propias de la casa, tres planes, que
+venda cada botón del visor (PARITY), vistas compartidas que abran una capa, enlaces rotos (con mayúsculas exactas) y canonical,
+og:url, og:image y twitter:image con la dirección completa del sitio; y el resto del sitio (check_site): 404.html y el ícono
+en cada página.
 Cada vista informa además los segundos hasta quedar lista (solo informativo: depende de la PC y no hace fallar).
 El presupuesto de draw calls de cada vista está en VIEWS: si un cambio lo supera a propósito, subilo ahí.
 """
@@ -198,7 +200,9 @@ def find_browser():
 
 def serve(pages):
     """Repo root over http like GitHub Pages (textures/ and renders/ are fetched relative to the page; file:// blocks fetch),
-    plus pages = {"/name.html": file built anywhere}. Returns the base URL."""
+    plus pages = {"/name.html": file built anywhere} and the site's icon, which the demo asks for. Returns the base URL."""
+    pages = {"/promo/favicon.png": os.path.join(SITE, "promo", "favicon.png"), **pages}
+
     class Handler(http.server.SimpleHTTPRequestHandler):
         def translate_path(self, path):
             return pages.get(urllib.parse.urlsplit(path).path) or super().translate_path(path)
@@ -279,6 +283,7 @@ BRANDS = [r"\biphone", r"\bipad", r"\bapple\b", r"\bandroid", r"\bsamsung", r"\b
 NOT_COPY = r'rel="apple-touch-icon"|name="twitter:\w+"'   # brand words that are HTML, not copy
 # Contact: no e-mail, phone or messaging link; the one way out is the service's own page
 CONTACT, CONTACT_OK = r"[\w.+-]+@[\w-]+\.\w|\b(?:mailto|tel|sms):|wa\.me|\+?\d[\d\s().-]{8,}\d", "https://dot-w.github.io/presentation/"
+SITE_URL = "https://dot-w.github.io/casa-3d-demo/"   # the page's own site (canonical, og:url, preview image): not external, its files must exist
 LOCAL_FILE = r"[\w./-]+\.(?:html|webp|jpe?g|png|mp4)"
 # Parity: each layer, mode or tool button of the viewer and the phrase that sells it on the page (visible text, any case).
 # A new button fails the check until it gets its entry here and its line on the page.
@@ -316,14 +321,25 @@ def exists_exact(root, rel):
 
 
 def check_avisos():
-    """Every panel of shell.html (<aside id="...Hud">, or any with data-aviso) carries its own caveat (replicar/reglas.md §3)."""
+    """Every panel of shell.html (<aside id="...Hud">, or any with data-aviso) carries its own caveat (replicar/reglas.md §3)
+    and says what it is calculated with (data-calc)."""
     shell = open(os.path.join(TOOLS, "src", "shell.html"), encoding="utf-8").read()
     out = []
     for tag in re.findall(r"<aside\b[^>]*>", shell):
         hud, aviso = re.search(r'\bid="(\w+)"', tag), re.search(r'\bdata-aviso="([^"]*)"', tag)
         if (aviso or hud and hud.group(1).endswith("Hud")) and not (aviso and aviso.group(1).strip()):
             out.append("shell.html: el panel %s no tiene su aviso propio (data-aviso)" % (hud.group(1) if hud else tag[:40]))
+        if hud and hud.group(1).endswith("Hud") and not re.search(r'\bdata-calc="[^"]*\w', tag):
+            out.append("shell.html: el panel %s no dice con qué se calcula (data-calc)" % hud.group(1))
     return out
+
+
+def check_site():
+    """The site's own pages: a 404.html, and the icon (promo/favicon.png) on every page."""
+    pages = sorted(f for f in os.listdir(SITE) if f.endswith(".html"))
+    out = [] if "404.html" in pages else ["falta 404.html"]
+    return out + ["%s: le falta el ícono promo/favicon.png" % f for f in pages
+                  if not re.search(r'rel="icon"[^>]*href="[^"]*promo/favicon\.png"', open(os.path.join(SITE, f), encoding="utf-8").read())]
 
 
 def check_servicio(path=os.path.join(SITE, "servicio.html")):
@@ -344,7 +360,12 @@ def check_servicio(path=os.path.join(SITE, "servicio.html")):
     out += ["precio %r" % m.group(0) for m in re.finditer(PRICE, text, re.I)]
     out += ["cantidad propia de la casa %r" % m.group(0) for m in re.finditer(HOUSE_QTY, body, re.I)]
     out += ["dato de contacto %r" % m.group(0) for m in re.finditer(CONTACT, copy + " " + " ".join(re.findall(r'\bhref="([^"]+)"', body)), re.I)]
-    out += ["enlace externo %s (el contacto es %s)" % (u, CONTACT_OK) for u in re.findall(r'\bhref="((?:https?:)?//[^"]+)"', body) if u != CONTACT_OK]
+    out += ["enlace externo %s (el contacto es %s)" % (u, CONTACT_OK) for u in re.findall(r'\bhref="((?:https?:)?//[^"]+)"', body)
+            if u != CONTACT_OK and not u.startswith(SITE_URL)]
+    # A link preview needs these whole (WhatsApp does not resolve relative paths)
+    meta = dict(re.findall(r'\b(?:property|name|rel)="(canonical|og:url|og:image|twitter:image)"[^>]*\b(?:content|href)="([^"]*)"', html))
+    out += ["%s tiene que ser una dirección completa del sitio (%s...), no %r" % (k, SITE_URL, meta.get(k))
+            for k in ("canonical", "og:url", "og:image", "twitter:image") if not meta.get(k, "").startswith(SITE_URL)]
     plans = len(re.findall(r'\bclass="plan(?:\s[^"]*)?"', body))
     out += ["hay %d planes y tienen que ser 3" % plans] if plans != 3 else []
     out += ["no vende el botón %s del visor (agregalo a PARITY de check.py)" % b for b in viewer_buttons() if b not in PARITY]
@@ -362,6 +383,7 @@ def check_servicio(path=os.path.join(SITE, "servicio.html")):
             out.append("una vista compartida (demo.html?view=) no abre ninguna capa: %r" % (s.get("layer") if isinstance(s, dict) else s))
     refs = re.findall(r'\b(?:href|src|poster|content)="(%s)(?:[?#][^"]*)?"' % LOCAL_FILE, body)
     refs += [u.split()[0] for srcset in re.findall(r'\bsrcset="([^"]+)"', body) for u in srcset.split(",")]
+    refs += [u[len(SITE_URL):] for u in re.findall(r'"(%s[^"?#]+)' % re.escape(SITE_URL), body)]
     out += ["falta el archivo %s (con esas mayúsculas)" % f for f in sorted(set(refs)) if not exists_exact(root, f)]
     ids = set(re.findall(r'\sid="([^"]+)"', body))
     out += ["el enlace #%s no tiene destino" % a for a in sorted(set(re.findall(r'href="#([^"]+)"', body))) if a not in ids]
@@ -410,7 +432,8 @@ def main(argv):
     if not os.path.isfile(page):
         fail("no existe la página de venta %s (pasá la ruta con --servicio)" % page)
     bad = 0
-    for what, problems in (("avisos de los paneles", check_avisos()), (os.path.abspath(page), check_servicio(page))):
+    for what, problems in (("avisos de los paneles", check_avisos()), (os.path.abspath(page), check_servicio(page)),
+                           ("páginas del sitio (%s)" % SITE, check_site())):
         print("%-5s %s" % ("OK" if not problems else "FALLA", what))
         for p in problems:
             print("        -", p)

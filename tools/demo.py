@@ -1,11 +1,11 @@
 """Build the anonymous demo viewer (demo.html) for the service page: the same viewer as index.html minus personal data.
 
 Usage: python -I tools/demo.py [data.json] [three.bundle.js] [out.html]
-Defaults: tools/out/exp_data.json, tools/lib/three.bundle.js, demo.html at the repo root.
+Defaults: tools/out/exp_data.json, tools/lib/three.bundle.js, the site's demo.html (renders.SITE: ../casa-3d-demo or CASA3D_SITE).
 Runs build.py into a temp file, applies SANITIZE to the page (app code, styles and the embedded plan data; the three.js
 bundle never matches), drops the surroundings from the plan data (site.around: the aerial photo and the neighbours' houses
 and trees traced on it; without it the viewer paints a plain hillside and two straight streets, so the neighbourhood
-cannot be recognised), fails if anything in FORBIDDEN survives and, only when it writes the repo's demo.html, makes the
+cannot be recognised), fails if anything in FORBIDDEN survives and, only when it writes the site's demo.html, makes the
 missing WebP (renders.py) and copies the office renders under neutral names.
 When a new personal string shows up (names, plan or lot numbers, suppliers, the town), add it to both lists.
 build.py already drops the // comments of the viewer's JS, so the rules only need to cover code, texts and data.
@@ -14,11 +14,16 @@ tolerant ("re?") rules, written to catch strings added later, and anything they 
 The owner's purchase status and work-in-progress notes go too ("presupuesto", "nada comprado todavía", "pendientes de
 recalcular": the demo says "equipo previsto"), and so does the recommendation about the stale solar tables.
 Plan data: no absolute altitude (site.datum dropped, site.floor = 0: heights stay relative to the floor) and, of the survey
-points, only the street-axis one the sanitary check reads (street_point).
+points, only the street-axis one the sanitary check reads (street_point). The plan sheet loses the surveyor's labels drawn
+around the house (survey_marks: point numbers, altitudes, tree names, lot measures); the lot outline, contours and streets
+stay, and the lot keeps its real shape (the viewer's lawn, streets and sanitary check are built on it).
 The gallery descriptions are cut to one line (short_desc) and the menu subtitle says "Casa de ejemplo".
 The page says it is the demo through the config metas of shell.html: casa-id "demo", casa-demo "1", casa-start "real".
 renders/render-cochera-demo.jpg / render-cochera-2-demo.jpg are committed copies of the garage renders with the house
-number painted out (made once by hand; regenerate them if those renders change).
+number, the car's emblem and its badges painted out (made once by hand; regenerate them if those renders change).
+renders/render-quincho-3-demo.jpg is the same for the quincho at night: the view through the opening (the town with its
+lights, the lake and the real ridge line) is replaced with generic low hills at dusk and woods; the real page keeps the original.
+Writing the site's demo.html needs the site's clone (renders.SITE): without it the script stops instead of making one.
 """
 import filecmp, glob, json, math, os, re, shutil, subprocess, sys, tempfile
 
@@ -35,6 +40,8 @@ SANITIZE = [
     # config contract of shell.html <head>
     meta("casa-id", "demo"), meta("casa-demo", "1"), meta("casa-start", "real"),
     ("<title>Casa 3D</title>", "<title>Demo · Visor 3D de tu casa</title>"),   # what a link preview reads (01-core.js sets the same at run time)
+    ('<link rel="icon" href="data:,">', '<link rel="icon" type="image/png" href="promo/favicon.png">'),   # the site's icon (a plain house, no brand)
+    ("Probá con Chrome, Edge o Firefox actualizados.", "Probá con otro navegador actualizado."),   # no browser brands (shell.html, no WebGL)
     # approved plan / file numbers and the lot
     ("Exp. 721 aprobado · Villa Carlos Paz", "Casa de ejemplo · plano municipal aprobado"),
     ("(Exp. 721 aprobado y Plano 92)", "(plano municipal aprobado)"),
@@ -80,6 +87,7 @@ SANITIZE = [
     ("re?", r" \(exact [\d.]+ x [\d.]+ x [\d.]+ m, WB [\d.]+ m\)", ""),
     ("'render-cochera.jpg'", "'render-cochera-demo.jpg'"),
     ("'render-cochera-2.jpg'", "'render-cochera-2-demo.jpg'"),
+    ("'render-quincho-3.jpg'", "'render-quincho-3-demo.jpg'"),   # the view out of the quincho shows the place
     # builder and supplier
     ("(coordinar con Abest)", "(coordinar con el proveedor de aberturas)"),
     # province, utility and local rules (specific wordings first, then whatever else names them)
@@ -199,7 +207,7 @@ SANITIZE = [
 # or comma right after still counts)
 FORBIDDEN = [r"walter", r"daniela", r"\bdani\b", r"dequino", r"marcsuar", r"abest", r"af ?308", r"1[.,]?949[.,]11",
              r"expediente", r"exp\. ?\d", r"plano 92", r"(?<![\w.,])(?:721|283|003)(?!\w|[.,]\d)", r"kit elegido",
-             r"S-1157", r"render-oficina-walter", r"'render-cochera(?:-2)?\.jpg'",
+             r"S-1157", r"render-oficina-walter", r"'render-cochera(?:-2)?\.jpg'", r"'render-quincho-3\.jpg'",
              r"peugeot", r"ocean ?blue", r"muchtek", r"sketchframer", r"14/11/20\d\d", r"growatt",
              r"carlos ?paz", r"infoagua", r"(?<![\d.])31[.,]424", r"(?<![\d.])64[.,]498", r"-31\.42, -64\.50",
              # province, utility, local rules, altitude, household routine, brands (\b: the page embeds base64 textures)
@@ -210,7 +218,8 @@ FORBIDDEN = [r"walter", r"daniela", r"\bdani\b", r"dequino", r"marcsuar", r"abes
              r"\bLG C4\b", r"\bapple\b", r"playstation", r"\bPS5\b", r"dualsense",
              r"\bclimalit\b", r"\bvasa\b", r"\brehau\b", r"\btecnoperfiles\b", r"\bisover\b", r"saint-gobain", r"rotoplas", r"\bacqua\b",
              r"presscontrol", r"\browa\b", r"\bchiko\b", r"\bchnt\b", r"\bchint\b", r"eastron", r"\bdolby\b", r"folleto-caldera",
-             r"\bdetroit\b", r"los angeles", r"\blion\b", r"kleissl", r"luvall", r"\bcidi\b", r"\baysa\b",
+             r"\bdetroit\b", r"los angeles", r"\blion\b", r"kleissl", r"luvall", r"\bcidi\b", r"\baysa\b", r"\bfirefox\b",
+             r"(?-i:\b(?:Chrome|Safari|Edge|Opera)\b)",   # browsers by name in the copy (the code's own words are lower case)
              # internal notes, purchase status, the utility's rulebook, absolute altitude in the plan data
              r"presupuest", r"nada comprad", r"nothing bought", r"de recalcular", r"supuesto anterior", r"\.stale\b",
              r"reglamento de comercializaci", r'"datum"', r'"floor":\s*-?[1-9]', r"(?<![\d.,])6[78]\d[.,]\d+ ?m\b"]
@@ -236,13 +245,33 @@ def street_point(m):
     return '"survey":' + json.dumps({"eje calle": [near]} if near else {}, separators=(",", ":"))
 
 
+def survey_marks(plan):
+    """(strokes, texts) of the plan sheet that are the surveyor's labels: every text and every short stroke (under 0.6 m
+    long: the glyphs of point numbers, altitudes, tree names and lot measures) wholly away from the house (its walls'
+    bbox + 0.5 m). Long strokes (lot lines, contours, streets) are not labels."""
+    x0, y0, x1, y1 = plan["bbox"]
+    away = lambda pts: not any(x0 - 0.5 <= x <= x1 + 0.5 and y0 - 0.5 <= y <= y1 + 0.5 for x, y in pts)
+    pts = lambda p: list(zip(p[::2], p[1::2]))
+    return ([s for s in plan["strokes"] if away(pts(s[1])) and sum(map(math.dist, pts(s[1]), pts(s[1])[1:])) < 0.6],
+            [t for t in plan["texts"] if away([t[1:3]])])
+
+
 def main(argv):
     data = argv[0] if len(argv) > 0 else os.path.join(TOOLS, "out", "exp_data.json")
     three = argv[1] if len(argv) > 1 else os.path.join(TOOLS, "lib", "three.bundle.js")
     site_demo = os.path.join(renders.SITE, "demo.html")
     out = argv[2] if len(argv) > 2 else site_demo
+    own = os.path.normcase(os.path.abspath(out)) == os.path.normcase(os.path.abspath(site_demo))
+    if own and not os.path.isdir(renders.SITE):
+        sys.exit("the demo site's clone is not at %s: clone its repo next to this one or set CASA3D_SITE to its folder" % renders.SITE)
+    plan = json.load(open(data, encoding="utf-8"))
+    strokes, texts = survey_marks(plan)
+    plan["strokes"] = [s for s in plan["strokes"] if s not in strokes]
+    plan["texts"] = [t for t in plan["texts"] if t not in texts]
     with tempfile.TemporaryDirectory() as tmp:
-        raw = os.path.join(tmp, "raw.html")
+        raw, data = os.path.join(tmp, "raw.html"), os.path.join(tmp, "plan.json")
+        with open(data, "w", encoding="utf-8") as f:             # the same format as model.py: the rules below match it
+            json.dump(plan, f, separators=(",", ":"), ensure_ascii=True)
         subprocess.run([sys.executable, "-I", os.path.join(TOOLS, "build.py"), data, three, raw], check=True, stdout=subprocess.DEVNULL)
         html = open(raw, encoding="utf-8").read()
     lib = open(three, encoding="utf-8").read()
@@ -265,13 +294,15 @@ def main(argv):
         sys.exit("expected exactly one site.around with the aerial photo, found %d" % n)
     html, n = re.subn(SURVEY, street_point, html)
     assert n == 1, "expected exactly one site.survey in the plan data, found %d" % n
+    strokes, texts = survey_marks(json.loads(re.search(r'<script id="plan" type="application/json">(.*?)</script>', html, re.S).group(1)))
+    if strokes or texts:
+        sys.exit("the surveyor's labels are still on the demo's plan sheet: %d strokes, %d texts" % (len(strokes), len(texts)))
     page = html.replace(lib, "")                             # check everything except the third-party bundle
     left = [(p, m.group(0), page[max(0, m.start() - 40):m.end() + 40]) for p in FORBIDDEN for m in re.finditer(p, page, re.I)]
     if left:
         sys.exit("%d forbidden strings left in the demo:\n" % len(left) + "\n".join("%s -> %r in ...%s..." % x for x in left))
-    # renders/ is only touched for the repo's own demo.html (check.py builds its copy elsewhere): missing WebP, and the
+    # renders/ is only touched for the site's demo.html (check.py builds its copy elsewhere): missing WebP, and the
     # office renders under neutral names when absent or different
-    own = os.path.normcase(os.path.abspath(out)) == os.path.normcase(os.path.abspath(site_demo))
     if own:
         renders.main()
         for f in glob.glob(os.path.join(RENDERS, "render-oficina-walter*")):

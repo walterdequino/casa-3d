@@ -219,10 +219,9 @@
       });
 
       // ---- Seguridad: the proposal's cameras, sensors and panel (33h-seguridad.js), with the cameras of its current choice
-      // (outside, inside or both). segPlan is declared after this file, with var: while the page loads it is still
-      // undefined, the layer is skipped and the 'casa:seg-change' 33h fires once built refreshes the list ----
+      // (outside, inside or both). The first list is built by the 'casa:seg-change' 33h fires once built, so the dock
+      // button shows the count from the start ----
       layer('Seguridad', () => {
-        if (!segPlan) return;
         const SG = segPlan.facts(), openSeg = id => () => segPlan.open(id), S = 'Seguridad';
         const from = SG.ext && SG.int ? ' ni desde afuera ni desde adentro' : SG.ext ? ' desde afuera' : ' desde adentro';
         const doors = SG.openings.filter(o => o.door && !o.cams.length), wins = SG.openings.filter(o => !o.door && !o.cams.length);
@@ -320,8 +319,7 @@
       $('recsTitle').focus();
     }
     btn.addEventListener('click', () => setActive(!active));
-    $('recsClose').addEventListener('click', () => { setActive(false); btn.focus(); });
-    hud.addEventListener('keydown', e => { if (e.key === 'Escape') { setActive(false); btn.focus(); } });
+    $('recsClose').addEventListener('click', () => setActive(false));   // Esc and the focus back to the dock: 30, like every plan HUD
     $('reset').addEventListener('click', () => setActive(false), true);   // capture, like the plan layers: before reset() (31)
     // A change in any panel (panels count, EPS, access point, reserve option...) moves the list: recount once things settle
     let timer = 0;
@@ -351,5 +349,3 @@
     window.__casaRecs = () => build().map(({ area, sev, text, why, todo }) => ({ area, sev, text, why, todo }));
     return api;
   })();
-  try { recsPanel.refresh(); }                      // the dock button shows the count from the start
-  catch (e) { console.warn('Recomendaciones: no se pudo calcular la lista', e); }

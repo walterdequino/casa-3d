@@ -150,10 +150,12 @@
     new ResizeObserver(more).observe(dock);
     setTimeout(more, 0);                         // once the later modules have set their buttons' texts
   }
-  // Phones: a plan HUD is a bottom sheet and the open menu would cover its header (grip, fold, ×)
-  for (const id of Object.values(LAYER_BTNS)) {
-    $(id).addEventListener('click', () => { if (matchMedia('(max-width: 720px)').matches) setPanelCollapsed(true); });
-  }
+  // Phones: a plan HUD is a bottom sheet and the open menu would cover its header (grip, fold, ×); a mode, a camera, a
+  // view or a room chosen in the menu folds it too, so what was chosen shows in the 3D
+  const foldOnPhone = () => { if (phoneMenu.matches) setPanelCollapsed(true); };
+  for (const b of [...Object.values(LAYER_BTNS), 'vPersp', 'vTop', 'vEye', 'reset', 'rmJump'].map($)) b.addEventListener('click', foldOnPhone);
+  for (const b of document.querySelectorAll('[data-vmode], [data-nav]')) b.addEventListener('click', foldOnPhone);
+  $('roomJump').addEventListener('change', foldOnPhone);
 
   // ---- Floating panels: drag by the header (or arrow keys on its grip), double-click / Home puts it back, fold ----
   // The panels are siblings of the canvas, so their pointer events never reach OrbitControls or the 1ª Persona drag.
@@ -198,6 +200,12 @@
       e.preventDefault();
       e.stopPropagation();                      // the window listeners would also pan / walk the camera
     });
+    // A plan HUD: its × or Esc inside it closes it, and the focus goes back to its dock button (else it would drop to the page)
+    const dockBtn = $(LAYER_BTNS[el.id]), close = head.querySelector('[id$="Close"]');
+    if (dockBtn) {
+      close.addEventListener('click', () => dockBtn.focus());
+      el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close.click(); } });   // not the card's Esc too (29)
+    }
     const fold = head.querySelector('.pn-min');
     if (fold) fold.addEventListener('click', () => {
       const min = el.classList.toggle('min');

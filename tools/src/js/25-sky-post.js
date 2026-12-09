@@ -104,8 +104,9 @@
   // Day and golden-hour image-based lighting and reflections. The sun is clipped out of the HDRI (the DirectionalLight
   // already is the sun) and the sky is turned so its bright side follows the real solar azimuth. Its brightness is
   // matched to the painted sky it replaces, which keeps lighting the scene until it loads, or for good when offline.
-  // The day sky loads right after start; the golden-hour one (another ~1 MB) the first time the sun gets that low:
-  // apply() asks for it, and the painted sky lights the scene until it arrives.
+  // The day sky (~1.4 MB, more than the whole viewer) loads the first time Realista is drawn, never in Plano; the low tier
+  // keeps the painted sky until HD. The golden-hour one (another ~1.2 MB) the first time the sun gets that low. apply()
+  // asks for both, and the painted sky lights the scene until they arrive.
   const hdri = { day: null, gold: null, failed: false, loading: {} };
   function loadHdriEnv(which = 'day') {
     if (hdri.loading[which]) return hdri.loading[which];

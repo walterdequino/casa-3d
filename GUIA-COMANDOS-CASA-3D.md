@@ -39,7 +39,7 @@ Abre la lente a `64°` (estilo gran angular arquitectónico sin recortes de pare
 - **Modo Orbital:** 1 dedo rota · 2 dedos zoom y desplazamiento libre.
 
 ### Con un visor de realidad virtual
-El botón **🥽 Entrar con visor (VR)** (pestaña **Vista**) aparece solo en el navegador de un visor que lo admite. La casa se recorre a escala real, en modo Realista:
+El botón **🥽 Entrar con visor (VR)** (pestaña **Vista**) aparece solo en el navegador de un visor que lo admite; en una compu o un celular, en su lugar, una línea avisa que hay que abrir la página en el navegador del visor. La casa se recorre a escala real, en modo Realista:
 - **Palanca izquierda:** camina hacia donde mirás. **Palanca derecha:** gira de a 30°.
 - Muros y ventanas frenan; las puertas, abiertas o no, dejan pasar.
 - **Gatillo o pellizco** (también en visores sin palancas): salta al ambiente siguiente, parado y mirando como «Ir adentro de un ambiente».
@@ -58,7 +58,8 @@ El botón **🥽 Entrar con visor (VR)** (pestaña **Vista**) aparece solo en el
 | **`E` / `Q`** | Subir / bajar altura de la cámara. |
 | **`Shift` + `WASD`/`QE`** | Acelerar movimiento (**×2,2**). |
 | **`Alt` + `WASD`/`QE`** | Movimiento lento de alta precisión (**×0,35**, ideal en baños o vestidor). |
-| **`Esc`** | Cerrar la ficha de medidas (y quitar la selección celeste) o la galería de renders. |
+| **`Esc`** | Cerrar la ficha de medidas (y quitar la selección celeste) o la galería de renders. Con el foco dentro de un plano (Aires, Eléctrico, Red, Sanitaria, Solar, Seguridad, Recomendaciones), lo cierra y el foco vuelve a su botón de la barra. |
+| **`Tab`** / **`Shift` + `Tab`** | Recorre los botones y controles del menú, la barra y los paneles abiertos (`Enter` o `Espacio` los activa). |
 
 > **Nota:** Cuando el foco está en un control deslizante (como la hora del sol), hacé clic en el modelo para volver a usar el teclado.
 
@@ -111,7 +112,8 @@ El panel tiene cuatro pestañas: **Vista**, **Sol y Luz**, **Medidas** y **Guía
 - **☀️ Solar:** paneles sobre el techo, casilla del inversor y la batería, y balance anual de generación y consumo.
 - **💡 Recomendaciones:** lista de lo que conviene revisar (clima, calefacción, electricidad, agua, Wi-Fi, solar), calculada con los números de los otros paneles; cada punto dice por qué importa y abre su panel. El botón muestra cuántos puntos hay. Son orientativas: las confirma un profesional matriculado.
 - **🖼️ Renders:** galería de renders por ambiente, con un botón que te lleva a ese ambiente en 3D. **🚶 1ª Persona:** entra y sale del modo 1ª Persona. **📏 Medir:** medí punto a punto con dos clics o dos toques.
-- **Paneles flotantes:** se arrastran desde el encabezado o la manija `⠿` (doble clic o `Inicio` los devuelve a su lugar) y se minimizan con `–`. En el celular, al abrir un plano se pliega el menú para que no tape el panel.
+- **Paneles flotantes:** se arrastran desde el encabezado o la manija `⠿` (doble clic o `Inicio` los devuelve a su lugar) y se minimizan con `–`. En el celular, al abrir un plano se pliega el menú para que no tape el panel, y también al elegir un modo, la cámara, una vista o un ambiente, para que se vea el 3D.
+- **Con qué se calcula:** cada panel técnico lo dice en una o dos líneas al tocar «ver más» en su aviso (datos y normas de donde salen los números).
 - **Etiquetas:** nunca se superponen; si dos chocan en pantalla queda la más importante y la otra vuelve al mover la cámara.
 
 ---
@@ -134,6 +136,7 @@ El panel tiene cuatro pestañas: **Vista**, **Sol y Luz**, **Medidas** y **Guía
 ## 6. Comandos de Proyecto (Compilar, Chequear y Video)
 
 Desde PowerShell en la carpeta del repo. Una vez: `pip install -r requirements.txt` (Python 3.10+; solo Pillow). El chequeo y el video usan Edge o Chrome, y el video además ffmpeg (`winget install Gyan.FFmpeg`).
+`demo.html`, `servicio.html` y `promo\` están en el repo del sitio, clonado al lado de este en `..\casa-3d-demo` (o en la carpeta de la variable `CASA3D_SITE`): los comandos de abajo escriben y leen ahí, y `demo.py` se detiene si no encuentra ese clon.
 
 - **Todo de una vez** (modelo y entorno si están las fuentes en `fuentes\`, renders WebP, `index.html`, `demo.html` y chequeo):
   ```powershell
@@ -144,22 +147,22 @@ Desde PowerShell en la carpeta del repo. Una vez: `pip install -r requirements.t
   ```powershell
   python -I tools/build.py tools/out/exp_data.json tools/lib/three.bundle.js index.html
   ```
-  Las texturas PBR (HD) y los cielos HDRI se cargan desde la carpeta `textures/` (fuentes CC0 en `textures/CREDITS.md`) y los renders de la galería desde `renders/`; publicá esas carpetas junto al HTML. Sin `textures/` (o abriendo el archivo local) el visor usa las texturas básicas.
+  Las texturas PBR (HD) y los cielos HDRI (la luz de Realista: se piden la primera vez que se pasa a Realista, nunca en Plano; en calidad baja, recién en HD) se cargan desde la carpeta `textures/` (fuentes CC0 en `textures/CREDITS.md`) y los renders de la galería desde `renders/`; publicá esas carpetas junto al HTML. Sin `textures/` (o abriendo el archivo local) el visor usa las texturas básicas.
 - **Renders de la galería:** los JPG originales van en `renders\`; después de agregar uno, generá sus copias WebP (900 y 1200 px). Si cambiaste un JPG que ya existía, borrá antes sus dos WebP (`<nombre>-900.webp` y `<nombre>-1200.webp`): el script solo crea los que faltan. También rehace las copias chicas de las capturas de `promo\` (600 px, 480 la del hero):
   ```powershell
   python -I tools/renders.py
   ```
-- **Demo anónima para `servicio.html`** (mismo visor sin nombres, números de casa, patente, proveedores ni ciudad, y sin la foto aérea ni las casas vecinas: el suelo se pinta genérico sobre el relieve real; falla si queda algún dato personal):
+- **Demo anónima para `servicio.html`** (mismo visor sin nombres, números de casa, patente, proveedores, ciudad ni nombres de navegadores, y sin la foto aérea ni las casas vecinas: el suelo se pinta genérico sobre el relieve real; falla si queda algún dato personal). Solo en la demo, cada botón de la barra lleva el plan que lo incluye (Plus o Premium), «Quiero el de mi casa» abre los planes de `servicio.html` y la pestaña muestra el ícono del sitio:
   ```powershell
   python -I tools/demo.py
   ```
-- **Chequeo automático** (capturas contra `tools\ref\`, draw calls, errores de consola y números del resumen):
+- **Chequeo automático** (capturas contra `tools\ref\`, draw calls, errores de consola y números del resumen; antes, el aviso y el «con qué se calcula» de cada panel, la página de venta con sus direcciones completas para la vista previa del link, y `404.html` y el ícono en cada página del sitio):
   ```powershell
   python -I tools/check.py                      # todas las vistas, incluidas demo_day y mobile
   python -I tools/check.py --only plan,hvac     # algunas
   python -I tools/check.py --update             # regenerar referencias y tools/ref/summary.json tras un cambio intencional
   ```
-- **Video promocional** (graba `demo.html#tour`; salida en `tools\out\video\`, y el video de la página en `promo\tour.mp4`):
+- **Video promocional** (graba `demo.html#tour`; salida en `tools\out\video\`, y el video de la página en `promo\tour.mp4` con su portada `promo\tour-poster.webp`):
   ```powershell
   python -I tools/tour.py                                   # horizontal y vertical: master, -redes (< 16 MB), -web y portadas
   python -I tools/tour.py --format feed                     # 4:5 (1080×1350) para el feed de Instagram y Facebook

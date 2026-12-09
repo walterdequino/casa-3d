@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <!-- Page config, read by 01-core.js. tools/demo.py flips it for the public demo: casa-id suffixes every localStorage key,
-     casa-demo "1" shows the sales link and the "Quiero el de mi casa" button, casa-start "real" opens in Realista. -->
+     casa-demo "1" shows the sales link, the "Quiero el de mi casa" button and each layer's plan, casa-start "real" opens in Realista. -->
 <meta name="casa-id" content="casa">
 <meta name="casa-demo" content="0">
 <meta name="casa-start" content="plan">
@@ -784,6 +784,14 @@
     transition: background .15s, border-color .15s, transform .12s, box-shadow .15s;
   }
   #actionDock button:hover { background: rgb(255 255 255 / .18); transform: translateY(-1px); }
+  #actionDock :focus-visible { outline-color: #9fd6f2; outline-offset: -3px; }   /* light on the dark dock, inside: its sideways scroll clips outside */
+  /* Demo only (01-core.js sets data-plan): the plan of servicio.html that includes the button. On the dock, a tag on the
+     button's top edge (inside the dock's padding, which its sideways scroll does not clip): the dock keeps its width */
+  [data-plan]::after { content: attr(data-plan); padding: 0 5px; border-radius: 999px; font-size: 9px; font-weight: 700; line-height: 13px; letter-spacing: .02em; }
+  #actionDock [data-plan] { position: relative; }
+  #actionDock [data-plan]::after { position: absolute; top: -5px; right: 10px; background: #2b3a46; color: #dbe7ef; border: 1px solid rgb(255 255 255 / .28); }
+  :is(.hint, .st-lite)[data-plan]::after { margin-left: 6px; background: #e3eaef; color: #33434f; }
+  @media (max-width: 720px) { #actionDock [data-plan]::after { top: -1px; } }
   #actionDock #btnRenders { background: linear-gradient(135deg, #27536e, #1d3e53); border-color: rgb(125 190 225 / .35); }
   #actionDock #btnRenders:hover { background: linear-gradient(135deg, #2f6586, #234d68); }
   #actionDock #btnHvacSim { background: rgb(255 255 255 / .09); color: #eef5fa; border-color: rgb(255 255 255 / .13); }
@@ -1196,7 +1204,7 @@
 <h1 id="pageH1" class="st-sr-only">Casa 3D · Visor 3D interactivo</h1>
 <canvas id="view" role="img" aria-label="Vista 3D interactiva de la casa y el terreno"></canvas>
 
-<a id="demoCta" class="demo-only" href="servicio.html" target="_blank" rel="noopener" hidden>Quiero el de mi casa<span class="st-sr-only"> (se abre en otra pestaña)</span></a>
+<a id="demoCta" class="demo-only" href="servicio.html#planes" target="_blank" rel="noopener" hidden>Quiero el de mi casa<span class="st-sr-only"> (se abre en otra pestaña)</span></a>
 
 <div id="firstHint" role="dialog" aria-labelledby="fhTitle" hidden>
   <div class="fh-head"><strong id="fhTitle">Cómo usar el visor</strong><span id="fhStep"></span></div>
@@ -1270,6 +1278,7 @@
         </div>
         <button id="btnTour" class="st-lite" type="button" title="Un paseo automático por la casa. Tocá la pantalla o una tecla para cortarlo y seguir por tu cuenta">▶ Recorrido guiado</button>
         <button id="btnXr" class="st-lite" type="button" hidden title="Recorré la casa a escala real con un visor de realidad virtual. Palanca izquierda: caminar. Palanca derecha: girar. Los muros frenan">🥽 Entrar con visor (VR)</button>
+        <p id="xrHint" class="hint" hidden>🥽 Realidad virtual: abrí esta página en el navegador de un visor.</p>
       </div>
 
       <div class="st-card">
@@ -1449,7 +1458,7 @@
   </details>
 </aside>
 
-<aside id="hvacHud" data-aviso="Clima: no es un balance térmico firmado. Día de diseño, infiltración y sombras son supuestos (lista abajo); el número chico de cada ambiente es el rango." hidden aria-live="polite" aria-label="Control de Aires Acondicionados Inverter y Mapa Térmico">
+<aside id="hvacHud" data-aviso="Clima: no es un balance térmico firmado. Día de diseño, infiltración y sombras son supuestos (lista abajo); el número chico de cada ambiente es el rango." data-calc="Los muros, el techo y las ventanas del plano con el método de IRAM 11601 y 11605, un día de diseño de verano y de invierno estimado para la zona (con datos del Servicio Meteorológico Nacional), el sol de la hora elegida, la gente y los equipos de cada ambiente y la capacidad de cada aire; en invierno, la losa radiante con valores típicos de EN 1264." hidden aria-live="polite" aria-label="Control de Aires Acondicionados Inverter y Mapa Térmico">
   <div class="hv-head">
     <div>
       <h3 class="hv-title" id="hvacTitle">❄️ Control Aires Inverter</h3>
@@ -1532,7 +1541,7 @@
   </details>
 </aside>
 
-<aside id="elecHud" data-aviso="Eléctrico: propuesta de anteproyecto. La instalación la proyecta, ejecuta y certifica un instalador electricista habilitado (Ley 10.281 de Córdoba): quedan a su cargo el unifilar, la verificación de cables, la caída de tensión y el poder de corte." hidden role="region" aria-label="Plano eléctrico: tableros, circuitos, tomas, llaves y luces">
+<aside id="elecHud" data-aviso="Eléctrico: propuesta de anteproyecto. La instalación la proyecta, ejecuta y certifica un instalador electricista habilitado (Ley 10.281 de Córdoba): quedan a su cargo el unifilar, la verificación de cables, la caída de tensión y el poder de corte." data-calc="Las bocas salen de los ambientes y los muebles del plano; los circuitos, los cables, las protecciones y la demanda por fase siguen los criterios de la reglamentación AEA 90364 para viviendas, con potencias supuestas de los equipos." hidden role="region" aria-label="Plano eléctrico: tableros, circuitos, tomas, llaves y luces">
   <div class="eh-head">
     <div>
       <h3>⚡ Plano Eléctrico</h3>
@@ -1613,7 +1622,7 @@
   </div>
 </aside>
 
-<aside id="redHud" data-aviso="Red y Wi-Fi: la cobertura es un cálculo con muros y equipos supuestos, sin medición en obra. La señal real depende del equipo que se elija, de dónde se instale, de los muebles y de las redes vecinas; se confirma midiendo con la casa terminada." hidden role="region" aria-label="Plano de red: fibra, rack, Cat6A y cobertura Wi-Fi">
+<aside id="redHud" data-aviso="Red y Wi-Fi: la cobertura es un cálculo con muros y equipos supuestos, sin medición en obra. La señal real depende del equipo que se elija, de dónde se instale, de los muebles y de las redes vecinas; se confirma midiendo con la casa terminada." data-calc="Un modelo de interiores de varios muros (COST 231) a 5 GHz, con lo que atenúa cada muro, vidrio y revestimiento del plano (ITU-R P.2040) y una potencia supuesta del router y los puntos de acceso, sin medición en obra." hidden role="region" aria-label="Plano de red: fibra, rack, Cat6A y cobertura Wi-Fi">
   <div class="eh-head">
     <div>
       <h3>📶 Red / Wi-Fi</h3>
@@ -1679,7 +1688,7 @@
   </div>
 </aside>
 
-<aside id="aguaHud" data-aviso="Sanitaria: propuesta de trazado con diámetros, niveles y pendientes estimados. El agua, la cloaca y el pluvial los proyecta y ejecuta un sanitarista matriculado según las normas de la empresa de agua y del municipio, y la losa radiante, un instalador de calefacción." hidden role="region" aria-label="Plano sanitario: agua fría y caliente, cisterna, cloaca con sus caños de venteo y pluvial">
+<aside id="aguaHud" data-aviso="Sanitaria: propuesta de trazado con diámetros, niveles y pendientes estimados. El agua, la cloaca y el pluvial los proyecta y ejecuta un sanitarista matriculado según las normas de la empresa de agua y del municipio, y la losa radiante, un instalador de calefacción." data-calc="El recorrido de los caños sobre el plano, de la reserva a cada artefacto; la bomba, los diámetros y las pendientes se verifican con la Guía de Instalaciones Sanitarias 2023 (que actualiza las normas de OSN) y caudales supuestos de los artefactos, y la losa radiante con valores típicos de EN 1264." hidden role="region" aria-label="Plano sanitario: agua fría y caliente, cisterna, cloaca con sus caños de venteo y pluvial">
   <div class="eh-head">
     <div>
       <h3>💧 Instalación Sanitaria</h3>
@@ -1727,7 +1736,7 @@
   </div>
 </aside>
 
-<aside id="solarHud" data-aviso="Solar: la generación sale de datos de radiación de la zona y de supuestos de equipos, sombras y pérdidas, y un año real puede dar más o menos. La instalación la proyecta y ejecuta un instalador habilitado; inyectar a la red requiere el trámite y el medidor de la distribuidora." hidden role="region" aria-label="Sistema solar fotovoltaico: generación y consumo">
+<aside id="solarHud" data-aviso="Solar: la generación sale de datos de radiación de la zona y de supuestos de equipos, sombras y pérdidas, y un año real puede dar más o menos. La instalación la proyecta y ejecuta un instalador habilitado; inyectar a la red requiere el trámite y el medidor de la distribuidora." data-calc="La generación de cada mes sale de datos horarios de radiación de la zona (PVGIS) con la inclinación y la orientación del techo, sombras y pérdidas supuestas; el consumo, de un perfil de uso supuesto de la casa. Los números del año vienen de un modelo horario calculado aparte." hidden role="region" aria-label="Sistema solar fotovoltaico: generación y consumo">
   <div class="eh-head">
     <div>
       <h3>☀️ Energía Solar</h3>
@@ -1779,7 +1788,7 @@
   </div>
 </aside>
 
-<aside id="segHud" data-aviso="Seguridad: es una propuesta orientativa hecha sobre el plano, con equipos supuestos, y puede tener errores. No es un proyecto de seguridad: no reemplaza a un instalador de seguridad habilitado ni los requisitos de tu aseguradora, y ninguna ubicación garantiza detectar o evitar una intrusión o un incendio." hidden role="region" aria-label="Plano de seguridad: cámaras, alarma y detectores de humo">
+<aside id="segHud" data-aviso="Seguridad: es una propuesta orientativa hecha sobre el plano, con equipos supuestos, y puede tener errores. No es un proyecto de seguridad: no reemplaza a un instalador de seguridad habilitado ni los requisitos de tu aseguradora, y ninguna ubicación garantiza detectar o evitar una intrusión o un incendio." data-calc="Lo que ve cada cámara se traza contra los muros y las aberturas del plano, con un ángulo y un alcance supuestos y las distancias para reconocer una cara de IEC 62676-4; los detectores de humo siguen NFPA 72, y la batería y la grabación, consumos supuestos." hidden role="region" aria-label="Plano de seguridad: cámaras, alarma y detectores de humo">
   <div class="eh-head">
     <div>
       <h3>🛡️ Seguridad</h3>
@@ -1870,7 +1879,7 @@
   </div>
 </aside>
 
-<aside id="recsHud" data-aviso="Recomendaciones: son orientativas y salen de los mismos cálculos estimados de los otros paneles. Sirven para saber qué preguntar; cada punto lo tiene que confirmar un profesional matriculado antes de decidir, elegir equipos o construir." hidden role="region" aria-labelledby="recsTitle">
+<aside id="recsHud" data-aviso="Recomendaciones: son orientativas y salen de los mismos cálculos estimados de los otros paneles. Sirven para saber qué preguntar; cada punto lo tiene que confirmar un profesional matriculado antes de decidir, elegir equipos o construir." data-calc="Cada punto compara un número de los otros paneles (clima, eléctrico, sanitaria, red, solar, seguridad y puertas) con el límite de una norma o con un criterio propio de este visor, que se dice como tal." hidden role="region" aria-labelledby="recsTitle">
   <div class="eh-head">
     <div>
       <h3 id="recsTitle" tabindex="-1">💡 Recomendaciones</h3>
@@ -6324,6 +6333,9 @@ void main() {
   if (CASA.demo) {
     document.title = $('pageH1').textContent = 'Demo · Visor 3D de tu casa';
     for (const el of document.querySelectorAll('.demo-only')) el.hidden = false;
+    const PLANS = { btnRenders: 'Plus', btnFpQuick: 'Plus', btnTour: 'Plus', btnHvacSim: 'Premium', btnElecPlan: 'Premium', btnRedPlan: 'Premium',
+      btnAguaPlan: 'Premium', btnSolar: 'Premium', btnSegPlan: 'Premium', btnRecs: 'Premium', btnXr: 'Premium', xrHint: 'Premium' };
+    for (const [id, plan] of Object.entries(PLANS)) $(id).dataset.plan = plan;
   }
   const AVISO = {
     mini: 'Estimación orientativa · no reemplaza a profesionales matriculados',
@@ -6340,6 +6352,11 @@ void main() {
     d.innerHTML = '<summary><span></span> <u>ver más</u></summary>';
     d.querySelector('span').textContent = '⚠️ ' + AVISO.short;
     d.append(p(AVISO.full), ...(hud.dataset.aviso ? [p(hud.dataset.aviso)] : []));
+    if (hud.dataset.calc) {
+      const c = p(' ' + hud.dataset.calc);
+      c.prepend(Object.assign(document.createElement('b'), { textContent: 'Con qué se calcula:' }));
+      d.append(c);
+    }
     hud.firstElementChild.after(d);
   }
   $('avisoFull').textContent = AVISO.full;
@@ -6470,7 +6487,7 @@ void main() {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const dx = (H(x + 1, y - 1) + 2 * H(x + 1, y) + H(x + 1, y + 1)) - (H(x - 1, y - 1) + 2 * H(x - 1, y) + H(x - 1, y + 1));
       const dy = (H(x - 1, y + 1) + 2 * H(x, y + 1) + H(x + 1, y + 1)) - (H(x - 1, y - 1) + 2 * H(x, y - 1) + H(x + 1, y - 1));
-      let nx = -dx * strength, ny = dy * strength, nz = 1, l = Math.hypot(nx, ny, nz);
+      let nx = -dx * strength, ny = dy * strength, nz = 1, l = Math.sqrt(nx * nx + ny * ny + 1);
       const o = (y * w + x) * 4;
       dst[o] = (nx / l * 0.5 + 0.5) * 255; dst[o + 1] = (ny / l * 0.5 + 0.5) * 255; dst[o + 2] = (nz / l * 0.5 + 0.5) * 255; dst[o + 3] = 255;
     }
@@ -14435,6 +14452,7 @@ void main() {
     sun.shadow.camera.updateProjectionMatrix();
 
     if (real) {
+      if (!hdri.loading.day && (hq || CASA_QUALITY.tier !== 'low')) loadHdriEnv();
       if (isNight) {
         scene.background = skyNight; scene.fog = hazeNight;
         useEnv(null, envNight, solar);
@@ -15459,9 +15477,10 @@ void main() {
     new ResizeObserver(more).observe(dock);
     setTimeout(more, 0);
   }
-  for (const id of Object.values(LAYER_BTNS)) {
-    $(id).addEventListener('click', () => { if (matchMedia('(max-width: 720px)').matches) setPanelCollapsed(true); });
-  }
+  const foldOnPhone = () => { if (phoneMenu.matches) setPanelCollapsed(true); };
+  for (const b of [...Object.values(LAYER_BTNS), 'vPersp', 'vTop', 'vEye', 'reset', 'rmJump'].map($)) b.addEventListener('click', foldOnPhone);
+  for (const b of document.querySelectorAll('[data-vmode], [data-nav]')) b.addEventListener('click', foldOnPhone);
+  $('roomJump').addEventListener('change', foldOnPhone);
 
   let frontPanel = null;
   function raisePanel(el) {
@@ -15504,6 +15523,11 @@ void main() {
       e.preventDefault();
       e.stopPropagation();
     });
+    const dockBtn = $(LAYER_BTNS[el.id]), close = head.querySelector('[id$="Close"]');
+    if (dockBtn) {
+      close.addEventListener('click', () => dockBtn.focus());
+      el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close.click(); } });
+    }
     const fold = head.querySelector('.pn-min');
     if (fold) fold.addEventListener('click', () => {
       const min = el.classList.toggle('min');
@@ -21241,7 +21265,6 @@ void main() {
       });
 
       layer('Seguridad', () => {
-        if (!segPlan) return;
         const SG = segPlan.facts(), openSeg = id => () => segPlan.open(id), S = 'Seguridad';
         const from = SG.ext && SG.int ? ' ni desde afuera ni desde adentro' : SG.ext ? ' desde afuera' : ' desde adentro';
         const doors = SG.openings.filter(o => o.door && !o.cams.length), wins = SG.openings.filter(o => !o.door && !o.cams.length);
@@ -21337,8 +21360,7 @@ void main() {
       $('recsTitle').focus();
     }
     btn.addEventListener('click', () => setActive(!active));
-    $('recsClose').addEventListener('click', () => { setActive(false); btn.focus(); });
-    hud.addEventListener('keydown', e => { if (e.key === 'Escape') { setActive(false); btn.focus(); } });
+    $('recsClose').addEventListener('click', () => setActive(false));
     $('reset').addEventListener('click', () => setActive(false), true);
     let timer = 0;
     addEventListener('casa:seg-change', refresh);
@@ -21365,8 +21387,6 @@ void main() {
     window.__casaRecs = () => build().map(({ area, sev, text, why, todo }) => ({ area, sev, text, why, todo }));
     return api;
   })();
-  try { recsPanel.refresh(); }
-  catch (e) { console.warn('Recomendaciones: no se pudo calcular la lista', e); }
   var segPlan = (() => {
     const btn = $('btnSegPlan'), hud = $('segHud');
     const n1 = v => v.toFixed(1).replace('.', ','), n0 = v => String(Math.round(v));
@@ -22156,7 +22176,6 @@ void main() {
   backReady = true;
   syncBack();
   setTimeout(probeFps, 1500);
-  if (CASA_QUALITY.tier !== 'low') setTimeout(loadHdriEnv, 400);
   setTimeout(() => { if (!modeTransitionId) nextPaint().then(() => { if (!modeTransitionId) setLoadingUI(false); }); }, 80);
 
   if (location.hash && location.hash.startsWith('#snap=')) {
@@ -22690,9 +22709,9 @@ void main() {
     else $('btnTour').addEventListener('click', () => { if (!stopTour) tourMode([0, innerWidth < innerHeight ? 'vertical' : 'horizontal'], true); });
   }
   (function xrWalk() {
-    const btn = $('btnXr');
-    if (!navigator.xr || !navigator.xr.isSessionSupported) return;
-    navigator.xr.isSessionSupported('immersive-vr').then(ok => { btn.hidden = !ok; }).catch(() => {});
+    const btn = $('btnXr'), hint = $('xrHint');
+    if (!navigator.xr || !navigator.xr.isSessionSupported) { hint.hidden = false; return; }
+    navigator.xr.isSessionSupported('immersive-vr').then(ok => { btn.hidden = !ok; hint.hidden = ok; }).catch(() => { hint.hidden = false; });
 
     const R = 0.22, wp = world.position, bb = new THREE.Box3();
     let BLOCK = null;
@@ -22801,7 +22820,7 @@ void main() {
       camera.getWorldDirection(dir);
       room = -1;
       if (camera.position.y - floorAt(x, z) > 2.2 || !free(x, z)) {
-        room = ROOMS.indexOf('estar') - 1;
+        room = Math.max(ROOMS.indexOf('estar'), 0) - 1;
         nextRoom();
       } else place(x, z, dir);
       session.addEventListener('select', nextRoom);

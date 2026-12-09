@@ -767,6 +767,14 @@
     transition: background .15s, border-color .15s, transform .12s, box-shadow .15s;
   }
   #actionDock button:hover { background: rgb(255 255 255 / .18); transform: translateY(-1px); }
+  #actionDock :focus-visible { outline-color: #9fd6f2; outline-offset: -3px; }   /* light on the dark dock, inside: its sideways scroll clips outside */
+  /* Demo only (01-core.js sets data-plan): the plan of servicio.html that includes the button. On the dock, a tag on the
+     button's top edge (inside the dock's padding, which its sideways scroll does not clip): the dock keeps its width */
+  [data-plan]::after { content: attr(data-plan); padding: 0 5px; border-radius: 999px; font-size: 9px; font-weight: 700; line-height: 13px; letter-spacing: .02em; }
+  #actionDock [data-plan] { position: relative; }
+  #actionDock [data-plan]::after { position: absolute; top: -5px; right: 10px; background: #2b3a46; color: #dbe7ef; border: 1px solid rgb(255 255 255 / .28); }
+  :is(.hint, .st-lite)[data-plan]::after { margin-left: 6px; background: #e3eaef; color: #33434f; }
+  @media (max-width: 720px) { #actionDock [data-plan]::after { top: -1px; } }
   #actionDock #btnRenders { background: linear-gradient(135deg, #27536e, #1d3e53); border-color: rgb(125 190 225 / .35); }
   #actionDock #btnRenders:hover { background: linear-gradient(135deg, #2f6586, #234d68); }
   #actionDock #btnHvacSim { background: rgb(255 255 255 / .09); color: #eef5fa; border-color: rgb(255 255 255 / .13); }
