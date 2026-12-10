@@ -162,7 +162,7 @@ Desde PowerShell en la carpeta del repo. Una vez: `pip install -r requirements.t
   python -I tools/check.py --only plan,hvac     # algunas
   python -I tools/check.py --update             # regenerar referencias y tools/ref/summary.json tras un cambio intencional
   ```
-- **Video promocional** (graba `demo.html#tour`; salida en `tools\out\video\`, y el video de la página en `promo\tour.mp4` con su portada `promo\tour-poster.webp`):
+- **Video promocional** (graba `demo.html#tour`; salida en `tools\out\video\`, y el video de la página en `promo\tour.mp4` con su portada `promo\tour-poster.webp`; con la variable `CASA3D_VIDEOS` apuntando a una carpeta, los `-redes.mp4` y sus portadas se copian además ahí):
   ```powershell
   python -I tools/tour.py                                   # horizontal y vertical: master, -redes (< 16 MB), -web y portadas
   python -I tools/tour.py --format feed                     # 4:5 (1080×1350) para el feed de Instagram y Facebook

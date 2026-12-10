@@ -47,4 +47,5 @@ Video promocional: `python -I tools/tour.py` graba el recorrido automático de `
 - `--solo-redes` rehace las copias y portadas desde los masters ya grabados, sin volver a grabar.
 - `--audio pista.mp3` agrega música (se repite si es corta, con fundido de entrada y salida) y `--voz locucion.mp3` la locución; con las dos, la música baja sola debajo de la voz. El audio va en las copias redes y web. Guardá la licencia de cada pista junto al archivo.
 - Otras opciones: `--fps 30`, `--page <ruta>` (por defecto el `demo.html` del sitio), `--version short|long`, `--out <carpeta>` (no toca `promo/`).
+- Con la variable `CASA3D_VIDEOS=<carpeta>`, lo que se publica en redes (cada `tour-<formato>-redes.mp4` y sus 3 portadas) se copia además a esa carpeta al terminar cada formato; masters, `.srt` y `-web` quedan solo en `tools/out/video/`. Con `--out` no se copia.
 - Abierto en el navegador, `demo.html#tour` (o `#tour=vertical`, `#tour=feed`) se reproduce solo para grabarlo con OBS; textos, tiempos y fotos están en `TOUR`, al principio de `tools/src/js/35-tour.js`, y el guion en `tools/video-guion.md`.

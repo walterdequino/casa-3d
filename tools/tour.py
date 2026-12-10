@@ -17,6 +17,8 @@ Salida en tools/out/video/ (o --out), siempre las tres versiones de cada formato
                               portada promo/tour-poster.webp, que es lo que muestra servicio.html
   tour-<formato>-portada-N.jpg  3 cuadros clave con su texto en pantalla, para usar de portada (horizontal 1280×720,
                               vertical 1080×1920, feed 1080×1350)
+Con la variable CASA3D_VIDEOS=<carpeta>, lo que se publica (cada -redes.mp4 y sus portadas) se copia además a esa carpeta
+(no con --out).
 --audio mezcla una pista de música (se repite si es más corta, con fundido de entrada y salida) y --voz una locución; con
 las dos, la música baja sola debajo de la voz. El audio va en las copias redes y web; el master queda mudo. Guardá la
 licencia de cada pista junto al archivo.
@@ -35,6 +37,7 @@ import renders                                   # noqa: E402  smaller copies of
 
 OUT = os.path.join(TOOLS, "out", "video")
 PROMO = renders.PROMO                            # promo/ of the demo site (renders.SITE)
+VIDEOS = os.environ.get("CASA3D_VIDEOS")         # optional folder that also gets what is posted: -redes copies and covers
 SIZES = {"horizontal": (1920, 1080), "vertical": (1080, 1920), "feed": (1080, 1350)}
 GPU = ("--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio")   # check.py pins SwiftShader for pixel-stable references
 # Copies re-encoded from the master: suffix -> format -> (size, CRF, max video bitrate kbit/s, audio kbit/s, size target MB)
@@ -155,6 +158,14 @@ def still(ffmpeg, src, t, dst, width=None):
          *(["-vf", "scale=%d:-2:flags=lanczos" % width] if width else []), dst], dst)
 
 
+def share(fmt):
+    """Copies what is posted (the -redes video and the covers of one format) from OUT to VIDEOS."""
+    os.makedirs(VIDEOS, exist_ok=True)
+    for f in ["tour-%s-redes.mp4" % fmt] + ["tour-%s-portada-%d.jpg" % (fmt, n) for n in range(1, len(COVERS) + 1)]:
+        shutil.copyfile(os.path.join(OUT, f), os.path.join(VIDEOS, f))
+    print("%s: tour-%s-redes.mp4 y portadas copiados a %s" % (fmt, fmt, VIDEOS))
+
+
 def copies(ffmpeg, fmt, music, voice, promo):
     """Everything derived from one master: social and web copies, cover frames and, for PAGE_FORMAT, the page's video."""
     ok = [copy(ffmpeg, fmt, kind, music, voice) for kind in COPIES]
@@ -162,6 +173,8 @@ def copies(ffmpeg, fmt, music, voice, promo):
     for n, i in enumerate(COVERS, 1):
         still(ffmpeg, master, sum(spans[i]) / 2, os.path.join(OUT, "tour-%s-portada-%d.jpg" % (fmt, n)), COVER_WIDTH.get(fmt))
     print("%s: %d portadas tour-%s-portada-N.jpg" % (fmt, len(COVERS), fmt))
+    if promo and VIDEOS:
+        share(fmt)
     if promo and fmt == PAGE_FORMAT:
         from PIL import Image
         shutil.copyfile(os.path.join(OUT, "tour-%s-web.mp4" % fmt), os.path.join(PROMO, "tour.mp4"))
@@ -209,7 +222,7 @@ def main():
     ap.add_argument("--audio", help="pista de música para las copias redes y web (mp3, wav, m4a...)")
     ap.add_argument("--voz", help="locución para las copias redes y web; con --audio, la música baja debajo de la voz")
     only.add_argument("--promo", action="store_true", help="no graba: captura %s de --page en promo/ (o en --out)" % ", ".join(STILLS))
-    ap.add_argument("--out", help="carpeta de salida (por defecto tools/out/video; con otra no se toca promo/)")
+    ap.add_argument("--out", help="carpeta de salida (por defecto tools/out/video; con otra no se toca promo/ ni CASA3D_VIDEOS)")
     a = ap.parse_args()
     global OUT
     promo, OUT = not a.out, os.path.abspath(a.out) if a.out else OUT
