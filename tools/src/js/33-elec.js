@@ -1162,24 +1162,31 @@
         row('Llaves y tableros (no son bocas)', '', pts.filter(p => NOT_BOCA.has(p.cat)).length);
       }
     });
-    // The splits can hang somewhere else (32-hvac.js, "Editar ubicaciones"): their feeds C12a-d follow them. A split in the
-    // project's place keeps the texts typed above.
+    // The splits can hang somewhere else or have another size (32-hvac.js): their feeds C12a-d and the demand follow them. A
+    // split as in the project keeps the texts typed above.
     const SPLIT_OF = { C12a: 'estar', C12b: 'dormitorio', C12c: 'oficina1', C12d: 'oficina2' };
-    const feeds = ELEC_POINTS.filter(p => p.cat === 'ac'), feedNames = Object.fromEntries(CIRCUITS.map(c => [c.id, c.name]));
+    const feeds = ELEC_POINTS.filter(p => p.cat === 'ac'), feedNames = Object.fromEntries(CIRCUITS.map(c => [c.id, c.name])), feedVa = Object.fromEntries(CIRCUITS.map(c => [c.id, c.va]));
+    const inFg = (t, u) => t.replace(/\d{4} fg/, `${u.fg} fg`);
     let splitsAt = '[]';
     function moveSplits() {
-      const moved = hvacSim.units().filter(u => u.moved), key = JSON.stringify(moved), of = circ => moved.find(u => u.id === SPLIT_OF[circ]);
+      const changed = hvacSim.units().filter(u => u.moved || u.resized), key = JSON.stringify(changed), of = circ => changed.find(u => u.id === SPLIT_OF[circ]);
       if (key === splitsAt) return;
       splitsAt = key;
-      for (const c of CIRCUITS) if (SPLIT_OF[c.id]) c.name = of(c.id) ? `Split ${of(c.id).fg} fg en ${of(c.id).label}` : feedNames[c.id];
+      for (const c of CIRCUITS) if (SPLIT_OF[c.id]) {
+        const u = of(c.id);
+        c.va = u ? splitVa(u.fg) : feedVa[c.id];
+        c.name = !u ? feedNames[c.id] : u.moved ? `Split ${u.fg} fg en ${u.label}` : inFg(feedNames[c.id], u);
+      }
       plan.setPoints(ELEC_POINTS.map(p => {
         if (p.cat !== 'ac') return p;
         const f = feeds.find(q => q.id === p.id), u = of(p.circ);
         if (!u) return f;
+        const sized = u.resized ? ` · tamaño elegido en «Aires AC»: ≈ ${a1(splitVa(u.fg) / 220)} A a plena carga, el cable y la térmica los confirma el instalador` : '';
+        if (!u.moved) return { ...f, title: inFg(f.title, u), spec: f.spec + sized, use: inFg(f.use, u) };
         const [nx, nz] = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }[u.face], room = PLAN_ROOM_NAMES[u.room];
         return { ...f, room: u.room, x: u.x + nx * 0.03, z: u.z + nz * 0.03, face: u.face, dx: nx * 0.30, dz: nz * 0.30,
           title: `Circuito Split Inverter ${u.fg} fg (${room})`,
-          spec: `${f.spec.split(' · ').slice(0, 3).join(' · ')} · lugar elegido con «Editar ubicaciones»`,
+          spec: `${f.spec.split(' · ').slice(0, 3).join(' · ')} · lugar elegido con «Editar ubicaciones»${sized}`,
           use: `Alimentación del split de ${u.fg} fg (+${num(u.y0)}..${num(u.y0 + u.h)} m · condensadora en azotea). Al cambiar de lugar cambia el largo del cable: la caída de tensión la verifica el instalador.` };
       }));
       update(plan.entries);

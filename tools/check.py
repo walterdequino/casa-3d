@@ -83,7 +83,9 @@ class Browser:
         self.prof = tempfile.mkdtemp(prefix="casa3d-check-")
         self.proc = subprocess.Popen([exe, "--headless=new", "--hide-scrollbars", "--enable-unsafe-swiftshader", *flags,
                                       "--no-first-run", "--disable-extensions", "--remote-debugging-port=0", "--user-data-dir=" + self.prof,
-                                      "--window-size=%d,%d" % (w, h), "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                      "--window-size=%d,%d" % (w, h), "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                     # software WebGL takes every core: the rest of the PC goes first
+                                     creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
         try:
             port_file = os.path.join(self.prof, "DevToolsActivePort")
             for _ in range(100):

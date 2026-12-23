@@ -270,6 +270,20 @@
     if (push && dr.cb && dr.cb.checked !== open) { dr.cb.checked = open; dr.cb.dispatchEvent(new Event('change', { bubbles: true })); }
     moveDoors(jump);
   }
+  // «Guardar» (34b): each door as it is, in the order of houseDoors, and back (checked: a save can bring anything)
+  const doorState = () => houseDoors.map(d => (d.kind === 'slide' ? [d.open, d.mover] : [d.open, d.cfg.hingeEnd, d.cfg.side]));
+  function useDoors(list) {
+    if (!Array.isArray(list) || list.length !== houseDoors.length) return;
+    houseDoors.forEach((d, i) => {
+      const [open, a, side] = Array.isArray(list[i]) ? list[i] : [];
+      if (typeof open !== 'boolean') return;
+      d.open = open;
+      if (d.kind === 'slide') { if (a === 0 || a === 1) d.mover = a; } else if (typeof a === 'boolean' && Math.abs(side) === 1) Object.assign(d.cfg, { hingeEnd: a, side });
+    });
+    for (const d of houseDoors) d.clashes = null;
+    for (const d of houseDoors) if (d.kind !== 'slide') { d.maxAngle = 90; if (d.open) doorClashes(d); }
+    moveDoors(true);
+  }
   function toggleDoor(dr) {
     setDoorOpen(dr, !dr.open);
     if (dr.open && !$('real').checked) notice('Las hojas de las puertas se ven en modo 3D.', 'Pasar a 3D', () => transitionVisualMode(true, false));

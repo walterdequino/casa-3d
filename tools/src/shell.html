@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Self-contained viewer; only the render gallery (renders/) and the PBR textures/HDRIs (textures/) load same-origin files. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'">
+<!-- Self-contained viewer; only the render gallery (renders/) and the PBR textures/HDRIs (textures/) load same-origin files, and
+     «Guardar» (01a-nube.js) talks to docs.google.com. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: 'self'; connect-src 'self' https://docs.google.com; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <!-- Page config, read by 01-core.js. tools/demo.py flips it for the public demo: casa-id suffixes every localStorage key,
@@ -12,6 +13,8 @@
 <meta name="casa-id" content="casa">
 <meta name="casa-demo" content="0">
 <meta name="casa-start" content="plan">
+<!-- casa-nube: where «Guardar» keeps the configuration, "<form> <field> <sheet> <tab gid>"; empty: only in each browser. Every house has its own. -->
+<meta name="casa-nube" content="1FAIpQLScDsKG5yT_7g5GoS4ZUYA7GlF-bqMh0cqOcWpHIXBlKLvxqzw 1426194915 1eVzZBuXD_Xwo8Gi-GGTL0vjCHiwQw83t0taUNGXWlyU 17040050">
 <link rel="icon" href="data:,">
 <title>Casa 3D</title>
 <style>
@@ -77,6 +80,12 @@
     <select id="roomJump" aria-label="Ir adentro de un ambiente">
       <option value="">📍 Ir adentro de un ambiente…</option>
     </select>
+  </div>
+
+  <div class="st-save" id="saveBar" role="group" aria-label="Configuración guardada">
+    <button id="btnSave" type="button" title="Guarda equipos, frigorías, terminaciones, luces, puertas y capas. La cámara no">💾 Guardar</button>
+    <button id="btnOriginal" type="button" title="Vuelve todo a los valores del proyecto">↺ Restaurar original</button>
+    <p id="saveInfo" hidden><span id="saveTxt"></span> · <button id="btnOpenSaved" type="button">Volver a lo guardado</button></p>
   </div>
 
   <div class="st-tabs" role="tablist" aria-label="Secciones de control">
@@ -881,10 +890,10 @@
 
 <script id="plan" type="application/json">__PLAN_JSON__</script>
 <!-- A script error while starting must not leave the start-up card spinning for ever over a viewer that will not come -->
-<script>addEventListener('error', () => { const o = document.querySelector('#loadingOverlay.boot'); if (o) o.hidden = true; });</script>
+<script>for (const e of ['error', 'unhandledrejection']) addEventListener(e, () => { const o = document.querySelector('#loadingOverlay.boot'); if (o) o.hidden = true; });</script>
 <script>/*__THREE__*/</script>
 <script>
-(() => {
+(async () => {
   'use strict';
 /*__APP__*/
 })();

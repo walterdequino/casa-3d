@@ -307,7 +307,10 @@
     addEventListener('casa:seg-change', again);
     // #pared=<ambiente>:<lado>, the address of a printed code or of a message to a trade
     const link = /^#pared=(\w+)(?::(north|south|east|west))?$/.exec(location.hash);
-    if (link && ROOM_BOUNDS.some(r => r.key === link[1])) addEventListener('load', () => setTimeout(() => open(link[1], link[2]), 300));
+    if (link && ROOM_BOUNDS.some(r => r.key === link[1])) {
+      const go = () => setTimeout(() => open(link[1], link[2]), 300);
+      if (document.readyState === 'complete') go(); else addEventListener('load', go);      // it may have waited for what was saved (01a)
+    }
     const checks = () => [...$('wpRoom').options].flatMap(o => Object.keys(SIDES).flatMap(k => {
       const w = wallOf(o.value, k);
       return read(w).items.filter(i => i.warn && !i.other).map(i => ({ ...i, room: o.value, roomName: w.room.name, side: k, sideName: SIDES[k].name }));

@@ -96,7 +96,7 @@
 
     // ---- 1b. Where each split hangs ----
     // The project's place (the entries above) or the wall the owner dragged it to, kept as layout 'ac' (01b-layout.js):
-    // { <unit id>: { x, z, face } }, only the moved ones. Everything that depends on the place is in the unit's own fields
+    // { <unit id>: { x, z, face, fg } }: the place only of the moved ones, fg only of those with another size. Everything that depends on the place is in the unit's own fields
     // (PLACE), so the solver, the jets and the panel ask for nothing else. u.spot: the wall spot of a moved unit, or null.
     const OPEN_PLAN = ['estar', 'comedor', 'cocina'];          // one space for a split: its jet crosses the three
     const servedBy = u => (OPEN_PLAN.includes(u.roomKey) ? OPEN_PLAN : [u.roomKey]);
@@ -104,7 +104,18 @@
     const faceOf = u => { const [nx, nz] = u.dir || [1, 0]; return nx ? (nx > 0 ? 'east' : 'west') : (nz > 0 ? 'south' : 'north'); };
     const PLACE = ['label', 'roomKey', 'x', 'z', 'dx', 'dz', 'dir', 'reach', 'maxThrow', 'xMin', 'xMax', 'zMin', 'zMax'];
     const HOME = AC_UNITS.map(u => ({ ...u }));
-    const goHome = (u, i) => { for (const k of PLACE) u[k] = HOME[i][k]; u.spot = null; };
+    // Capacity: the project's, or the size picked on the unit's card. Airflow and throw follow it on the line through the
+    // project's two sizes (3500 fg: 650 m³/h and 4,8 m; 6000 fg: 1100 m³/h and 8,5 m): ESTIMATE, not a maker's data.
+    // ponytail: the drawn body keeps the project's measurements whatever the size; scale it once a real model is chosen.
+    const FG_SIZES = [2250, 3000, 3500, 4500, 5500, 6000, 7500, 9000];
+    const reachOf = fg => Math.max(4, 4.8 + (fg - 3500) * 0.00148);
+    const homeFg = u => HOME[AC_UNITS.indexOf(u)].fg, resized = u => u.fg !== homeFg(u);
+    function setSize(u, i, fg) {
+      u.fg = fg;
+      u.cmh = 650 + (fg - 3500) * 0.18;
+      u.reach = u.spot || fg !== HOME[i].fg ? reachOf(fg) : HOME[i].reach;
+    }
+    const goHome = (u, i) => { for (const k of PLACE) u[k] = HOME[i][k]; u.spot = null; setSize(u, i, u.fg); };
     AC_UNITS.forEach(goHome);
     const airBox = u => {                          // the space its air moves in: the room, or the whole open plan
       const r = servedBy(u).map(k => ROOM_MAP[k]);
@@ -117,7 +128,7 @@
       u.dx = u.x + nx * out; u.dz = u.z + nz * out;
       u.xMin = q.x0 + 0.12; u.xMax = q.x1 - 0.12; u.zMin = q.z0 + 0.12; u.zMax = q.z1 - 0.12;
       u.maxThrow = nx ? (nx > 0 ? u.xMax - u.dx : u.dx - u.xMin) : (nz > 0 ? u.zMax - u.dz : u.dz - u.zMin);
-      u.reach = u.fg > 5000 ? 8.5 : 4.8;           // the longest throw given above to a unit of that size
+      u.reach = reachOf(u.fg);
     }
 
     // ---- 2. Simulation State ----
@@ -762,7 +773,7 @@
       const flHour = rad ? Object.assign(flo(RAD_BUILD[state.rad.ins ? 'ins' : 'bare'].k), { mean: flMean.tf, off: !state.floorOn }) : null;
       const Tr = balance(Text, Tsa, gain, Tmass, onUnits, flHour);
       // For designCool(): sensible load of each running unit against its capacity, and the rooms a unit's air reaches
-      state.unitLoad = onUnits.map(un => ({ id: un.u.id, room: un.u.roomKey, label: un.u.label, fg: un.u.fg, q: Math.abs(un.Q), cap: un.capW }));
+      state.unitLoad = onUnits.map(un => ({ id: un.u.id, room: un.u.roomKey, label: un.u.label, fg: un.u.fg, q: Math.abs(un.Q), cap: un.capW, kw: unitKw(un) }));
       state.acShare = INT_ROOMS.map((rm, r) => units.reduce((s, un) => s + un.share[r], 0));
 
       // 5c') Radiant floor results: emission per room, loss to the ground below the pipes, boiler output (a loop draws on
@@ -1321,9 +1332,18 @@
 
       const meta = document.createElement('span');
       meta.className = 'hv-unit-meta';
-      const fg = document.createElement('span');
+      const fg = document.createElement('select');   // the size: the project's first, then the other commercial ones
       fg.className = 'hv-fg';
-      fg.textContent = `${u.fg} fg`;
+      fg.title = `Frigorías de ${u.label}`;
+      fg.setAttribute('aria-label', fg.title);
+      for (const [name, sizes] of [['Proyecto', [u.fg]], ['Probar otro tamaño', FG_SIZES.filter(v => v !== u.fg)]]) {
+        const group = document.createElement('optgroup');
+        group.label = name;
+        group.append(...sizes.map(v => new Option(`${v} fg`, v)));
+        fg.appendChild(group);
+      }
+      fg.value = u.fg;
+      fg.addEventListener('change', () => { setSize(u, uIdx, +fg.value); saveUnits(); });
       const pill = document.createElement('span');
       pill.className = 'hv-pill';
       pill.textContent = '23,0°';
@@ -1338,7 +1358,6 @@
         syncRenderBtn();
         jumpToRoom(u.roomKey);
       });
-      meta.appendChild(fg);
       meta.appendChild(pill);
       meta.appendChild(focusBtn);
       top.appendChild(lbl);
@@ -1403,16 +1422,21 @@
       ctrl.appendChild(stepper);
       ctrl.appendChild(fanBox);
       ctrl.appendChild(vaneBtn);
+      ctrl.appendChild(fg);
 
       const where = document.createElement('div');  // a moved unit: its wall and what is wrong with the place (7c)
       where.className = 'hv-where';
       where.hidden = true;
+      const cmp = document.createElement('div');    // a split with another size: what changes against the project's (sizeNote)
+      cmp.className = 'hv-where hv-cmp';
+      cmp.hidden = true;
 
       card.appendChild(top);
+      card.appendChild(cmp);
       card.appendChild(where);
       card.appendChild(ctrl);
       unitHost.appendChild(card);
-      unitEls[u.id] = { row: card, cb, pill, tVal, fanBtns, vaneBtn, nameTxt, focusBtn, where };
+      unitEls[u.id] = { row: card, cb, pill, tVal, fanBtns, vaneBtn, nameTxt, focusBtn, where, fg, cmp };
     });
 
     function fmtT(v) { return v.toFixed(1).replace('.', ',') + ' °C'; }
@@ -1510,6 +1534,7 @@
       'Quincho: techo con el mismo U que la casa, muros y ganancias desde Comedor y Baño de Servicio estimados sobre el plano, viento de 1,5 m/s con el lado abierto: supuestos.',
       'Splits: COP 3,3 en frío y 3,7 en calor a plena carga, mejor a carga parcial: estimación, no la etiqueta IRAM 62406 del equipo real. La capacidad en calor no descuenta el frío exterior ni el descongelamiento.',
       'Lugar de los splits («✋ Editar ubicaciones»): la capacidad se cuenta en el ambiente donde está cada uno. Los avisos comparan con manuales de fabricantes (Midea Split 8000: 12 cm libres a cada lado, 15 cm arriba y 2,3 m al piso; Daikin FTXG: 5 y 3 cm); 1 m libre delante, chorro hacia la cama y 1,5 m a los asientos: criterio de este visor. Con el cielorraso a 2,60 m los 15 cm y los 2,3 m no entran juntos: confirmar con el manual del equipo elegido.',
+      'Frigorías de cada split (la lista de su tarjeta): la comparación resuelve el mismo momento dos veces, con los tamaños del proyecto y con los elegidos, sin cambiar nada más. Caudal y alcance del chorro según el tamaño: estimación entre los dos equipos del proyecto. Menos del 30 % de carga como «le sobra capacidad»: criterio de este visor.',
       'Energía/día: la del día de diseño con los equipos como están ahora (casa, sin la zona quincho). Es un techo de referencia, no el consumo de un día real.',
       'Mapa de piso: la temperatura de cada ambiente sale del balance; las manchas (sol en el piso, anafe, PCs, vidrios, chorro del split) son detalle ilustrativo, no un cálculo celda por celda.',
     ].map(t => `<li>${t}</li>`).join('');
@@ -1669,6 +1694,21 @@
       }
     }
 
+    // A split with another size against the project's one, all the rest as it is now (state.base, solved by recompute)
+    function sizeNote(u) {
+      if (!resized(u)) return '';
+      const mine = l => l.id === u.id, now = (state.unitLoad || []).find(mine), was = state.base && state.base.load.find(mine), head = `El proyecto prevé ${homeFg(u)} fg`;
+      if (!unitOn(u) || !now || !was) return `${head} · equipo apagado: prendelo para comparar`;
+      const diff = (v, dec) => { const t = Math.abs(v).toFixed(dec).replace('.', ','); return +t.replace(',', '.') ? (v > 0 ? '+' : '−') + t : 'igual'; };
+      const pct = l => Math.round(100 * l.q / l.cap), t = state.roomTemps, off = t[u.roomKey] - u.targetTemp, cool = state.mode === 'cool';
+      const out = [`${head}. Con ${u.fg} fg:`,
+        `🌡 ${servedBy(u).map(k => `${SHORT_NAME[k]} ${fmtT(t[k])} (${diff(t[k] - state.base.temps[k], 1)})`).join(' · ')}`,
+        `⚡ ${now.kw.toFixed(2).replace('.', ',')} kW (${diff(now.kw - was.kw, 2)}) · trabaja al ${pct(now)} % (antes ${pct(was)} %)`];
+      if (pct(now) >= 98 && (cool ? off : -off) > 0.3) out.push(`⚠ Al máximo y no llega a los ${u.targetTemp.toFixed(1).replace('.0', '').replace('.', ',')} °C pedidos`);
+      else if (u.fg > homeFg(u) && pct(now) < 30) out.push(`⚠ A esta hora le sobra capacidad: corta y arranca seguido${cool ? ', y seca menos el aire' : ''}`);
+      return out.join('\n');
+    }
+
     function syncHudUI() {
       const cool = state.mode === 'cool';
       hud.classList.toggle('heat-mode', !cool);
@@ -1706,6 +1746,8 @@
           fb.classList.toggle('on', fk === u.fan);
         }
         el.vaneBtn.textContent = VANE_LABELS[u.vane] || '↕ Auto';
+        el.cmp.textContent = sizeNote(u);
+        el.cmp.hidden = !el.cmp.textContent;
       }
       $('hvacActiveCnt').textContent = `${onCnt} / ${AC_UNITS.length} ON`;
       $('hvacUnitsTitle').textContent = radRunning() ? 'Splits de apoyo (opcional)' : 'Control Individual · 4 Splits';
@@ -1738,8 +1780,20 @@
       updateDiagnostics();
     }
 
+    // With another size on some split, this same moment is solved first with the project's sizes: what sizeNote compares with
+    function solveBase() {
+      state.base = null;
+      if (!AC_UNITS.some(resized)) return;
+      const keep = AC_UNITS.map(u => u.fg);
+      AC_UNITS.forEach((u, i) => setSize(u, i, HOME[i].fg));
+      solveThermalField();
+      state.base = { temps: { ...state.roomTemps }, load: state.unitLoad };
+      AC_UNITS.forEach((u, i) => setSize(u, i, keep[i]));
+    }
+
     function recompute() {
       stillDirty = true;
+      solveBase();
       solveThermalField();
       paintHeatmap(0);
       syncHudUI();
@@ -1936,10 +1990,16 @@
       };
     }
 
-    // Everything that shows where the splits are, from AC_UNITS as they are now
+    // A text of the project with the size picked in place of its own
+    const inFg = (t, u) => t.replace(/(\d{4}–)?\d{4}(?= (fg|frigorías))/, u.fg);
+    const sizedCard = (info, u) => ({ name: inFg(info.name, u), notes: [inFg(info.notes[0], u),
+      `Tamaño elegido en el visor: ${u.fg} fg (el proyecto prevé ${homeFg(u)} fg). El dibujo conserva las medidas del equipo del proyecto`,
+      ...info.notes.slice(1).filter(t => !/\d{4} fg/.test(t))] });
+
+    // Everything that shows where the splits are and their size, from AC_UNITS as they are now
     const roofCard = roofFixtures.children.map(o => o.userData.info).find(i => i && /^Cerramiento Técnico de Azotea/.test(i.name)), roofTxt = roofCard && roofCard.notes[0];
     function showPlaces() {
-      const byRoom = Object.fromEntries(HOME.map(h => [h.roomKey, h.label])), moved = AC_UNITS.some(u => u.spot);
+      const byRoom = Object.fromEntries(HOME.map(h => [h.roomKey, h.label])), changed = AC_UNITS.some(u => u.spot || resized(u));
       for (const u of AC_UNITS) {
         const mates = AC_UNITS.filter(o => o.roomKey === u.roomKey);
         u.label = (byRoom[u.roomKey] || roomName(u.roomKey)) + (mates.length > 1 ? ` · ${mates.indexOf(u) + 1}` : '');
@@ -1949,8 +2009,12 @@
         put(u.x, u.z, faceOf(u));
         itemCentre.delete(g);
         Object.assign(info, u.spot ? movedCard(u, i, home) : { name: home.name, cat: home.cat, notes: home.notes });
+        if (resized(u)) Object.assign(info, sizedCard(info, u));
         rebuildUnitRibbon(i);
         el.nameTxt.data = u.label;
+        el.fg.value = u.fg;
+        el.fg.title = `Frigorías de ${u.label}`;
+        el.fg.setAttribute('aria-label', el.fg.title);
         el.focusBtn.title = `Ir a ${u.label}`;
         if (el.focusBtn.hasAttribute('aria-label')) el.focusBtn.setAttribute('aria-label', el.focusBtn.title);
         el.where.hidden = !u.spot;
@@ -1959,10 +2023,10 @@
       // The rooms' own cards and the roof enclosure's name the splits too
       for (const rm of INT_ROOMS) {
         const own = AC_UNITS.find(u => u.id === rm.key), here = AC_UNITS.filter(u => u.spot && u.roomKey === rm.key);
-        roomPickMeshes[rm.key].userData.info.notes[2] = [own && own.spot ? rm.extra.replace(/( [+·] )?Split Inverter[^+·]* frigorías[^+·]*/, ' ').trim().replace(/^[+·] /, '') : rm.extra,
+        roomPickMeshes[rm.key].userData.info.notes[2] = [own && own.spot ? rm.extra.replace(/( [+·] )?Split Inverter[^+·]* frigorías[^+·]*/, ' ').trim().replace(/^[+·] /, '') : own && resized(own) ? inFg(rm.extra, own) : rm.extra,
           ...here.map(u => `Split de ${u.fg} frigorías movido al muro ${WALL[u.spot.face]}`)].join(' · ');
       }
-      if (roofCard) roofCard.notes[0] = moved ? `Aloja en azotea las unidades exteriores Inverter (Splits: ${AC_UNITS.map(u => `${u.label} ${u.fg} fg`).join(', ')})` : roofTxt;
+      if (roofCard) roofCard.notes[0] = changed ? `Aloja en azotea las unidades exteriores Inverter (Splits: ${AC_UNITS.map(u => `${u.label} ${u.fg} fg`).join(', ')})` : roofTxt;
       if (selTarget && (selTarget.userData.ac || selTarget.userData.isRoom)) showInspector(selTarget, selTarget.userData.info, true);
       renderer.shadowMap.needsUpdate = true;
     }
@@ -1973,8 +2037,9 @@
       const saved = layout.get('ac') || {};
       things = null;
       AC_UNITS.forEach((u, i) => {
-        goHome(u, i);
         const p = saved[u.id];
+        u.fg = p && FG_SIZES.includes(p.fg) ? p.fg : HOME[i].fg;
+        goHome(u, i);
         if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z) || !Object.hasOwn(NORMAL, p.face)) return;
         let at = null, bd = 0.1;
         for (const s of placeTool.wallSpots(u.y0 + u.h / 2, [u.w, u.h, u.d])) {
@@ -1992,6 +2057,13 @@
       if (state.preset === 'day' || state.preset === 'night') applyPreset(state.preset);   // which ones are on depends on the room
       else if (state.active) recompute();
       else render();
+    }
+    function saveUnits() {
+      const keep = AC_UNITS.filter(u => u.spot || resized(u)).map(u => [u.id, {
+        ...(u.spot && { x: +u.spot.x.toFixed(3), z: +u.spot.z.toFixed(3), face: u.spot.face }), ...(resized(u) && { fg: u.fg }) }]);
+      placed = false;
+      layout.set('ac', keep.length ? Object.fromEntries(keep) : null);
+      if (!placed) placeUnits();                   // left as it was: nothing to save
     }
     document.addEventListener('casa:layout', e => { if (!e.detail.key || e.detail.key === 'ac') placeUnits(); });
     if (layout.get('ac')) placeUnits();
@@ -2015,10 +2087,7 @@
           if (back) goHome(u, i); else hang(u, { x: spot.x, z: spot.z, face: spot.face, room: spot.room });
           bodies[id].put(u.x, u.z, faceOf(u));
           if (!final) return;
-          const keep = AC_UNITS.filter(o => o.spot).map(o => [o.id, { x: +o.spot.x.toFixed(3), z: +o.spot.z.toFixed(3), face: o.spot.face }]);
-          placed = false;
-          layout.set('ac', keep.length ? Object.fromEntries(keep) : null);
-          if (!placed) placeUnits();               // dropped where it was: nothing to save
+          saveUnits();
           tell(u);
         },
         onSelect(id) { const u = AC_UNITS.find(o => o.id === id); if (u) tell(u); },
@@ -2252,9 +2321,33 @@
         envelope: { uWall: U_WALL, uRoofSummer: U_ROOF.cool, uRoofWinter: U_ROOF.heat, alphaRoof: ALPHA_ROOF,
           wallASummer: 0.50, roofCSummer: 0.76, roofCSummerDark: 0.61, wallBWinter: 0.81, roofCWinter: 1.00 } };
     };
+    // «Guardar» (34b): what the panel has besides places and sizes, and back (checked: a save can bring anything)
+    const SHOWS = [['showMap', 'hvacShowMap'], ['showFlow', 'hvacShowFlow'], ['showBadges', 'hvacShowBadges']];
+    const settings = () => ({ mode: state.mode, set: state.setpoint, preset: state.preset, floorOn: state.floorOn, rad: { ...state.rad }, show: SHOWS.map(([k]) => state[k]),
+      units: Object.fromEntries(AC_UNITS.map(u => [u.id, [u.on, u.targetTemp, u.fan, u.vane]])), doors: DOORS.map(d => d.open) });
+    function useSettings(s) {
+      if (!s || typeof s !== 'object') return;
+      const bool = v => typeof v === 'boolean', deg = v => Number.isFinite(v) && v >= 17 && v <= 28;
+      if (['cool', 'heat'].includes(s.mode) && s.mode !== state.mode) setMode(s.mode);      // first: it brings that season's own values
+      if (deg(s.set)) state.setpoint = s.set;
+      if (['', 'all', 'day', 'night', 'eco', 'off'].includes(s.preset)) state.preset = s.preset;
+      if (bool(s.floorOn)) state.floorOn = s.floorOn;
+      for (const k of Object.keys(state.rad)) if (s.rad && bool(s.rad[k])) state.rad[k] = s.rad[k];
+      SHOWS.forEach(([k, id], i) => { if (Array.isArray(s.show) && bool(s.show[i])) $(id).checked = state[k] = s.show[i]; });
+      AC_UNITS.forEach((u, i) => {
+        const [on, t, fan, vane] = s.units && Array.isArray(s.units[u.id]) ? s.units[u.id] : [];
+        if (bool(on)) u.on = on;
+        if (deg(t)) u.targetTemp = t;
+        if (Object.hasOwn(FAN_SPECS, fan)) u.fan = fan;
+        if (VANE_ORDER.includes(vane)) u.vane = vane;
+        rebuildUnitRibbon(i);
+      });
+      if (Array.isArray(s.doors)) DOORS.forEach((dr, i) => { if (bool(s.doors[i])) { dr.open = dr.cb.checked = s.doors[i]; applyDoor(dr); } });
+      doorsChanged();
+    }
     // Read by the electrical plan (33-elec.js)
-    const units = () => AC_UNITS.map(u => ({ id: u.id, label: u.label, fg: u.fg, room: u.roomKey, moved: !!u.spot, x: u.x, z: u.z, y0: u.y0, h: u.h, face: faceOf(u) }));
-    return { setActive, isActive: () => state.active, recompute, setMode, units, radDesign, summary, extTemp: () => state.extTemp,
+    const units = () => AC_UNITS.map(u => ({ id: u.id, label: u.label, fg: u.fg, room: u.roomKey, moved: !!u.spot, resized: resized(u), x: u.x, z: u.z, y0: u.y0, h: u.h, face: faceOf(u) }));
+    return { setActive, isActive: () => state.active, recompute, setMode, settings, useSettings, units, radDesign, summary, extTemp: () => state.extTemp,
       kw2, designParts, boilerFit, quinchoFit, facts, dhwTxt, tDesign: T_DESIGN };
   })();
 

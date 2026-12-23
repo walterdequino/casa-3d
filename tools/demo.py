@@ -39,6 +39,8 @@ meta = lambda name, value: ("re", r'(<meta\b(?=[^>]*\bname="%s")[^>]*\bcontent="
 SANITIZE = [
     # config contract of shell.html <head>
     meta("casa-id", "demo"), meta("casa-demo", "1"), meta("casa-start", "real"),
+    # «Guardar» stays in each visitor's browser: the demo never talks to the owner's sheet
+    meta("casa-nube", ""), ("connect-src 'self' https://docs.google.com;", "connect-src 'self';"),
     ("<title>Casa 3D</title>", "<title>Demo · Visor 3D de tu casa</title>"),   # what a link preview reads (01-core.js sets the same at run time)
     ('<link rel="icon" href="data:,">', '<link rel="icon" type="image/png" href="promo/favicon.png">'),   # the site's icon (a plain house, no brand)
     ("Probá con Chrome, Edge o Firefox actualizados.", "Probá con otro navegador actualizado."),   # no browser brands (shell.html, no WebGL)

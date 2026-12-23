@@ -48,7 +48,9 @@
       history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
     }
     const point = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
-    if (!s || !point(s.pos) || !point(s.target)) return false;
+    if (!s || typeof s !== 'object') return false;
+    const cam = point(s.pos) && point(s.target);   // without one («Guardar», 34b): the first view of the house
+    if (!cam && !(s.keep && typeof s.keep === 'object')) return false;
     for (const id of BOXES) if (typeof s[id] === 'boolean') $(id).checked = s[id];
     if (CASA_QUALITY.tier === 'low' || !CASA_QUALITY.hqAllowed) $('hq').checked = false;   // low tier opens in 3D; Realista stays one click away
     if (Number.isFinite(s.hour)) sunHour = Math.max(0, Math.min(24, s.hour));
@@ -73,6 +75,7 @@
     } else {
       apply();
     }
+    if (!cam) { view(); s.pos = camera.position.toArray(); s.target = controls.target.toArray(); }
     reopen(s);
     if (s.navMode === 'fp') {
       setNavMode('fp', false);
