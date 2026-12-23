@@ -7,6 +7,8 @@
       const kcMarbleMat      = new THREE.MeshStandardMaterial({ map: marbleTex, color: 0xf7f8f9, roughness: 0.14, metalness: 0.04, envMapIntensity: 1.70 });
       const kcWalnutMat      = new THREE.MeshStandardMaterial({ map: doorWoodTex, normalMap: doorWoodNorm, normalScale: new THREE.Vector2(0.5, 0.5), color: 0x69482f, roughness: 0.48, envMapIntensity: 0.88 });
       const kcWalnutDkMat    = new THREE.MeshStandardMaterial({ map: doorWoodTex, normalMap: doorWoodNorm, normalScale: new THREE.Vector2(0.5, 0.5), color: 0x4a311e, roughness: 0.56, envMapIntensity: 0.72 });
+      const kcBoardMat       = kcWalnutMat.clone();        // board, lids and handles: they stay walnut whatever the fronts
+      Object.assign(FINISHES, { fronts: [kcWalnutMat, kcWalnutDkMat], worktop: [kcMarbleMat] });
       const kcBlackMat       = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.28, metalness: 0.84, envMapIntensity: 1.55 });
       const kcSteelMat       = new THREE.MeshStandardMaterial({ color: 0xc6ccd2, roughness: 0.22, metalness: 0.92, envMapIntensity: 1.78 });
       const kcGraphiteMat    = new THREE.MeshStandardMaterial({ color: 0x33373f, roughness: 0.26, metalness: 0.84, envMapIntensity: 1.62 });
@@ -99,7 +101,7 @@
         jar.position.set(jx, 1.298 + jh / 2, 20.524);
         const fill = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, jh * 0.62, 14), fillMat), backG);
         fill.position.set(jx, 1.298 + jh * 0.33, 20.524);
-        const lid = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.037, 0.016, 16), kcWalnutMat), backG);
+        const lid = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.037, 0.016, 16), kcBoardMat), backG);
         lid.position.set(jx, 1.298 + jh + 0.008, 20.524);
       }
       // Designer olive-oil & balsamic-vinegar glass cruets with slim brushed-brass pour spouts
@@ -169,8 +171,8 @@
       const kPump = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.030, 10), kcBlackMat), counterG);
       kPump.position.set(9.90, 1.064, 20.525);
       // Prep zone styling: walnut cutting board + minimalist ceramic bowl with fresh lemons & herbs
-      block(counterG, kcWalnutMat, [10.12, 20.58, 0.36, 0.26, 0.905, 0.928], 0.6);
-      block(counterG, kcWalnutDkMat, [10.42, 20.67, 0.028, 0.08, 0.926, 0.930], 0.4); // carved board grip groove
+      block(counterG, kcBoardMat, [10.12, 20.58, 0.36, 0.26, 0.905, 0.928], 0.6);
+      block(counterG, kcBoardMat, [10.42, 20.67, 0.028, 0.08, 0.926, 0.930], 0.4); // carved board grip groove
       const kBowlFoot = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.062, 0.016, 20), kcCeramicWarmMat), counterG);
       kBowlFoot.position.set(10.61, 0.913, 20.67);
       const kBowl = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.068, 0.064, 22), kcCeramicMat), counterG);
@@ -183,6 +185,7 @@
         const herb = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.005, 0.055, 8), kcHerbMat), counterG);
         herb.rotation.set(0.55, ry, 0.35); herb.position.set(hx, 0.995, hz);
       }
+      counterG.userData.info.finishes = ['finMesada', 'finFrente'];
       realView.add(counterG);
 
       // 3) ESTACIÓN CAFÉ ESPRESSO CON PORTAFILTRO & AIR FRYER DIGITAL EN RINCÓN L OESTE
@@ -206,7 +209,7 @@
       epGauge.position.set(8.752, 1.158, 21.095);
       const epGroup = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.036, 16), kcSteelMat), airFryerG);
       epGroup.position.set(8.765, 1.062, 21.095);
-      const epHandle = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.012, 0.11, 12).rotateZ(Math.PI / 2), kcWalnutMat), airFryerG);
+      const epHandle = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.012, 0.11, 12).rotateZ(Math.PI / 2), kcBoardMat), airFryerG);
       epHandle.position.set(8.832, 1.054, 21.095);
       // Steam wand + top cup-warmer rail with 2 ceramic espresso cups + active cup on drip tray
       const epWand = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.11, 8), kcSteelMat), airFryerG);
@@ -250,7 +253,8 @@
       block(baseCabG, kcWalnutMat,   [8.973, 21.076, 0.022, 0.222, 0.088, 0.840], 0.8); // East-facing L-return front
       block(baseCabG, kcBlackMat,    [8.969, 21.076, 0.018, 0.222, 0.840, 0.865], 0.4); // L-return Gola channel
       // North run: 25 cm pull-out pantry (x 8.998..9.250) + 80 cm under-sink double doors (x 9.250..10.050)
-      block(baseCabG, kcWalnutDkMat, [8.973, 20.456, 1.077, 0.598, 0.085, 0.865], 0.8);
+      block(baseCabG, kcWalnutDkMat, [8.973, 20.456, 0.315, 0.598, 0.085, 0.865], 0.8);
+      block(baseCabG, kcWalnutDkMat, [9.288, 20.456, 0.762, 0.598, 0.085, 0.640], 0.8);     // stops under the sink's bowl
       block(baseCabG, kcWalnutMat,   [8.998, 21.054, 0.250, 0.022, 0.088, 0.840], 0.8); // 25 cm pull-out bottle/spice pantry
       block(baseCabG, kcWalnutMat,   [9.253, 21.054, 0.396, 0.022, 0.088, 0.840], 0.8); // under-sink left door
       block(baseCabG, kcWalnutMat,   [9.653, 21.054, 0.394, 0.022, 0.088, 0.840], 0.8); // under-sink right door
@@ -264,6 +268,7 @@
       // Top continuous matte-black Gola channels
       block(baseCabG, kcBlackMat, [8.995, 21.050, 1.055, 0.018, 0.840, 0.865], 0.4);
       block(baseCabG, kcBlackMat, [10.650, 21.050, 0.980, 0.018, 0.840, 0.865], 0.4);
+      baseCabG.userData.info.finishes = ['finFrente', 'finMesada'];
       realView.add(baseCabG);
       // Warm 3000K recessed toe-kick LED strip (zócalo flotante · 4 W + L-return 1 W)
       cutLed(8.98, 21.016, 12.26, 21.016, 0.080, 0, 1, 0.078, 'cocina', 1.2);
@@ -423,6 +428,7 @@
       Z.group.add(noPick(hoodPool));
       // Sleek matte-black ceiling shadow trim framing top of all upper cabinetry
       block(upperCabG, kcBlackMat, [8.481, 20.814, 3.149, 0.022, H - 0.014, H - 0.002], 0.5);
+      upperCabG.userData.info.finishes = ['finFrente', 'finMesada'];
       realView.add(upperCabG);
       // Warm 3000K under-cabinet linear LED (3,09 m · 9 W) + vitrine interior warm LED (1,34 m · 4 W)
       cutLed(8.51, 20.48, 11.60, 20.48, 1.506, 0, 1, 0.58, 'cocina', 3);
@@ -491,6 +497,7 @@
       for (let i = 0; i < 4; i++) {
         block(towerCabG, kcBlackMat, [11.648, 21.088, 0.614, 0.018, H - 0.074 + i * 0.014, H - 0.067 + i * 0.014], 0.3); // exhaust louver slats
       }
+      towerCabG.userData.info.finishes = ['finFrente', 'finMesada'];
       realView.add(towerCabG);
 
       // 8B) HORNO ELÉCTRICO CHICO DE APOYO / 45–50 L (54 × 35 × 42 cm · y 0.885..1.235)
@@ -594,6 +601,7 @@
       block(fridgeCabG, kcWalnutMat,   [9.195, 21.328, 0.024, 0.425, 1.904, H - 0.014], 0.8);
       block(fridgeCabG, kcWalnutMat,   [9.195, 21.757, 0.024, 0.425, 1.904, H - 0.014], 0.8);
       block(fridgeCabG, kcBlackMat,    [9.195, 21.326, 0.024, 0.858, H - 0.014, H - 0.002], 0.4);
+      fridgeCabG.userData.info.finishes = ['finFrente', 'finMesada'];
       realView.add(fridgeCabG);
 
       // 9B) HELADERA INVERTER NO-FROST COMBI 1 PUERTA (70 × 70 × 185 cm · ~400–450 L · x 8.53..9.23, z 21.40..22.10, y 0..1.85)

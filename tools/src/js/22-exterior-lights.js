@@ -1,11 +1,10 @@
     rng('luces-exteriores');
     // ---- 5. Driveway 360° Louvered Bollards along access ramp (zone: rampa) ----
-    const driveSurfY = (vx, vz) => (inDrive(vx, vz, 0.12) ? groundAt(vx, vz) + 0.042 : -1e9);
     for (const bx of [DRIVE.x0 - 0.28, DRIVE.x1 + 0.28]) {
       const zEnd = DRIVE.kerb(Math.min(Math.max(bx, DRIVE.x0), DRIVE.x1)) - 0.9;
       for (let i = 0; i < 4; i++) {
         const bz = DRIVE.z0 + 1.5 + (zEnd - DRIVE.z0 - 1.5) * i / 3;
-        addBollard(bx, bz, 'rampa', 'Bolardo LED 360° Rampa Vehicular', { watts: 5, poolRadius: 2.35, surfYFn: driveSurfY });
+        addBollard(bx, bz, 'rampa', 'Bolardo LED 360° Rampa Vehicular', { watts: 5, poolRadius: 2.35 });
       }
     }
 
@@ -22,7 +21,7 @@
 
     // Deck upgrades: low-profile tempered glass railings with matte-black metallic separator posts, cantilevered dark timber pergola & LED rim
     const railMetalMat = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.36, metalness: 0.76, envMapIntensity: 1.25 });
-    const railGlassMat = new THREE.MeshStandardMaterial({ color: 0xbddce3, roughness: 0.04, metalness: 0.14, transparent: true, opacity: 0.34, depthWrite: false, envMapIntensity: 2.4 });
+    const railGlassMat = clearGlass(new THREE.MeshStandardMaterial({ color: 0x5f7f78, roughness: 0.03, transparent: true, opacity: 0.10, depthWrite: false, envMapIntensity: 1.4 }));
     const railGlassEdgeMat = new THREE.MeshStandardMaterial({ color: 0x6ea3ab, roughness: 0.06, metalness: 0.18, transparent: true, opacity: 0.62, depthWrite: false, envMapIntensity: 2.0 });
     function addGlassRailing(segments, lbl = 'Baranda de Vidrio Templado') {
       const RH = 0.78, GY0 = 0.055, GY1 = 0.78, GT = 0.014, PW = 0.036, BP = 0.076, BH = 0.014, GAP = 0.016, CL = 0.044, CT = 0.028, CH = 0.044;
@@ -95,7 +94,7 @@
         { x0: 17.20, z0: 4.30,  w: 2.65, d: 4.70, top: -2.68, ledE: true, ledN: true, nm: 'Cantero Escalonado Este 4 (Baño NE)' },
         { x0: 12.25, z0: 4.30,  w: 5.05, d: 1.65, top: -2.68, ledW: true, ledN: true, nm: 'Cantero Contrafrente Norte' },
       ];
-      const tLav = [], tOrn = [], tPhor = [], tCort = [], tSalv = [], tSprays = [];
+      const tLav = [], tOrn = [], tPhor = [], tCort = [], tSalv = [];
       for (const tr of terraces) {
         const yBot = Math.min(groundAt(tr.x0, tr.z0), groundAt(tr.x0 + tr.w, tr.z0), groundAt(tr.x0, tr.z0 + tr.d), groundAt(tr.x0 + tr.w, tr.z0 + tr.d)) - 0.55;
         const wt = 0.18, trG = new THREE.Group();
@@ -126,12 +125,11 @@
           for (let c = 0; c < 3; c++) bucket.push([sx, tr.top - 0.08, sz, w, bucket === tCort ? h * 1.25 : h, c * Math.PI / 3 + rnd() * 0.45]);
         }
         for (let k = 0; k < Math.round(tr.w * 2.0); k++) {
-          const sx = xMin + rnd() * xSpan, sz = zMin + rnd() * zSpan, col = pick(['#3a5b32', '#4c6d42', '#5a7356']);
+          const sx = xMin + rnd() * xSpan, sz = zMin + rnd() * zSpan, tint = pick([[0.62, 0.95, 0.66], [0.75, 1.02, 0.70], [0.86, 1.0, 0.86]]);
           for (let j = 0; j < 6; j++) {
             const a = rnd() * 6.283, r = 0.16 + rnd() * 0.18;
-            tSprays.push({ p: [sx + Math.cos(a) * r, tr.top + 0.14 + rnd() * 0.14, sz + Math.sin(a) * r],
-                           dir: [Math.cos(a), 0.55, Math.sin(a)], roll: rnd() * 6.283, size: 0.36 + rnd() * 0.20,
-                           col: new THREE.Color(col).multiplyScalar(0.8 + rnd() * 0.3) });
+            const l = 0.7 + rnd() * 0.3, n = [Math.cos(a), 0.55, Math.sin(a)];
+            leafCards.push({ p: [sx + n[0] * r, tr.top + 0.14 + rnd() * 0.14, sz + n[2] * r], n, tilt: 0.8, size: 0.42 + rnd() * 0.22, tile: j % 3 ? 3 : 1, roll: rnd() * 6.283, c: tint.map(v => v * l) });
           }
         }
       }
@@ -140,9 +138,6 @@
       noPick(instanced(realView, card([0, 1, 0], 0), phormiumMat, tPhor, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; }));
       noPick(instanced(realView, card([0, 1, 0], 0), cortaderaMat, tCort, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; }));
       noPick(instanced(realView, card([0, 1, 0], 0), salviaMat, tSalv, (o, [x, y, z, w, h, ry]) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(w, h, 1); return '#ffffff'; }));
-      const tSpM = noPick(instanced(realView, card([0, 0, 1], -0.5), sprayMat, tSprays, (o, s) => {
-        o.position.set(...s.p); o.quaternion.setFromUnitVectors(FWD, V.set(...s.dir)); o.rotateZ(s.roll); o.scale.setScalar(s.size); return s.col;
-      })); tSpM.customDepthMaterial = sprayDepth;
 
       addGlassRailing([
         { axis: 'z', fixed: 17.65, s0: 21.34, s1: 26.04, bays: 4 },
@@ -157,14 +152,10 @@
         noPick(block(realView, stoneMat, [6.55, sz - 0.45, 1.0, 0.96, gHere - 0.45, sy - 0.04], 1.45));
         block(realView, concMat,  [6.52, sz - 0.48, 1.06, 1.02, sy - 0.04, sy], 1.2, { name: 'Escalón Jardín Oeste', cat: 'Paisajismo · Circulación', w: 1.06, h: 0.16, d: 1.02, y0: sy - 0.16, y1: sy, notes: ['Escalón de piedra y huella de hormigón visto'] });
       }
-      const westStepSurfY = (vx, vz) => {
-        for (const s of westSteps) if (vx >= s.x0 - 0.05 && vx <= s.x1 + 0.05 && vz >= s.z0 - 0.05 && vz <= s.z1 + 0.05) return s.sy;
-        return -1e9;
-      };
       for (let i = 0; i < westSteps.length; i++) {
         if (i % 3 === 1) {
           const s = westSteps[i], bx = 6.22;
-          addBollard(bx, s.sz, 'jardin', 'Bolardo LED 360° Sendero Oeste', { watts: 5, poolRadius: 2.35, minTopY: s.sy + 0.50, surfYFn: westStepSurfY });
+          addBollard(bx, s.sz, 'jardin', 'Bolardo LED 360° Sendero Oeste', { watts: 5, poolRadius: 2.35, minTopY: s.sy + 0.50 });
         }
       }
       // East garden architectural stepping-stone walkway + 360° louvered cylindrical bollards (zone: jardin)
@@ -174,14 +165,10 @@
         eastPavers.push({ x0: sx - 0.45, x1: sx + 0.45, z0: sz - 0.36, z1: sz + 0.36, sy: gHere + 0.08, sx, sz });
         block(realView, concMat, [sx - 0.45, sz - 0.36, 0.90, 0.72, gHere - 0.25, gHere + 0.08], 1.2, { name: 'Placa Sendero Jardín Este', cat: 'Paisajismo · Circulación', w: 0.90, h: 0.08, d: 0.72, y0: gHere, y1: gHere + 0.08, notes: ['Losa premoldeada de hormigón 90 × 72 cm'] });
       }
-      const eastPaverSurfY = (vx, vz) => {
-        for (const p of eastPavers) if (vx >= p.x0 - 0.04 && vx <= p.x1 + 0.04 && vz >= p.z0 - 0.04 && vz <= p.z1 + 0.04) return p.sy;
-        return -1e9;
-      };
       for (let i = 0; i < eastPavers.length; i++) {
         if (i % 3 === 1) {
           const p = eastPavers[i], bx = p.sx + 0.65;
-          addBollard(bx, p.sz, 'jardin', 'Bolardo LED 360° Sendero Este', { watts: 5, poolRadius: 2.35, surfYFn: eastPaverSurfY });
+          addBollard(bx, p.sz, 'jardin', 'Bolardo LED 360° Sendero Este', { watts: 5, poolRadius: 2.35 });
         }
       }
     }
@@ -204,11 +191,11 @@
     addZoneLight('jardin', 20.85, groundAt(20.85, 12.8) + 0.65, 12.8, 0.58, 6.2);
 
     // Neighborhood streetlamp fixtures & night pools (zone: barrio)
-    const lampHeadGeo = new THREE.BoxGeometry(0.42, 0.08, 0.20);
+    const lampHeadGeo = new THREE.CapsuleGeometry(0.11, 0.36, 4, 12).rotateX(Math.PI / 2).scale(1, 0.36, 1);      // flat LED head, long side along the arm
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x707378, roughness: 0.65, metalness: 0.45 });
-    function streetLampLight(lx, ly, lz, gx, gz, withPoint = false) {
-      const head = new THREE.Mesh(lampHeadGeo, fixMat); head.position.set(lx, ly + 0.03, lz); realView.add(noPick(head));
-      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.14), ZONES.barrio.lensMat); bulb.position.set(lx, ly - 0.02, lz); realView.add(noPick(bulb));
+    function streetLampLight(lx, ly, lz, gx, gz, withPoint = false, turn = 0) {
+      const head = new THREE.Mesh(lampHeadGeo, fixMat); head.position.set(lx, ly + 0.03, lz); head.rotation.y = turn; head.castShadow = true; realView.add(noPick(head));
+      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.02, 0.32), ZONES.barrio.lensMat); bulb.position.set(lx, ly - 0.008, lz); bulb.rotation.y = turn; realView.add(noPick(bulb));
       const halo = new THREE.Sprite(ZONES.barrio.haloMat); halo.position.set(lx, ly - 0.08, lz); halo.scale.set(2.4, 2.4, 1); ZONES.barrio.group.add(noPick(halo));
       const gy = groundAt(gx, gz);
       const pl = new THREE.Mesh(poolGeo, ZONES.barrio.poolMat); pl.position.set(gx, gy + 0.10, gz); pl.scale.setScalar(11.0); ZONES.barrio.group.add(noPick(pl));
@@ -216,19 +203,21 @@
     }
     for (const [px, pz] of S.poles) {
       const py = groundAt(px, pz), lx = px + (px < (X0 + X1) / 2 ? 1.2 : -1.2), lz = pz + 0.9;
-      streetLampLight(lx, py + 7.55, lz, lx, lz, false);
+      streetLampLight(lx, py + 7.55, lz, lx, lz, false, Math.atan2(lx - px, lz - pz));
     }
     if (S.streets && S.streets.length > 1) {
       const [ax, az, bx, bz, snx, snz] = S.streets[1];
-      const postGeo = new THREE.CylinderGeometry(0.08, 0.11, 7.2, 8);
-      for (const t of [-0.25, 0.16, 0.86, 1.45]) {
-        const px = ax + (bx - ax) * t + snx * 2.3, pz = az + (bz - az) * t + snz * 2.3;
-        const py = groundAt(px, pz);
-        const pole = new THREE.Mesh(postGeo, poleMat); pole.position.set(px, py + 3.5, pz); pole.castShadow = true; realView.add(noPick(pole));
-        const lx = px + snx * 1.15, lz = pz + snz * 1.15;
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 1.25), poleMat);
-        arm.position.set((px + lx) / 2, py + 7.15, (pz + lz) / 2); arm.rotation.y = Math.atan2(snx, snz); realView.add(noPick(arm));
-        streetLampLight(lx, py + 7.15, lz, lx + snx * 1.0, lz + snz * 1.0, t === 0.16 || t === 0.86);
+      const postGeo = new THREE.CylinderGeometry(0.065, 0.105, 7.4, 14).translate(0, 3.5, 0), baseGeo = new THREE.CylinderGeometry(0.17, 0.21, 0.5, 14);
+      for (const t of [-0.42, 0.24, 0.86, 1.45]) {         // on the verge, 40 cm behind the kerb, the arm over the gutter
+        const mx = ax + (bx - ax) * t + snx * 6, mz = az + (bz - az) * t + snz * 6, st = roadNear(mx, mz, 20), q = st && st.road.at[st.i];
+        const k = q && q.nx * snx + q.nz * snz > 0 ? -1 : 1, ex = q ? -q.nx * k : snx, ez = q ? -q.nz * k : snz, off = q ? st.road.half + 0.55 : 4.45;      // e: from the post towards the street
+        const px = (q ? q.x : mx) - ex * off, pz = (q ? q.z : mz) - ez * off, py = groundAt(px, pz);
+        const pole = new THREE.Mesh(postGeo, poleMat); pole.position.set(px, py, pz); pole.castShadow = pole.receiveShadow = true; realView.add(noPick(pole));
+        const base = new THREE.Mesh(baseGeo, concMat); base.position.set(px, py + 0.02, pz); base.castShadow = base.receiveShadow = true; realView.add(noPick(base));
+        const lx = px + ex * 1.35, lz = pz + ez * 1.35;
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 1.42, 10).rotateX(Math.PI / 2), poleMat);
+        arm.position.set((px + lx) / 2, py + 7.10, (pz + lz) / 2); arm.rotation.set(-0.06, Math.atan2(ex, ez), 0, 'YXZ'); arm.castShadow = true; realView.add(noPick(arm));
+        streetLampLight(lx, py + 7.15, lz, lx + ex, lz + ez, t === 0.24 || t === 0.86, Math.atan2(ex, ez));
       }
     }
   }

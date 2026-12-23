@@ -1,29 +1,13 @@
   // ---- Headset (WebXR, immersive-vr): walk the house at real scale. The button shows only where the browser offers it
   // (a headset's own browser). Left stick walks towards where you look, right stick turns in 30° steps, and walls and
-  // windows stop you; doors, open or not, let you through. The trigger or a pinch jumps to the next room. Rendering is the plain Realista path every headset frame
-  // (no HD post-processing); the on-demand render() of 26-controls.js stands down while the session runs. ----
+  // windows stop you; doors, open or not, let you through. The trigger or a pinch jumps to the next room. Rendering is the plain 3D path every headset frame
+  // (no Realista post-processing); the on-demand render() of 26-controls.js stands down while the session runs. ----
   (function xrWalk() {
     const btn = $('btnXr'), hint = $('xrHint');   // where the button cannot show, a line says where it does
     if (!navigator.xr || !navigator.xr.isSessionSupported) { hint.hidden = false; return; }
     navigator.xr.isSessionSupported('immersive-vr').then(ok => { btn.hidden = !ok; hint.hidden = ok; }).catch(() => { hint.hidden = false; });
 
-    // What stops a walker: walls standing from the floor past 1,8 m and openings with a sill (windows), as plan boxes
-    // [x0, z0, x1, z1] in world coordinates, grown by the walker's radius
-    const R = 0.22, wp = world.position, bb = new THREE.Box3();
-    let BLOCK = null;
-    function blocks() {
-      world.updateMatrixWorld(true);
-      const out = [];
-      for (const { mesh } of wallRecords) {
-        bb.setFromObject(mesh);
-        if (bb.min.y < 1 && bb.max.y > 1.8) out.push([bb.min.x - R, bb.min.z - R, bb.max.x + R, bb.max.z + R]);
-      }
-      for (const [x, z, w, d, sill, , , type] of D.openings) {
-        if (type && sill > 0.3) out.push([x + wp.x - R, z + wp.z - R, x + w + wp.x + R, z + d + wp.z + R]);
-      }
-      return out;
-    }
-    const free = (x, z) => !BLOCK.some(b => x > b[0] && x < b[2] && z > b[1] && z < b[3]);
+    const wp = world.position, free = walkFree;     // what stops a walker: 26
     // Indoors the floor is level 0; outside it is the terrain (never under the slab's level next to the house)
     const inHouse = (x, z) => ROOM_BOUNDS.some(r => x - wp.x > r.x0 - 0.3 && x - wp.x < r.x1 + 0.3 && z - wp.z > r.z0 - 0.3 && z - wp.z < r.z1 + 0.3);
     const floorAt = (x, z) => (inHouse(x, z) ? 0 : groundAt(x - wp.x, z - wp.z));
@@ -118,7 +102,6 @@
       try {
         session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
       } catch (e) { session = null; return; }
-      BLOCK = BLOCK || blocks();
       saved = { fov: camera.fov, near: camera.near };
       // Start where the view is when it is a walker's (1ª Persona, near the floor), else in the living room
       const x = camera.position.x, z = camera.position.z, dir = new THREE.Vector3();

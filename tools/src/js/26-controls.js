@@ -1,4 +1,33 @@
   // ---- camera / interaction (Orbital + First-Person 360° in-place mode) ----
+  // What stops a walker (1ª Persona and the headset): walls standing from the floor past 1,8 m and openings with a sill
+  // (windows), as plan boxes [x0, z0, x1, z1] in world coordinates grown by the walker's radius. Doors let you through.
+  let walkBlocks = null;
+  function walkFree(x, z) {
+    if (!walkBlocks) {
+      const R = 0.22, wp = world.position, bb = new THREE.Box3();
+      world.updateMatrixWorld(true);
+      walkBlocks = [];
+      for (const { mesh } of wallRecords) {
+        bb.setFromObject(mesh);
+        if (bb.min.y < 1 && bb.max.y > 1.8) walkBlocks.push([bb.min.x - R, bb.min.z - R, bb.max.x + R, bb.max.z + R]);
+      }
+      for (const [ox, oz, w, d, sill, , , type] of D.openings) {
+        if (type && sill > 0.3) walkBlocks.push([ox + wp.x - R, oz + wp.z - R, ox + w + wp.x + R, oz + d + wp.z + R]);
+      }
+    }
+    return !walkBlocks.some(b => x > b[0] && x < b[2] && z > b[1] && z < b[3]);
+  }
+  // Moves the 1ª Persona camera by v, sliding along walls. Flying over them (Q/E) or already inside one, it moves freely
+  function walkBy(v) {
+    const p = camera.position, n = Math.ceil(Math.hypot(v.x, v.z) / 0.15) || 1, dx = v.x / n, dz = v.z / n;
+    p.y += v.y;
+    for (let i = 0; i < n; i++) {
+      const open = p.y > H + 0.2 || !walkFree(p.x, p.z);
+      if (open || walkFree(p.x + dx, p.z + dz)) { p.x += dx; p.z += dz; }
+      else if (walkFree(p.x + dx, p.z)) p.x += dx;
+      else if (walkFree(p.x, p.z + dz)) p.z += dz;
+    }
+  }
   const controls = new THREE.OrbitControls(camera, canvas);
   controls.screenSpacePanning = false;          // pan along the ground
   controls.maxPolarAngle = Math.PI / 2 - 0.02;  // never go below the floor when target is at ground
@@ -97,6 +126,7 @@
     if (navMode === mode) { syncModUI(); return; }
     navMode = mode;
     if (navMode === 'fp') {
+      if (matchMedia('(max-width: 720px)').matches) clearSelection();   // a phone's card would cover the walk
       syncFpAnglesFromLook();
       controls.enabled = false;
       camera.fov = 64;
@@ -172,6 +202,7 @@
   function jumpToRoom(key) {
     const p = ROOM_PRESETS[key];
     if (!p) return;
+    if (matchMedia('(max-width: 720px)').matches) clearSelection();
     const ox = world.position.x, oz = world.position.z;
     flyTo(
       new THREE.Vector3(p.pos[0] + ox, p.pos[1], p.pos[2] + oz),
@@ -226,7 +257,7 @@
         if (fpPinchDist > 0) {
           const step = (d - fpPinchDist) * 0.015;
           const fwd = new THREE.Vector3(-Math.sin(fpYaw), 0, -Math.cos(fpYaw));
-          camera.position.addScaledVector(fwd, step);
+          walkBy(fwd.multiplyScalar(step));
           applyFpCamera();
           save();
         }
@@ -247,9 +278,9 @@
       const fwd = new THREE.Vector3(-Math.sin(fpYaw), 0, -Math.cos(fpYaw));
       const right = new THREE.Vector3(Math.cos(fpYaw), 0, -Math.sin(fpYaw));
       const k = 0.0055 * (modAlt ? 0.4 : 1);
-      camera.position.addScaledVector(right, -dx * k);
+      walkBy(right.multiplyScalar(-dx * k));
       if (fpDrag.mode === 'vpan') camera.position.y = Math.max(-6, camera.position.y + dy * k);
-      else camera.position.addScaledVector(fwd, dy * k);
+      else walkBy(fwd.multiplyScalar(dy * k));
       applyFpCamera();
       save();
     }
@@ -294,7 +325,7 @@
         const speed = 2.35 * (modShift ? 2.2 : (modAlt ? 0.35 : 1));
         move.multiplyScalar(speed * dt);
         if (camera.position.y + move.y < -6) move.y = -6 - camera.position.y;
-        camera.position.add(move);
+        walkBy(move);
         moved = true;
       }
       if (moved) { applyFpCamera(); save(); }
@@ -371,7 +402,7 @@
       const dir = new THREE.Vector3();
       if (e.ctrlKey || e.metaKey) camera.getWorldDirection(dir);
       else dir.set(-Math.sin(fpYaw), 0, -Math.cos(fpYaw));
-      camera.position.addScaledVector(dir, step);
+      if (e.ctrlKey || e.metaKey) camera.position.addScaledVector(dir, step); else walkBy(dir.multiplyScalar(step));      // Ctrl flies through
       if (camera.position.y < -6) camera.position.y = -6;
       applyFpCamera();
       save();
@@ -479,7 +510,7 @@
   // Every camera change (orbit, pan, zoom, damping, keys, Ctrl free moves, 1ª Persona, flyTo, "Ver …" buttons, restore,
   // #snap=) is drawn through render(), so the clamp runs there, right before drawing: a camera that moved is kept
   // GROUND_CLEAR over the ground under it, and in orbit the target never sinks into the terrain. The ground is the surveyed
-  // terrain in Realista (groundAt holds the grid's edge height beyond it) and the plan sheet (y 0) in Plano. Floors stand
+  // terrain in 3D (groundAt holds the grid's edge height beyond it) and the plan sheet (y 0) in Plano. Floors stand
   // above the terrain (at most -0.15 m under the house), so rooms, stairs, roof_open and the plan views never trip it.
   // One groundAt sample per moved point, nothing while the camera rests.
   const GROUND_CLEAR = 0.5, camChecked = new THREE.Vector3(NaN, 0, 0), tgtChecked = new THREE.Vector3(NaN, 0, 0);
@@ -498,7 +529,7 @@
       }
       camChecked.copy(p);
     }
-    // Plano has no terrain to sink into, and the Sanitaria 3D view aims below the slab on purpose: target clamp in Realista only
+    // Plano has no terrain to sink into, and the Sanitaria 3D view aims below the slab on purpose: target clamp in 3D only
     if (real && navMode === 'orbit' && (recheck || !t.equals(tgtChecked))) {
       const g = groundAt(t.x - ox, t.z - oz);
       if (t.y < g) { t.y = g; syncPolarLimit(); moved = true; }
@@ -511,9 +542,21 @@
   // frame is drawn (camera matrices are current), so the scene-label declutter in that frame sees where they sit.
   const frameHooks = [];
   let queued = false, hqParams = { on: false, exposure: 0.9, bloom: 0.32, thresh: 0.85, ao: 0.72 };
+  // Realista with nothing moving: after a short rest the picture refines itself, one sample per frame (post.refine, 25), and then
+  // the GPU goes idle again. Any new frame starts over. Off in automated runs unless ?refine=1 asks for it.
+  const REFINE_N = !AUTOMATED || /[?&]refine=1/.test(location.search) ? { high: 96, medium: 36, low: 0 }[CASA_QUALITY.tier] : 0;
+  let refineTimer = 0, refineRaf = 0, refined = 0;
+  function stopRefine() { clearTimeout(refineTimer); cancelAnimationFrame(refineRaf); refined = 0; }
+  function refineStep(t0, last, now) {
+    if (!hqParams.on || renderer.xr.isPresenting) return;
+    if (refined === 6 && now - t0 > 900) return;     // too slow here (over 150 ms a sample): keep the ordinary frame
+    post.refine(hqParams.plan, hqParams.exposure, hqParams.bloom, hqParams.thresh, hqParams.ao);
+    if (++refined < REFINE_N) refineRaf = requestAnimationFrame(t => refineStep(t0 || now, now, t));
+  }
   function render() {                           // render on demand: no idle GPU use
     if (queued || renderer.xr.isPresenting) return;   // a headset session draws its own frames (36-xr.js)
     queued = true;
+    stopRefine();
     requestAnimationFrame(() => {
       queued = false;
       keepAboveGround();
@@ -523,8 +566,11 @@
       if (moonSprite.visible) moonSprite.position.copy(camera.position).addScaledVector(MOON_DIR, 850);
       for (const f of frameHooks) f();
       if (regimePending()) return;               // 28: this lamp regime compiles under the card first, then the frame is drawn
-      if (hqParams.on) post.render(hqParams.exposure, hqParams.bloom, hqParams.thresh, hqParams.ao);
-      else renderer.render(scene, camera);
+      drawMirror();
+      if (hqParams.on) {
+        post.render(hqParams.exposure, hqParams.bloom, hqParams.thresh, hqParams.ao);
+        if (REFINE_N) refineTimer = setTimeout(() => { refineRaf = requestAnimationFrame(t => refineStep(0, t, t)); }, 180);
+      } else renderer.render(scene, camera);
     });
   }
   function resize() {

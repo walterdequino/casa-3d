@@ -2,8 +2,9 @@
 
 The photo is registered onto the sheet through the lot corners the owner marked on it in red
 ("corners": lot vertex index -> photo pixel). Houses and trees are traced on the photo by eye, in pixels:
-  houses [centre x, centre y, width, depth, angle in degrees (of the width side, clockwise on screen), height in metres]
+  houses [centre x, centre y, width, depth, angle in degrees (of the width side, clockwise on screen), height in metres, 1 if its roof is dark metal sheet (optional)]
   trees  [x, y, crown radius]
+  roads  [width kerb to kerb in metres, [[x, y], ...] along the axis]; the viewer lays pavers and kerbs over them (optional)
 Run it again after every model.py run (model.py rewrites the JSON without site.around).
 
 Usage: python -I entorno.py <exp_data.json> <entorno.json> [check.html]
@@ -45,11 +46,12 @@ site["around"] = {
     "a": [round(a.real, 5), round(a.imag, 5)], "b": [round(b.real, 2), round(b.imag, 2)],
     "marks": [] if cfg.get("no_marks") else list(cfg["corners"].values()),   # red marks patched out by viewer if present
     "houses": [[round(to_m(x, y).real, 2), round(to_m(x, y).imag, 2), round(w / abs(a), 2), round(d / abs(a), 2),
-                round(math.radians(deg) - turn, 4), h] for x, y, w, d, deg, h in cfg["houses"]],
+                round(math.radians(deg) - turn, 4), h, *sheet] for x, y, w, d, deg, h, *sheet in cfg["houses"]],
     "trees": [[round(to_m(x, y).real, 2), round(to_m(x, y).imag, 2), round(r / abs(a), 2)] for x, y, r in cfg["trees"]],
+    "roads": [[w, [[round(to_m(x, y).real, 2), round(to_m(x, y).imag, 2)] for x, y in axis]] for w, axis in cfg.get("roads", [])],
 }
 json.dump(model, open(model_path, "w", encoding="utf-8"), separators=(",", ":"), ensure_ascii=True)
-print(f"wrote site.around into {model_path}: {len(cfg['houses'])} houses, {len(cfg['trees'])} trees")
+print(f"wrote site.around into {model_path}: {len(cfg['houses'])} houses, {len(cfg['trees'])} trees, {len(cfg.get('roads', []))} roads")
 
 if len(sys.argv) > 3:                                           # check page: everything drawn back onto the photo
     px = lambda x, y: [round(v, 1) for v in ((a * complex(x, y) + b).real, (a * complex(x, y) + b).imag)]

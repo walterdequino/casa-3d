@@ -46,8 +46,7 @@
       lensMat: new THREE.MeshStandardMaterial({ color: 0x55524c, roughness: 0.22 }),
       washMat: new THREE.MeshBasicMaterial({ map: washTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.46, side: THREE.DoubleSide }),
       poolMat: new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.18, side: THREE.DoubleSide }),
-      bolPoolMat: new THREE.MeshBasicMaterial({ map: bollardPoolTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.46, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }),
-      bolConeMat: new THREE.MeshBasicMaterial({ map: bollardConeTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.17, side: THREE.DoubleSide }),
+      bolConeMat: new THREE.MeshBasicMaterial({ map: bollardConeTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.08, side: THREE.DoubleSide }),
       cutWashMat: new THREE.MeshBasicMaterial({ map: cutWashTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.36, side: THREE.DoubleSide }),
       ledMat: new THREE.MeshBasicMaterial({ color: 0xf2bf74 }),
       haloMat: new THREE.SpriteMaterial({ map: glowTex, color: 0xffd28a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.66 }),
@@ -76,7 +75,7 @@
     return l;
   };
   {
-    const TOP = 3.22, LOW = 2.56, DARK = 0x161719;
+    const TOP = 3.22, LOW = 2.56;
     // Stacked natural Córdoba stone accent volumes: front entrance + wing wall, lavadero volume by the deck, carport/quincho columns, grill end wall & east-north carport wall face
     const stonePanels = [
       [8.28, 29.00, 3.77, 0.04, -0.18, TOP],                             // front (south) ESTAR wall behind the planter
@@ -238,7 +237,6 @@
       const gy = groundAt(bx, bz);
       const topY = Math.max(gy + 0.62, opts.minTopY !== undefined ? opts.minTopY : gy + 0.62);
       const botY = gy - 0.08;
-      const totalH = topY - botY;
       const optBot = topY - 0.135;
       const optMid = topY - 0.078;
       const shaftH = Math.max(0.18, optBot - botY);
@@ -269,33 +267,19 @@
       const cap = new THREE.Mesh(bolCapGeo, fixMat); cap.position.set(bx, topY - 0.011, bz); cap.castShadow = true; bg.add(cap);
       realView.add(bg);
 
-      // 1) Terrain-conforming 360° radial ground pool centered strictly on the bollard (hugs slopes, ramps, steps & lawn)
-      const segs = 14;
-      const pGeo = new THREE.PlaneGeometry(radius * 2, radius * 2, segs, segs).rotateX(-Math.PI / 2);
-      const pos = pGeo.attributes.position;
-      const surfYFn = opts.surfYFn || null;
-      for (let vi = 0; vi < pos.count; vi++) {
-        const vx = bx + pos.getX(vi), vz = bz + pos.getZ(vi);
-        const gSurf = groundAt(vx, vz);
-        const sSurf = surfYFn ? surfYFn(vx, vz) : -1e9;
-        pos.setY(vi, Math.max(gSurf, sSurf) + 0.028);
-      }
-      pGeo.computeVertexNormals();
-      const poolMesh = new THREE.Mesh(pGeo, Z.bolPoolMat);
-      poolMesh.position.set(bx, 0, bz);
-      poolMesh.renderOrder = 1;
+      bollards.push({ zone: zoneKey, p: [bx + world.position.x, optMid, bz + world.position.z] });      // its light: bollardLit (02)
 
-      // 2) Soft 360° downward volumetric cone emerging from the louvered optical head toward the ground
+      // Soft 360° downward volumetric cone emerging from the louvered optical head toward the ground
       const coneH = Math.max(0.32, (optBot + 0.05) - (gy + 0.03));
       const coneGeo = new THREE.CylinderGeometry(0.052, 0.54, coneH, 24, 1, true);
       const coneMesh = new THREE.Mesh(coneGeo, Z.bolConeMat);
       coneMesh.position.set(bx, (optBot + 0.05) - coneH / 2, bz);
 
-      // 3) Subtle optical chamber glow halo (centered at louvers, never blinding)
+      // Subtle optical chamber glow halo (centered at louvers, never blinding)
       const hl = new THREE.Sprite(Z.haloMat);
       hl.position.set(bx, optMid, bz);
       hl.scale.set(0.30, 0.24, 1);
-      Z.group.add(noPick(poolMesh), noPick(coneMesh), noPick(hl));
+      Z.group.add(noPick(coneMesh), noPick(hl));
     }
 
     // ---- 1. Exterior Facade & Deck Sconces ----

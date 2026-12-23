@@ -13,8 +13,8 @@ Abre la lente a `64°` (estilo gran angular arquitectónico sin recortes de pare
 
 | Acción | Qué hace |
 |---|---|
-| **Arrastrar (clic izquierdo)** | **Gira 360° sobre tu propio eje** (horizontal y arriba/abajo) sin moverte del lugar ni atravesar paredes. |
-| **Rueda del mouse** | **Camina adelante / atrás** pasos suaves (`0,42 m`) en la dirección que mirás (sin necesidad de apretar `Ctrl`). Con **`Alt` + rueda** da pasos finos (`0,16 m`). |
+| **Arrastrar (clic izquierdo)** | **Gira 360° sobre tu propio eje** (horizontal y arriba/abajo) sin moverte del lugar. |
+| **Rueda del mouse** | **Camina adelante / atrás** pasos suaves (`0,42 m`) en la dirección que mirás (sin necesidad de apretar `Ctrl`). Con **`Alt` + rueda** da pasos finos (`0,16 m`). Los muros y las ventanas te frenan, las puertas te dejan pasar; con **`Ctrl` + rueda** atravesás todo en la dirección exacta que mirás. |
 | **`W` / `S` o `↑` / `↓`** | Caminar hacia adelante / atrás suavemente. |
 | **`←` / `→`** | **Girar sobre tu eje** a izquierda / derecha con una sola mano. |
 | **`A` / `D`** | Paso lateral a izquierda / derecha. |
@@ -39,7 +39,7 @@ Abre la lente a `64°` (estilo gran angular arquitectónico sin recortes de pare
 - **Modo Orbital:** 1 dedo rota · 2 dedos zoom y desplazamiento libre.
 
 ### Con un visor de realidad virtual
-El botón **🥽 Entrar con visor (VR)** (pestaña **Vista**) aparece solo en el navegador de un visor que lo admite; en una compu o un celular, en su lugar, una línea avisa que hay que abrir la página en el navegador del visor. La casa se recorre a escala real, en modo Realista:
+El botón **🥽 Entrar con visor (VR)** (pestaña **Vista**) aparece solo en el navegador de un visor que lo admite; en una compu o un celular, en su lugar, una línea avisa que hay que abrir la página en el navegador del visor. La casa se recorre a escala real, en modo 3D:
 - **Palanca izquierda:** camina hacia donde mirás. **Palanca derecha:** gira de a 30°.
 - Muros y ventanas frenan; las puertas, abiertas o no, dejan pasar.
 - **Gatillo o pellizco** (también en visores sin palancas): salta al ambiente siguiente, parado y mirando como «Ir adentro de un ambiente».
@@ -79,7 +79,7 @@ El botón **🥽 Entrar con visor (VR)** (pestaña **Vista**) aparece solo en el
 
 El panel tiene cuatro pestañas: **Vista**, **Sol y Luz**, **Medidas** y **Guía**. Arriba de ellas están el modo y el selector **📍 Ir adentro de un ambiente…**. En el celular el panel se abre con **☰ Menú**.
 
-- **📐 Plano / 🏡 Realista / ✨ HD:** Plano muestra el plano aprobado como piso con los muros encima; Realista suma terreno con pendiente real, pasto, árboles, revestimientos, mobiliario y luminarias; HD agrega texturas PBR, cielo físico y post-procesado con bloom.
+- **📐 Plano / 🏡 3D / ✨ Realista:** Plano muestra el plano aprobado como piso con los muros encima; 3D suma terreno con pendiente real, pasto, árboles, revestimientos, mobiliario y luminarias; Realista agrega texturas PBR, cielo fotográfico, espejos que reflejan la habitación (computadora de gama alta) y post-procesado con bloom. Con la cámara quieta un momento, la imagen Realista se sigue afinando sola: sombras suaves, contactos y bordes.
 - **Botón ☀️ / 🌙 (al lado del modo):** pasa a horario nocturno (`21:30`) y enciende la iluminación arquitectónica, o vuelve al día.
 - **💡 Luces por Espacio** (pestaña Sol y Luz):
   - **Prender todas / Apagar todas:** control maestro de iluminación.
@@ -107,10 +107,14 @@ El panel tiene cuatro pestañas: **Vista**, **Sol y Luz**, **Medidas** y **Guía
 
 - **❄️ Aires AC:** simulación térmica por ambiente con los 4 splits (verano) o la losa radiante (invierno, con la caldera eléctrica de 20 kW del presupuesto del instalador; el agua caliente va por un termotanque eléctrico aparte); en invierno, prender un split lo usa de apoyo solo en ese ambiente. Incluye el ventilador de techo del quincho y su flujo de aire.
 - **⚡ Eléctrico:** tableros (TP, Tablero Solar TS y pilar), cuadro de circuitos y cada boca de energía con altura, circuito y uso.
-- **📶 Red / Wi-Fi:** bajada de fibra desde el pilar, rack con ONT y router en la Oficina Walter, cañerías Cat6A, AP del comedor, cámaras y mapa de cobertura Wi-Fi 5 GHz estimado (muros de steel frame incluidos).
+- **📶 Red / Wi-Fi:** bajada de fibra desde el pilar, rack con ONT y router en la Oficina Walter, cañerías Cat6A, puntos de acceso en el cielorraso de la Oficina 1 y del comedor, cámaras y mapa de cobertura Wi-Fi estimado en 5 GHz o en 2,4 GHz (muros de steel frame incluidos). El Wi-Fi del router arranca apagado y se puede prender.
 - **💧 Sanitaria:** agua fría y caliente, cisterna y bomba, cloaca, ventilaciones, pluvial y losa radiante, con el resumen de verificaciones.
 - **☀️ Solar:** paneles sobre el techo, casilla del inversor y la batería, y balance anual de generación y consumo.
-- **💡 Recomendaciones:** lista de lo que conviene revisar (clima, calefacción, electricidad, agua, Wi-Fi, solar), calculada con los números de los otros paneles; cada punto dice por qué importa y abre su panel. El botón muestra cuántos puntos hay. Son orientativas: las confirma un profesional matriculado.
+- **💡 Recomendaciones:** lista de lo que conviene revisar (clima, calefacción, electricidad, agua, Wi-Fi, solar), calculada con los números de los otros paneles; cada punto dice por qué importa y abre su panel. **Mi obra está en** ordena la lista según lo que todavía se puede decidir en esa etapa, y los choques entre gremios (una caja a menos de 10 cm de un caño) abren su pared marcada. El botón muestra cuántos puntos hay. Son orientativas: las confirma un profesional matriculado.
+- **💬 Preguntale:** 12 preguntas de todos los días (qué ambiente es el más caluroso, cuánto tarda el agua caliente, si llega el Wi-Fi…) respondidas con los números de la casa, tal como está configurada en ese momento.
+- **✋ Editar ubicaciones** (en Aires AC, Red y Wi-Fi y Seguridad): arrastrá para mover; `↻` o `Q` / `E` giran una cámara; `Supr` quita; **+ Agregar** suma. **Deshacer** y **Original** vuelven atrás; **Guardar** deja una versión con nombre y **Exportar** la baja a un archivo. `Esc` cancela el arrastre.
+- **Probar terminaciones:** tocá un mueble de la cocina, el muro de TV o el piso y elegí en la ficha otros frentes (nogal, fresno, laca), otra mesada (Calacatta, travertino) u otro piso (gris, arena, grafito). Se recuerda y viaja en el link; los tonos son orientativos.
+- **🧱 Pared por pared** (menú, pestaña Vista): elegí ambiente y pared; tocá un punto para medirlo (con el teclado, flechas de a 5 cm y con `Shift` de a 1 cm). **📷 Poner la foto:** marcá las 4 esquinas y las cajas y caños quedan dibujados a escala sobre la foto; bajá una copia, porque queda solo en ese navegador. **Imprimir el ambiente** saca sus paredes en A4.
 - **🖼️ Renders:** galería de renders por ambiente, con un botón que te lleva a ese ambiente en 3D. **🚶 1ª Persona:** entra y sale del modo 1ª Persona. **📏 Medir:** medí punto a punto con dos clics o dos toques.
 - **Paneles flotantes:** se arrastran desde el encabezado o la manija `⠿` (doble clic o `Inicio` los devuelve a su lugar) y se minimizan con `–`. En el celular, al abrir un plano se pliega el menú para que no tape el panel, y también al elegir un modo, la cámara, una vista o un ambiente, para que se vea el 3D.
 - **Con qué se calcula:** cada panel técnico lo dice en una o dos líneas al tocar «ver más» en su aviso (datos y normas de donde salen los números).
@@ -147,7 +151,7 @@ Desde PowerShell en la carpeta del repo. Una vez: `pip install -r requirements.t
   ```powershell
   python -I tools/build.py tools/out/exp_data.json tools/lib/three.bundle.js index.html
   ```
-  Las texturas PBR (HD) y los cielos HDRI (la luz de Realista: se piden la primera vez que se pasa a Realista, nunca en Plano; en calidad baja, recién en HD) se cargan desde la carpeta `textures/` (fuentes CC0 en `textures/CREDITS.md`) y los renders de la galería desde `renders/`; publicá esas carpetas junto al HTML. Sin `textures/` (o abriendo el archivo local) el visor usa las texturas básicas.
+  Las texturas PBR (Realista) y los cielos HDRI (la luz de 3D: se piden la primera vez que se pasa a 3D, nunca en Plano; en calidad baja, recién en Realista) se cargan desde la carpeta `textures/` (fuentes CC0 en `textures/CREDITS.md`) y los renders de la galería desde `renders/`; publicá esas carpetas junto al HTML. Sin `textures/` (o abriendo el archivo local) el visor usa las texturas básicas.
 - **Renders de la galería:** los JPG originales van en `renders\`; después de agregar uno, generá sus copias WebP (900 y 1200 px). Si cambiaste un JPG que ya existía, borrá antes sus dos WebP (`<nombre>-900.webp` y `<nombre>-1200.webp`): el script solo crea los que faltan. También rehace las copias chicas de las capturas de `promo\` (600 px, 480 la del hero):
   ```powershell
   python -I tools/renders.py

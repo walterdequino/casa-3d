@@ -70,6 +70,32 @@
     parent.add(m);
     return m;
   }
+  // Upholstery: a box with rounded edges (r) whose faces belly out by `puff`; soft() takes the same arguments as block()
+  function softGeo(w, h, d, r = 0.03, puff = 0.012, N = 10) {        // N: steps per side, 6 for small pieces, more for one to rumple()
+    const flat = Math.max(2, N / 2 - 4);
+    const size = [w, h, d], geo = new THREE.BoxGeometry(w, h, d, N, N, N), P = geo.attributes.position, Q = geo.attributes.normal;
+    r = Math.min(r, w * 0.45, h * 0.45, d * 0.45);
+    for (let i = 0; i < P.count; i++) {
+      const p = [P.getX(i), P.getY(i), P.getZ(i)].map((v, k) => {               // `flat` steps from the middle, the rest go to the rounded edges
+        const s = Math.sign(v) || 1, t = Math.min(1, Math.abs(v) / size[k] * 2) * N / 2, half = size[k] / 2;
+        return s * (t > flat ? half - r + r * (t - flat) / (N / 2 - flat) : t / flat * (half - r));
+      });
+      const q = p.map((v, k) => Math.max(r - size[k] / 2, Math.min(size[k] / 2 - r, v))), u = p.map((v, k) => 2 * v / size[k]);
+      const n = new THREE.Vector3(p[0] - q[0], p[1] - q[1], p[2] - q[2]).normalize(), axis = [0, 1, 2].reduce((m, k) => Math.abs(u[k]) > Math.abs(u[m]) ? k : m);
+      const belly = [0, 1, 2].reduce((v, k) => k === axis ? v : v * (1 - u[k] * u[k]), puff);
+      P.setXYZ(i, ...q.map((v, k) => v + n.getComponent(k) * r + (k === axis ? Math.sign(u[k]) * belly : 0)));
+      for (let k = 0; k < 3; k++) if (k !== axis && belly) n.setComponent(k, n.getComponent(k) + 4 * u[k] * puff / size[k] * Math.max(0, 1 - Math.abs(n.getComponent(k))));
+      Q.setXYZ(i, ...n.normalize().toArray());
+    }
+    return geo;
+  }
+  function soft(parent, material, box, tileSize = 0.9, r = 0.035, puff = 0.012) {
+    const m = block(parent, material, box, tileSize), [, , w, d, y0, y1] = box, h = y1 - y0, geo = softGeo(w, h, d, r, puff), uv = geo.attributes.uv, per = uv.count / 6;
+    [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]].forEach(([a, b], f) => { for (let i = f * per; i < (f + 1) * per; i++) uv.setXY(i, uv.getX(i) * a / tileSize, uv.getY(i) * b / tileSize); });
+    m.geometry.dispose();
+    m.geometry = geo;
+    return m;
+  }
   // card: a unit quad wound both ways with one fixed normal, so foliage is lit the same from either side
   function card(normal, y0) {
     const g = new THREE.BufferGeometry(), attr = (a, n) => new THREE.Float32BufferAttribute(a, n);
@@ -85,7 +111,8 @@
   }
 
   const panes = [], frames = [], doors = [], ledges = [];
-  const wallRecords = [], openingMeshes = [];
+  const wallRecords = [], wallBatch = [], openingMeshes = [];      // wallBatch: the solid walls as drawn (34-startup.js)
+  const PARKED = 4;                                // layer of the batched originals (34): nothing draws it. Not 1 or 2, which three gives to the eyes in VR
   // Doors that move (29b-doors.js). DOOR_LEAVES: hinged leaves {idx into D.openings, pivot, hinge, body, alongX, cx, cz};
   // SLIDING_DOORS: idx of the sliding door-windows, whose two leaves 29b builds; OPENING_PICK: idx -> the opening's pick box.
   const DOOR_LEAVES = [], SLIDING_DOORS = [], OPENING_PICK = {};
@@ -350,7 +377,9 @@
     block(roofView, [side, side, roofMat, ceilMat, side, side], [x, z, w, d, y0, y1], 1, {
       name: main ? 'Cubierta Principal (Chapa Negra)' : 'Cubierta Quincho / Cochera',
       cat: 'Techos', w, h: y1 - y0, d, y0, y1,
-      notes: [`Cielorraso a +${num(y0)} m · Borde superior +${num(y1)} m`, `Área de paño: ${num(w * d)} m²`]
+      notes: [`Cielorraso a +${num(y0)} m · Borde superior +${num(y1)} m`, `Área de paño: ${num(w * d)} m²`,
+        'Composición (dato del propietario): vigas reticuladas según ingeniería · barrera de vapor y viento · OSB · lana de vidrio con aluminio · perfil omega · chapa negra · placas de yeso',
+        'A confirmar con el constructor: dónde van la lana y el perfil omega, y hacia qué lado mira el aluminio']
     });
     const sr = new THREE.Mesh(new THREE.BoxGeometry(w, y1 - y0, d), shadowRoofMat);
     sr.position.set(x + w / 2, (y0 + y1) / 2, z + d / 2);

@@ -166,6 +166,7 @@
           'Dos filas al Norte del cerramiento de condensadoras y una 1,20 m al Sur (su sombra es como la de una fila), dejando paso de mantenimiento alrededor',
           ...(n > 9 ? ['El 10º panel no entra en el ala Norte: va en el ala social, sobre el Lavadero, a 1 m de la ventilación principal'] : []),
           `Strings ${strings(n)} en los 2 MPPT del inversor (Voc ≈ ${Math.round(Math.ceil(n / 2) * 52.7 * 1.09)} V a −10 °C con 52,7 V por panel de la hoja de datos del panel de ejemplo: supuesto a verificar con el panel comprado; máx. 500 V)`,
+          ...(n < 10 ? [`Un string de 4 paneles baja a unos ${Math.round(4 * 42.52 * (1 - 0.0029 * 45))} V con el panel a 70 °C, justo por debajo de los 150 V mínimos del inversor: en las horas de calor puede rendir menos. Con 10 paneles (5 + 5) no pasa. A confirmar con el instalador`] : []),
           'En el visor el techo es un bloque hasta el borde de las cargas (+3,30 m); en obra los soportes apoyan sobre la chapa, 0,3–0,6 m más abajo, y asoman poco sobre las cargas',
         ],
       });
@@ -185,7 +186,7 @@
       name: 'Estructura triangular de aluminio a 15°', cat: 'Energía Solar · Techo', y0: TOP, y1: TOP + LEG + RISE,
       notes: [
         'Aluminio anodizado (tipo CHIKO): triángulos cada ~1,1 m + 2 rieles horizontales por fila con grampas',
-        '15° y no 30°: a 30° se gana ~3 % al año pero sube la carga de viento, la sombra entre filas y la altura sobre las cargas; con ≥ 10° la lluvia limpia el vidrio',
+        '15° y no 30°: a 30° se gana menos de 2 % al año pero sube la carga de viento, la sombra entre filas y la altura sobre las cargas; con ≥ 10° la lluvia limpia el vidrio',
         'Fijación a los cordones superiores de las cerchas (cada 0,60 m) con bulón + arandela EPDM y sellador, sobre la cresta de la chapa: verificar viento con CIRSOC 102',
         'Con la chapa a 3° hacia el Este, los triángulos se nivelan con la pata trasera',
       ],
@@ -294,7 +295,7 @@
     tagInfo(tsG, {
       name: 'Tablero Solar (TS) · protecciones CC y CA', cat: 'Energía Solar · Casilla técnica', w: 0.28, h: 0.38, d: 0.12, y0: YB + 0.80, y1: YB + 1.18,
       notes: [
-        'CC: seccionador 2 × string 1000 V + fusibles 15 A + DPS CC tipo 2 · batería: interruptor CC 125 A',
+        'CC: seccionador 2 × string 1000 V + DPS CC tipo 2 · un string por MPPT: sin fusibles (con strings en paralelo, gPV de 25 A según la hoja de datos del panel de ejemplo; lo define el instalador) · batería: interruptor CC 125 A',
         'CA: térmica 2 × 32 A + diferencial 30 mA clase A + DPS CA tipo 2 hacia el TP del Lavadero (~8 m estimados de 6 mm²: atraviesa el muro y va por el cielorraso; caída < 1 %) · puesta a tierra propia',
         'Sin medidor bidireccional: el inversor trabaja con inyección cero (pinza CT en el TP) · si algún día se tramita Usuario-Generador, EPEC coloca el bidireccional en el pilar de la L.M.',
         'En la casilla, al costado de la batería y debajo de la bajada de CC, que llega embutida en caño metálico por el muro desde la bandeja del techo',
@@ -487,8 +488,7 @@
       if (!$('real').checked) transitionVisualMode(true, false);
       fly([4.9, groundAt(4.9, 21.4) + 1.6, 21.4], [CX0, YB + 1.2, CZM]);
     });
-    // Live readout follows the "Sol y Luz" hour / season controls (bubbling: their own handlers have already run)
-    for (const type of ['input', 'click']) document.addEventListener(type, e => { if (active && $('panel').contains(e.target)) renderLive(); });
+    document.addEventListener('casa:sun', () => { if (active) renderLive(); });      // the hour or the season changed (27)
 
     // Deterministic numbers for window.__casaSummary (33e-fan.js): option B as proposed (10 panels, boiler, diverter, zero export)
     const summary = () => {

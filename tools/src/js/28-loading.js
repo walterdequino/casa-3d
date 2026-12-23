@@ -29,17 +29,12 @@
     void fill.offsetWidth;
   }
 
-  // Compile the EXACT shader variants the next frame needs in small batches: a staging scene holds one proxy per
-  // material combination, while lights, fog and environment come from the real scene (compile's targetScene).
-  // key: the lamp regime being compiled (compileRegime below); the run stops if the scene leaves it meanwhile.
-  async function compileSceneChunked(myId, title, pctStart, pctEnd, key = '') {
-    const stage = new THREE.Scene();
-
-    // Collect one lightweight proxy per unique (material, instanced, receiveShadow) combination
+  // One lightweight proxy per unique (material, instanced, receiveShadow) combination of what the camera can see
+  function shaderProxies() {
     const seen = new Set();
     const proxies = [];
     scene.traverseVisible(o => {
-      if (!o.material || (!o.isMesh && !o.isPoints && !o.isLine && !o.isSprite)) return;
+      if (!o.material || !o.layers.test(camera.layers) || (!o.isMesh && !o.isPoints && !o.isLine && !o.isSprite)) return;      // (the batched originals are never drawn)
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mats) {
         if (!m) continue;
@@ -58,38 +53,50 @@
         proxies.push(proxy);
       }
     });
+    return proxies;
+  }
+  // Hands a batch to the driver, which compiles in parallel; resolves when its programs are ready
+  function compileProxies(batch) {
+    const stage = new THREE.Scene();
+    stage.add(...batch);
+    renderer.setRenderTarget(hqParams.on ? post.target : null);   // HQ draws into a linear HDR target: other variants
+    const ready = renderer.compileAsync(stage, camera, scene);       // KHR_parallel_shader_compile when available
+    renderer.setRenderTarget(null);
+    return ready.catch(() => { /* ignore driver warnings */ });
+  }
 
+  // Compile the EXACT shader variants the next frame needs: a staging scene holds the proxies, while lights, fog and
+  // environment come from the real scene (compile's targetScene).
+  // key: the lamp regime being compiled (compileRegime below); the run stops if the scene leaves it meanwhile.
+  async function compileSceneChunked(myId, title, pctStart, pctEnd, key = '') {
+    const proxies = shaderProxies();
     const total = Math.max(1, proxies.length);
-    const BATCH = 24;                       // most proxies reuse a cached program; bigger batches keep the driver's
-                                            // parallel compile busy and wait fewer frames
+    const BATCH = 24;                       // handed over in batches so the card keeps painting, but none waits for the one before
+    const stale = () => myId !== modeTransitionId || (key && key !== regimeKey());      // a newer call owns the card now, or the lamps changed
     let done = 0;
+    if (hqParams.on) post.compile();
     for (let i = 0; i < proxies.length; i += BATCH) {
-      if (myId !== modeTransitionId || (key && key !== regimeKey())) return false;
-      const slice = proxies.slice(i, i + BATCH);
-      for (const p of slice) stage.add(p);
-      renderer.setRenderTarget(hqParams.on ? post.target : null);   // HQ draws into a linear HDR target: other variants
-      const ready = renderer.compileAsync(stage, camera, scene);       // KHR_parallel_shader_compile when available
-      renderer.setRenderTarget(null);
-      try { await ready; } catch (e) { /* ignore driver warnings */ }
-      for (const p of slice) stage.remove(p);
-      if (myId !== modeTransitionId) return false;   // a newer call owns the card now (it may have closed it)
-      done += slice.length;
-      const frac = done / total;
-      const pct = pctStart + frac * (pctEnd - pctStart);
-      setLoadingUI(true, title, 'Armando la escena…', pct);
+      const batch = proxies.slice(i, i + BATCH);
+      compileProxies(batch).then(() => { done += batch.length; });
       await nextPaint();
+      if (stale()) return false;
     }
-    return myId === modeTransitionId && (!key || key === regimeKey());
+    while (done < proxies.length) {
+      setLoadingUI(true, title, 'Armando la escena…', pctStart + done / total * (pctEnd - pctStart));
+      await nextPaint();
+      if (stale()) return false;
+    }
+    return true;
   }
 
   // ---- Lamps on <-> off is the other half of the shaders: compiled the first time it is needed, under the card ----
   // It used to be precompiled before the card closed (40 % of the first wait, for a regime many visits never use).
   // Drawn uncompiled it freezes the page for seconds (three then links every program one by one), so render() (26) asks
   // regimePending() first: a frame of a regime not compiled yet is held, the card comes up, the programs compile in
-  // parallel batches and the frame is drawn after. The same covers a start that restores a saved Realista view.
+  // parallel batches and the frame is drawn after. The same covers a start that restores a saved 3D view.
   const regimesReady = new Set();
   let loadBusy = false, regimeBusy = false;      // loadBusy: transitionVisualMode owns the card and draws its own frame
-  const regimeKey = () => `${+hqParams.on}${+ZONES[ZONE_KEYS[0]].lights[0].light.visible}`;   // HD or not, lamps in the shader or not
+  const regimeKey = () => `${+hqParams.on}${+ZONES[ZONE_KEYS[0]].lights[0].light.visible}`;   // Realista or not, lamps in the shader or not
   function regimePending() {
     if (!realView.visible || regimesReady.has(regimeKey())) return false;
     if (!loadBusy && !regimeBusy) compileRegime();
@@ -104,6 +111,28 @@
     regimeBusy = false;
     // stopped by a mode switch (it owns the card now) or by a change of regime (regimePending starts over): keep the card
     if (!loadBusy && !regimePending()) { setLoadingUI(false); render(); }
+  }
+
+  // Realista on a computer: once the picture is up, the other regime compiles behind it, so the first night (or day) needs no
+  // card. The scene has its lamps the other way round only while a batch is handed over, never in a frame.
+  async function prewarmLamps() {
+    const from = regimeKey(), on = from[1] === '0', key = from[0] + +on;
+    if (CASA_QUALITY.tier !== 'high' || !hqParams.on || regimesReady.has(key)) return;
+    const zones = ZONE_KEYS.map(k => ZONES[k]), lamps = zones.flatMap(Z => Z.lights.map(dl => dl.light));
+    const flipped = work => {
+      const was = [...lamps, ...zones.flatMap(Z => [Z.group, Z.roofGroup])].map(o => [o, o.visible, o.castShadow]);
+      for (const [o] of was) o.visible = on;
+      for (const L of lamps) L.castShadow = false;
+      if (on) for (const s of shadowLamps.slice(0, SHADOW_BUDGET)) s.dl.light.castShadow = true;      // how many, not which, is what the shaders see
+      try { return work(); } finally { for (const [o, v, c] of was) { o.visible = v; o.castShadow = c; } }
+    };
+    const proxies = flipped(shaderProxies);
+    for (let i = 0; i < proxies.length; i += 8) {
+      while (settleTimer) await nextPaint();      // not while the camera moves (26): a batch may take a few frames
+      if (loadBusy || regimeBusy || regimeKey() !== from) return;       // the card compiles what is left
+      await flipped(() => compileProxies(proxies.slice(i, i + 8)));      // one at a time: all at once would slow the frames being drawn
+    }
+    regimesReady.add(key);
   }
 
   async function uploadPbrTexturesChunked(myId, title, pctStart, pctEnd) {
@@ -159,12 +188,12 @@
     }
 
     // Plain words and one counter: the percentage. Each step's own tally (files, shaders) restarted and read as a jump.
-    const title = wantHq ? 'Preparando la calidad HD…' : 'Preparando tu casa en 3D…';
+    const title = wantHq ? 'Preparando la vista realista…' : 'Preparando tu casa en 3D…';
     setLoadingUI(true, title, 'Empezando…', 3);
     await nextPaint();
     if (myId !== modeTransitionId) return;
 
-    if (wantHq) loadHdriEnv();                    // the low tier fetches it only for HD (27): start it with the textures
+    if (wantHq) loadHdriEnv();                    // the low tier fetches it only for Realista (27): start it with the textures
     if (wantHq && !pbrReady) {
       setLoadingUI(true, title, 'Descargando materiales…', 6);
       await nextPaint();
@@ -211,6 +240,6 @@
     setLoadingUI(true, title, '¡Listo!', 100);
     await nextPaint();
     await new Promise(r => setTimeout(r, 120));
-    if (myId === modeTransitionId) { loadBusy = false; setLoadingUI(false); probeFps(); }
+    if (myId === modeTransitionId) { loadBusy = false; setLoadingUI(false); render(); probeFps(); setTimeout(prewarmLamps, 1500); }
   }
 

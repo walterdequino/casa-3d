@@ -1,7 +1,7 @@
 """Graba el recorrido automático del visor (modo #tour) en MP4 para el video promocional.
 
 Uso:
-  python -I tools/tour.py                          horizontal (1920×1080, versión larga ~75 s) y vertical (1080×1920, ~40 s)
+  python -I tools/tour.py                          horizontal (1920×1080, versión larga ~91 s) y vertical (1080×1920, ~40 s)
   python -I tools/tour.py --format feed            solo uno: horizontal | vertical | feed (4:5, 1080×1350, ~40 s) | both | all
   python -I tools/tour.py --fps 30 --page ../casa-3d-demo/demo.html --version short
   python -I tools/tour.py --solo-redes             no graba: rehace las copias (redes, web, portadas) desde los MP4 ya grabados
@@ -30,7 +30,6 @@ Requiere ffmpeg (una vez: winget install Gyan.FFmpeg): variable FFMPEG con la ru
 import argparse, base64, io, os, re, shutil, subprocess, sys, time
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)                        # -I leaves the script's folder out of sys.path
 import check                                     # noqa: E402  DevTools client, http server and browser lookup
 import renders                                   # noqa: E402  smaller copies of the promo stills

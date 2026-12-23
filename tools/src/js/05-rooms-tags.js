@@ -17,7 +17,7 @@
       extra: 'Split Inverter Grafito 3500 frigorías sobre puerta P3 · Puerta P3 y ventana V4 Este' },
     { key: 'oficina2',   name: 'Oficina Walter',       sec: 'Interior',           x0: 13.561, x1: 16.597, z0: 15.728, z1: 18.793, h: H,
       plan: 'Exp. 721: 3,04 × 3,07 m · Plano 92: 3,05 × 3,05 m',
-      extra: 'Escritorio 2,55 m (3×24" + 2 torres PC) · TV 65" + PS5 · Split Inverter Grafito 3500 frigorías sobre P3 · Rack de red con ONT de fibra y router Wi-Fi principal (muro Oeste) · Cortinado doble V4 Este' },
+      extra: 'Escritorio 2,55 m (3×24" + 2 torres PC) · TV 65" + PS5 · Split Inverter Grafito 3500 frigorías sobre P3 · Rack de red con ONT de fibra y router (muro Oeste) · Cortinado doble V4 Este' },
     { key: 'bano_serv',  name: 'Baño Servicio',        sec: 'Interior',           x0: 13.555, x1: 16.152, z0: 18.926, z1: 20.344, h: H,
       plan: 'Exp. 721: 2,60 × 1,42 m · Plano 92: 2,60 × 1,40 m',
       extra: 'Pared húmeda única Norte: Vanitory nogal 0,74 m + Bidet + Inodoro + Ducha walk-in Este bajo V6 · Puerta P2' },
@@ -76,11 +76,13 @@
     g.fillText(text, c.width / 2, 50);
     return texture(c);
   }
-  // Room and opening labels live on their own layer: in HD they are drawn after the post-processing chain (25), whose
+  // Room and opening labels live on their own layer: in Realista they are drawn after the post-processing chain (25), whose
   // antialiasing, sharpening and ambient occlusion would smear and darken their text. Picking skips sprites anyway (29).
-  const LABEL_LAYER = 2;
+  const LABEL_LAYER = 5;                           // not 1 or 2: in VR three draws those for one eye only
   camera.layers.enable(LABEL_LAYER);
-  const fitData = (sp, compact) => { sp.layers.set(LABEL_LAYER); sp.userData.fit = { w: sp.scale.x, h: sp.scale.y, full: sp.material.map, compact, ca: compact.image.width / 96 }; };
+  const screenLabels = [];
+  const labelsShown = () => screenLabels.some(o => { while (o && o.visible) o = o.parent; return !o; });
+  const fitData = (sp, compact) => { screenLabels.push(sp); sp.layers.set(LABEL_LAYER); sp.userData.fit = { w: sp.scale.x, h: sp.scale.y, full: sp.material.map, compact, ca: compact.image.width / 96 }; };
   const roomPickMeshes = {};
   for (const r of ROOM_BOUNDS) {
     const rw = r.x1 - r.x0, rd = r.z1 - r.z0;
@@ -124,6 +126,7 @@
     sp.renderOrder = 11;
     sp.position.set((r.x0 + r.x1) / 2, H + 0.18, (r.z0 + r.z1) / 2);
     sp.userData.baseH = r.h;
+    sp.userData.roomKey = r.key;                 // a click on it goes into the room (29)
     fitData(sp, compactBadge(r.name, '700 50px system-ui, "Segoe UI", Arial, sans-serif', 'rgba(18, 30, 40, 0.88)', '#58c4f6', '#ffffff'));
     roomTags.add(sp);
   }

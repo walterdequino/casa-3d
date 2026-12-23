@@ -46,6 +46,8 @@
       const vShoeLightMat = new THREE.MeshStandardMaterial({ color: 0xe2ddd4, roughness: 0.65 });
       const vBoxMat = new THREE.MeshStandardMaterial({ color: 0xd4cdc2, roughness: 0.88 });
 
+      cloth('linen', ...vGarmentMats); cloth('fabric', vBoucleMat); cloth('carpet', vRugMat);
+
       const addHangingRack = (parent, x0, x1, zMid, yRod, dropLen, count, seedOff) => {
         const wSpan = x1 - x0;
         const rod = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, wSpan, 14).rotateZ(Math.PI / 2), vBlackMat), parent);
@@ -61,7 +63,7 @@
           const hng = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.014, dG * 0.88), vBlackMat), parent);
           hng.position.set(gx, yRod - 0.035, zMid);
           // Hanging garment volume
-          const gar = addCast(new THREE.Mesh(new THREE.BoxGeometry(thk, hG, dG), vGarmentMats[idx]), parent);
+          const gar = addCast(new THREE.Mesh(softGeo(thk, hG, dG, 0.012, 0.008, 6), vGarmentMats[idx]), parent);
           gar.position.set(gx, yRod - 0.045 - hG / 2, zMid);
         }
       };
@@ -69,7 +71,7 @@
         let cy = yBase;
         for (let i = 0; i < layers; i++) {
           const lh = 0.042 + ((i + seedOff) % 2) * 0.012;
-          const m = addCast(new THREE.Mesh(new THREE.BoxGeometry(w - i * 0.006, lh, d - i * 0.005), vGarmentMats[(i * 2 + seedOff) % vGarmentMats.length]), parent);
+          const m = addCast(new THREE.Mesh(softGeo(w - i * 0.006, lh, d - i * 0.005, 0.018, 0.004, 6), vGarmentMats[(i * 2 + seedOff) % vGarmentMats.length]), parent);
           m.position.set(cx, cy + lh / 2, zMid);
           cy += lh + 0.003;
         }
@@ -377,7 +379,7 @@
         w: 1.88, h: 0.012, d: 0.76, y0: 0, y1: 0.012,
         notes: ['Alfombra pasillo tejido plano bouclé gris piedra cálido (1,88 × 0,76 m)', 'Aporta calidez al pisar descalzo entre los frentes de placard y el acceso al baño']
       });
-      block(rugG, vRugMat, [13.06, 6.82, 1.88, 0.76, 0.002, 0.012], 0.8);
+      rug(rugG, vRugMat, [13.06, 6.82, 1.88, 0.76]);
       realView.add(rugG);
 
       // 6) PERFIL LINEAL LED EMPOTRADO EN CIELORRASO (1,80 m · 18 W · CRI 95) + LUZ DE AMBIENTE CON SOMBRAS

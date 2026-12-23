@@ -129,7 +129,7 @@
   const obstacleRoots = [];
   (function walk(o) {
     const info = o.userData.info;
-    if (info) { if (!info.isRoom && !/^(Abertura|Techos)/.test(info.cat || '')) obstacleRoots.push(o); return; }
+    if (info) { if (!info.isRoom && !/^(Abertura|Techos|Terminaciones)/.test(info.cat || '')) obstacleRoots.push(o); return; }
     for (const c of o.children) walk(c);
   })(world);
   let obstacleBoxes = null;
@@ -272,7 +272,7 @@
   }
   function toggleDoor(dr) {
     setDoorOpen(dr, !dr.open);
-    if (dr.open && !$('real').checked) notice('Las hojas de las puertas se ven en modo Realista.', 'Pasar a Realista', () => transitionVisualMode(true, false));
+    if (dr.open && !$('real').checked) notice('Las hojas de las puertas se ven en modo 3D.', 'Pasar a 3D', () => transitionVisualMode(true, false));
   }
   function reconfigDoor(dr, change) {             // another hinge side, direction or running leaf: same door, new sweep
     change();
@@ -327,7 +327,7 @@
     for (const dr of houseDoors) { if (open) doorClashes(dr); dr.open = open; }
     if (houseDoors.some(d => d.cb)) all.click();  // the simulation takes them in one go (linkHvacDoors hears that click)
     moveDoors(false);
-    if (open && !$('real').checked) notice('Las hojas de las puertas se ven en modo Realista.', 'Pasar a Realista', () => transitionVisualMode(true, false));
+    if (open && !$('real').checked) notice('Las hojas de las puertas se ven en modo 3D.', 'Pasar a 3D', () => transitionVisualMode(true, false));
   });
   $('doorSweeps').addEventListener('change', () => {
     const on = $('doorSweeps').checked;

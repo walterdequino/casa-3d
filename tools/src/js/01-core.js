@@ -2,7 +2,7 @@
   // ---- page config (shell.html <head>; tools/demo.py flips it for the public demo) -----------------------------
   // casa-id suffixes every localStorage key: two houses on one domain never share a saved view. casa-demo "1" is the
   // public demo (sales link and "Quiero el de mi casa" button), "0" a client's deliverable. casa-start "real" opens a
-  // first visit in Realista from the street instead of the plan.
+  // first visit in 3D from the street instead of the plan.
   const pageMeta = name => (document.querySelector(`meta[name="casa-${name}"]`) || {}).content || '';
   const CASA = { id: pageMeta('id') || 'casa', demo: pageMeta('demo') === '1', start: pageMeta('start') === 'real' ? 'real' : 'plan' };
   const storeKey = name => `casa-3d:${name}:${CASA.id}`;
@@ -15,7 +15,7 @@
     for (const el of document.querySelectorAll('.demo-only')) el.hidden = false;
     // The plan of servicio.html that includes each button above Base (styles.css shows it as a small tag)
     const PLANS = { btnRenders: 'Plus', btnFpQuick: 'Plus', btnTour: 'Plus', btnHvacSim: 'Premium', btnElecPlan: 'Premium', btnRedPlan: 'Premium',
-      btnAguaPlan: 'Premium', btnSolar: 'Premium', btnSegPlan: 'Premium', btnRecs: 'Premium', btnXr: 'Premium', xrHint: 'Premium' };
+      btnAguaPlan: 'Premium', btnSolar: 'Premium', btnSegPlan: 'Premium', btnRecs: 'Premium', btnPared: 'Premium', btnAsk: 'Premium', btnXr: 'Premium', xrHint: 'Premium' };
     for (const [id, plan] of Object.entries(PLANS)) $(id).dataset.plan = plan;
   }
   // ---- Aviso: the viewer's one disclaimer; change the wording here only --------------------------------------
@@ -87,8 +87,9 @@
   const S = D.site, G = S.grid, H = D.height;
   const canvas = $('view');
 
-  // three r187 port of a scene tuned on r147. Hex colours were authored as raw (legacy) values: keep them unconverted.
-  THREE.ColorManagement.enabled = false;
+  // Hex colours are sRGB swatches and the lighting maths is linear: three converts them (until 2026-12 they were used raw,
+  // which washed every painted material out). setRGB() and the light colours built with it stay linear.
+  THREE.ColorManagement.enabled = true;
   // Physical light units: r147's legacy mode scaled every punctual / hemisphere light by PI; LU restores that scale.
   const LU = Math.PI;
   // Each house PointLight stands in for a room's spread of downlights, not one bulb: keep the range-based falloff
@@ -104,18 +105,39 @@
     '\treturn 1.0;\n}\n');
   // Interior sky occlusion: the daylight probe grid stores in its spare 28th channel how enclosed each probe is
   // (1 inside rooms, 0.5 in the open galleries). Hemisphere light and sky IBL have no notion of walls, so indoors they
-  // are dimmed by that factor and the probes' window light takes over: rooms darken away from their windows and
-  // glossy floors stop mirroring the open sky.
+  // are dimmed by that factor and the probes' window light takes over: rooms darken away from their windows, and
+  // what shines indoors reflects the light of the room instead of a blue sky.
   patchChunk('lightprobes_pars_fragment', 'uniform vec3 probesResolution[ NUM_LIGHT_PROBE_GRIDS ];',
-    'uniform vec3 probesResolution[ NUM_LIGHT_PROBE_GRIDS ];\nfloat probeInterior = 0.0;');
-  patchChunk('lightprobes_pars_fragment', '\tvec3 c8 = s6.xyz;', '\tvec3 c8 = s6.xyz;\n\tprobeInterior = s6.w;');
+    'uniform vec3 probesResolution[ NUM_LIGHT_PROBE_GRIDS ];\nfloat probeInterior = 0.0;\nvec3 probeSH[ 4 ];');
+  patchChunk('lightprobes_pars_fragment', '\tvec3 c8 = s6.xyz;', '\tvec3 c8 = s6.xyz;\n\tprobeInterior = s6.w;\n\tprobeSH[ 0 ] = c0; probeSH[ 1 ] = c1; probeSH[ 2 ] = c2; probeSH[ 3 ] = c3;');
   patchChunk('lights_fragment_begin',
     'if ( probeGrid == UNROLLED_LOOP_INDEX ) irradiance += getLightProbeGridIrradiance( probesSH[ i ], probesMin[ i ], probesMax[ i ], probesResolution[ i ], probeWorldPos, probeWorldNormal );',
     'if ( probeGrid == UNROLLED_LOOP_INDEX ) { vec3 gridIrradiance = getLightProbeGridIrradiance( probesSH[ i ], probesMin[ i ], probesMax[ i ], probesResolution[ i ], probeWorldPos, probeWorldNormal ); irradiance = irradiance * ( 1.0 - 0.65 * probeInterior ) + gridIrradiance; }');
   patchChunk('lights_fragment_maps', '\t\t\tiblIrradiance += getIBLIrradiance( geometryNormal );',
     '\t\t\tiblIrradiance += getIBLIrradiance( geometryNormal );\n\t\t\t#if NUM_LIGHT_PROBE_GRIDS > 0\n\t\t\t\tiblIrradiance *= 1.0 - 0.65 * probeInterior;\n\t\t\t#endif');
+  // With the hemisphere light at zero the sky's diffuse light is being sampled direction by direction (still-camera
+  // refinement, 25): the diffuse half of the environment steps aside, its reflections stay.
+  patchChunk('lights_fragment_maps', '#if NUM_LIGHT_PROBE_GRIDS > 0\n\t\t\t\tiblIrradiance',
+    '#if NUM_HEMI_LIGHTS > 0\n\t\t\t\tif ( hemisphereLights[ 0 ].skyColor.b <= 0.0 ) iblIrradiance *= 0.0;\n\t\t\t#endif\n\t\t\t#if NUM_LIGHT_PROBE_GRIDS > 0\n\t\t\t\tiblIrradiance');
+  // Tone curve: AgX (highlights desaturate like film instead of clipping) with a photographic contrast and saturation
+  // grade in display space. 3D tone-maps in the materials and Realista in the final pass; both run this function.
+  patchChunk('tonemapping_pars_fragment', 'vec3 CustomToneMapping( vec3 color ) { return color; }',
+    `vec3 CustomToneMapping( vec3 color ) {
+      vec3 c = pow( AgXToneMapping( color ), vec3( 1.0 / 2.2 ) );
+      c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.42 );
+      float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+      c = clamp( mix( vec3( l ), c, 1.22 ), 0.0, 1.0 );
+      return pow( c, vec3( 2.2 ) );
+    }`);
   patchChunk('lights_fragment_maps', '\tradiance += iblRadiance;',
-    '\t#if NUM_LIGHT_PROBE_GRIDS > 0\n\t\tiblRadiance *= 1.0 - 0.5 * probeInterior;\n\t#endif\n\tradiance += iblRadiance;');
+    `\t#if NUM_LIGHT_PROBE_GRIDS > 0
+\t\tif ( probeInterior > 0.0 ) {      // the same probe seen along the reflected ray: a polished top is brighter towards the window
+\t\t\tvec3 roomR = transformNormalByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix );
+\t\t\tvec3 roomL = max( probeSH[ 0 ] * 0.282095 + 0.488603 * ( probeSH[ 1 ] * roomR.y + probeSH[ 2 ] * roomR.z + probeSH[ 3 ] * roomR.x ), probeSH[ 0 ] * 0.12 );
+\t\t\tiblRadiance = mix( iblRadiance, mix( roomL, irradiance * RECIPROCAL_PI, material.roughness * material.roughness ), 0.94 * probeInterior );
+\t\t}
+\t#endif
+\tradiance += iblRadiance;`);
 
   let renderer;
   try {

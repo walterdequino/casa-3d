@@ -39,21 +39,21 @@ NIGHT = dict(DAY, hour=21.5, night=True)
 # name: (query, hash, saved view or None for the default one, max draw calls in one frame[, extras])
 # extras: {"page": "demo"} checks the anonymous demo build, {"size": (w, h)} a phone-sized viewport
 VIEWS = {
-    "plan":        ("", "", None, 270),
-    "real_day":    ("", "", DAY, 1500),
-    "real_night":  ("", "", NIGHT, 2150),
-    "hq_night":    ("", "", dict(NIGHT, hq=True), 2150),
-    "room_cocina": ("", "snap=room:cocina", None, 650),
-    "hvac":        ("", "snap=hvac", None, 1250),
-    "elec":        ("", "snap=elec", None, 1900),
-    "red":         ("", "snap=red", None, 1450),
-    "agua":        ("", "snap=agua", None, 1350),
-    "roof_open":   ("", "snap=roof:0", None, 1100),
-    "solar":       ("", "snap=solar", None, 1350),
-    "seg":         ("", "snap=seg", None, 1350),
-    "low_day":     ("q=low", "", DAY, 1500),
-    "demo_day":    ("", "", DAY, 1400, {"page": "demo"}),
-    "mobile":      ("", "", DAY, 1200, {"size": (390, 844)}),
+    "plan":        ("", "", None, 80),
+    "real_day":    ("", "", DAY, 1000),
+    "real_night":  ("", "", NIGHT, 1200),
+    "hq_night":    ("", "", dict(NIGHT, hq=True), 1200),
+    "room_cocina": ("", "snap=room:cocina", None, 520),
+    "hvac":        ("", "snap=hvac", None, 800),
+    "elec":        ("", "snap=elec", None, 1350),
+    "red":         ("", "snap=red", None, 950),
+    "agua":        ("", "snap=agua", None, 850),
+    "roof_open":   ("", "snap=roof:0", None, 700),
+    "solar":       ("", "snap=solar", None, 850),
+    "seg":         ("", "snap=seg", None, 850),
+    "low_day":     ("q=low", "", DAY, 1000),
+    "demo_day":    ("", "", DAY, 950, {"page": "demo"}),
+    "mobile":      ("", "", DAY, 780, {"size": (390, 844)}),
 }
 
 # Runs before the viewer's own scripts in every page: saved view from ?view=, draw-call counter.
@@ -290,8 +290,9 @@ LOCAL_FILE = r"[\w./-]+\.(?:html|webp|jpe?g|png|mp4)"
 PARITY = {
     "btnRenders": "imágenes realistas", "btnHvacSim": "aires acondicionados", "btnElecPlan": "plano eléctrico",
     "btnRedPlan": "red y wi-fi", "btnAguaPlan": "sanitaria", "btnSolar": "energía solar", "btnSegPlan": "seguridad",
+    "btnPared": "pared por pared", "btnAsk": "preguntale a la casa",
     "btnRecs": "recomendaciones", "btnFpQuick": "primera persona", "btnMeasure": "medidas punto a punto",
-    "plan": "modos plano", "real": "realista", "hq": "modo hd", "btnNightQuick": "modo noche",
+    "plan": "modos plano", "real": "plano, 3d y realista", "hq": "realista (texturas fotográficas", "btnNightQuick": "modo noche",
     "btnTour": "recorrido automático", "btnXr": "realidad virtual", "btnSunDay": "un día de sol",
     "btnDoorsAll": "puertas que abren", "btnLite": "calidad gráfica automática",
 }
@@ -402,7 +403,7 @@ def run_view(b, base_url, run, query, hash_, view):
     if not b.wait(ready, 240):
         problems.append("la vista no terminó de cargar en 4 minutos")
     secs = time.time() - t0                             # navigation -> loading card closed (polled every 0.25 s)
-    time.sleep(1.5)                                    # a mode switch (HD) may start a moment after load
+    time.sleep(1.5)                                    # a mode switch (Realista) may start a moment after load
     b.wait(ready, 240)
     png, still = b.stable_png()
     draws = b.eval(COUNT_FRAME)

@@ -99,9 +99,13 @@ for path, want in PINNED.items():                 # hash LF bytes: a Windows che
     got = hashlib.sha256(open(path, "rb").read().replace(b"\r\n", b"\n")).hexdigest()
     assert got == want, f"{path}: sha256 {got} != pinned {want}"
 
+tex = hashlib.sha256()                            # the version in every texture's address (TEX_V in 03-pbr.js)
+for path in sorted(glob.glob(os.path.join(os.path.dirname(src), os.pardir, "textures", "*", "*"))):
+    tex.update(os.path.basename(path).encode() + open(path, "rb").read())
+
 parts = {
     "/*__STYLES__*/\n": read(os.path.join(src, "styles.css")),   # marker lines are replaced newline included
-    "/*__APP__*/\n": "".join(strip_comments(read(p)) for p in js),
+    "/*__APP__*/\n": "".join(strip_comments(read(p)) for p in js).replace("__TEX_V__", tex.hexdigest()[:8]),
     "__PLAN_JSON__": read(data).replace("<", "\\u003c"),     # cannot close the script element
     "/*__THREE__*/": read(three),
 }

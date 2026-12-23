@@ -9,8 +9,6 @@
       const cgReflectMat = new THREE.MeshStandardMaterial({ color: 0xdca03a, emissive: 0x6a4208, emissiveIntensity: 0.35, roughness: 0.32, metalness: 0.3 });
       const cgPotMat     = new THREE.MeshStandardMaterial({ color: 0x4b4d52, roughness: 0.82, envMapIntensity: 0.42 });
       const cgSoilMat    = new THREE.MeshStandardMaterial({ color: 0x352b22, roughness: 0.96 });
-      const cgLeaf1Mat   = new THREE.MeshStandardMaterial({ color: 0x4c6244, roughness: 0.72, envMapIntensity: 0.42 });
-      const cgLeaf2Mat   = new THREE.MeshStandardMaterial({ color: 0x687c5a, roughness: 0.70, envMapIntensity: 0.42 });
 
       // 1) Cielorraso Arquitectónico con Dos Fajas de Listones de Madera Lapacho + 2 Líneas LED Continuas 48V (roofFixtures)
       Z.watts += 28;
@@ -111,14 +109,8 @@
         // Sculptural multi-stem ornamental olive / sierra shrub
         const stem = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.026, 0.42, 8), cgLapachoMat), pG);
         stem.position.set(mx, gy + 0.74, mz);
-        for (const [ox, oy, oz, rad, mat] of [
-          [0, 1.04, 0, 0.21, cgLeaf1Mat], [-0.12, 0.94, 0.08, 0.16, cgLeaf2Mat],
-          [0.13, 0.96, -0.07, 0.17, cgLeaf2Mat], [0.04, 1.16, 0.05, 0.14, cgLeaf1Mat],
-          [-0.08, 1.08, -0.10, 0.14, cgLeaf1Mat]
-        ]) {
-          const fol = addCast(new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 1), mat), pG);
-          fol.position.set(mx + ox, gy + oy, mz + oz);
-        }
+        foliage(pG, [[0, 1.04, 0, 0.21], [-0.12, 0.94, 0.08, 0.16], [0.13, 0.96, -0.07, 0.17], [0.04, 1.16, 0.05, 0.14], [-0.08, 1.08, -0.10, 0.14]]
+          .map(([ox, oy, oz, rad]) => [mx + ox, gy + oy, mz + oz, rad]), 3, [0.80, 1.0, 0.74], 1.5);
         realView.add(pG);
       }
 

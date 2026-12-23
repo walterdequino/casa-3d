@@ -3,7 +3,8 @@
   // them with a limit; no verdict is typed here and no rule names a room, so another house gives another list. Thresholds
   // that are this viewer's own criterion (not a norm) are in LIM and are said as such in the text. No money anywhere.
   // Each item: area, severity (ya / rev / dato), what was detected with its number, why it matters, what to consider and
-  // a button that opens the panel it comes from. window.__casaRecs() returns the list for automatic checks, and summary()
+  // a button that opens the panel it comes from. With the stage of the works chosen (#recsStage, kept and shared like any
+  // [data-keep]) the list is grouped by how urgent each point is instead of by area. window.__casaRecs() returns the list for automatic checks, and summary()
   // its counts for window.__casaSummary (33e-fan.js).
   const recsPanel = (() => {
     const btn = $('btnRecs'), hud = $('recsHud'), list = $('recsList');
@@ -22,6 +23,19 @@
     };
     const n1 = (v, d = 1) => v.toFixed(d).replace('.', ','), n0 = v => Math.round(v).toLocaleString('es-AR');
     const kw = w => `${n1(w / 1000, 2)} kW`, join = a => (a.length > 1 ? `${a.slice(0, -1).join(', ')} y ${a[a.length - 1]}` : a[0] || '');
+
+    // Stages of the works: during which ones each area's points can still be changed without breaking anything, [first in
+    // which it is urgent, last]. An assumed order, said so in the panel. An area that is not here, or a plain "dato" out of
+    // DATED, has no deadline.
+    const STAGES = ['', 'Todavía en los planos', 'Platea y estructura', 'Caños y cables: paredes y pisos abiertos', 'Cerrando paredes, pisos y cielorrasos', 'Terminaciones y muebles', 'Terminada'];
+    const WHEN = { 'Pendientes de definir': [1, 3], Puertas: [2, 3], Aislación: [2, 4], Electricidad: [2, 4], 'Clima · verano': [3, 4], Calefacción: [3, 4],
+      Agua: [3, 4], 'Agua caliente': [3, 5], 'Wi-Fi': [3, 4], Seguridad: [3, 4], 'Choques entre gremios': [3, 4] };
+    const DATED = new Set(['Aislación', 'Calefacción', 'Choques entre gremios']);
+    const TURNS = { now: '⏰ Decidilo ahora', time: '🟢 Hay tiempo', late: '🔒 Ya se pasó el momento fácil', free: 'ℹ️ Para saber, sin fecha' };
+    const turnOf = (r, stage) => {
+      const w = r.sev === 'dato' && !DATED.has(r.area) ? null : WHEN[r.area];
+      return !w ? 'free' : stage < w[0] ? 'time' : stage > w[1] ? 'late' : 'now';
+    };
 
     // Where each item sends the user
     const openHvac = mode => () => { hvacSim.setActive(true); hvacSim.setMode(mode); };
@@ -55,7 +69,7 @@
         const HV = hvacSim.facts(), ext = `${n1(HV.cool.ext)} °C afuera`, tDes = `${n1(HV.tDesign).replace('-', '−')} °C`;
         for (const r of HV.cool.rooms) {
           if (!r.unit || r.temp <= r.set + LIM.overSet) continue;
-          const what = `${r.name}: con ${ext} y todos los aires prendidos queda en ${n1(r.temp)} °C, y el equipo pide ${n1(r.set, 0)} °C. El split de ${n0(r.unit.fg)} frigorías ${r.unit.full ? 'trabaja al máximo y no llega' : 'no alcanza a bajarlo'}`;
+          const what = `${r.name}: con ${ext} y todos los aires prendidos queda en ${n1(r.temp)} °C, y el equipo pide ${n1(r.set, 0)} °C. ${r.unit.n > 1 ? `Sus ${r.unit.n} splits (${n0(r.unit.fg)} frigorías en total) ${r.unit.full ? 'trabajan al máximo y no llegan' : 'no alcanzan a bajarlo'}` : `El split de ${n0(r.unit.fg)} frigorías ${r.unit.full ? 'trabaja al máximo y no llega' : 'no alcanza a bajarlo'}`}`;
           // Over its setpoint but under the comfort ceiling: worth knowing, not a reason for more equipment
           if (r.temp <= LIM.hot) add('Clima · verano', 'dato',
             `${what} a ese valor, pero el ambiente sigue por debajo de los ${n1(LIM.hot)} °C que este visor toma como techo de confort (criterio propio, no una norma).`,
@@ -73,7 +87,16 @@
           'El aire frío llega mezclado y con menos fuerza a los ambientes que están lejos del equipo.',
           `Considerar un equipo propio en ${join(far.map(r => r.name))}, subir la velocidad del que ${far.length > 1 ? 'los' : 'lo'} atiende o dar sombra a sus ventanas.`,
           'Ver en Clima', openHvac('cool'));
-        const noAc = HV.cool.rooms.filter(r => !r.served && r.temp > LIM.hot);
+        // Splits moved by hand in the Clima panel: rooms left without theirs, and places with a notice
+        for (const l of HV.lost) {
+          const t = HV.cool.rooms.find(r => r.key === l.key).temp;
+          add('Clima · ubicación de los aires', t > LIM.hot + 2 ? 'ya' : 'rev', `${l.name} quedó sin split: el suyo está ahora en ${l.now}. Con ${ext} llega a ${n1(t)} °C.`,
+            'El ambiente pierde su propio equipo y depende del aire de los de al lado.',
+            `Prever otro equipo para ${l.name} o devolver el suyo a su lugar.`, 'Ver en Clima', openHvac('cool'));
+        }
+        for (const p of HV.places) if (p.warn.length) add('Clima · ubicación de los aires', 'rev', `Split ${p.label}: ${p.warn.join('; ')}.`,
+          'Un split tapado o mal apuntado enfría menos, molesta y es difícil de limpiar.', 'Buscarle otro lugar con «Editar ubicaciones», o verificarlo con el manual del equipo elegido.', 'Ver en Clima', openHvac('cool'));
+        const noAc = HV.cool.rooms.filter(r => !r.served && r.temp > LIM.hot && !HV.lost.some(l => l.key === r.key));
         if (noAc.length) add('Clima · verano', 'dato',
           `Sin aire acondicionado: ${join(noAc.map(r => `${r.name} (${n1(r.temp)} °C)`))} con ${ext}.`,
           'Son ambientes a los que no llega el aire de ningún equipo: siguen a los de al lado y al exterior.',
@@ -86,7 +109,7 @@
           'El calor que baja al terreno se pierde y no calienta la casa.', 'Poner EPS de 50 mm y banda perimetral bajo el contrapiso (EN 1264-4 pide R ≥ 1,25 m²K/W).', 'Ver en Clima', openHvac('heat'));
         const short = Object.entries(d.rooms).map(([k, v]) => ({ name: HV.roomName[k], lack: v.Q - v.cap, Q: v.Q })).filter(r => r.lack > LIM.floorShort).sort((a, b) => b.lack - a.lack);
         if (short.length) add('Calefacción', 'rev',
-          `La losa radiante sola no alcanza en ${join(short.map(r => `${r.name} (le faltan ${n0(r.lack)} W de ${n0(r.Q)})`))} el día más frío de diseño (${tDes}): en total ${kw(d.short)}.`,
+          `La losa radiante sola no alcanza en ${join(short.map(r => `${r.name} (le faltan ${n0(r.lack)} W de ${n0(r.Q)})`))} el día más frío de diseño (${tDes}): en toda la casa faltan ${kw(d.short)}.`,
           'El piso no puede pasar de 29 °C (33 en baños): con mucho vidrio o poca superficie con caños, el ambiente pide más de lo que el piso puede dar.',
           `Prever un apoyo en ${short.length > 1 ? 'esos ambientes' : 'ese ambiente'} (el split en calor), más superficie con caños o vidrios de baja emisividad. No se arregla con una caldera más grande.`,
           'Ver en Clima', openHvac('heat'));
@@ -114,7 +137,7 @@
         if (env.uRoofSummer > env.roofCSummerDark) add('Aislación', 'rev',
           `El techo (U ${n1(env.uRoofSummer, 2)} W/m²K) no llega al nivel C de IRAM 11605 para el verano bajo chapa oscura, que pide ${n1(env.roofCSummerDark, 2)} o menos${env.uRoofSummer <= env.roofCSummer ? ` (sin la corrección por color, ${n1(env.roofCSummer, 2)})` : ''}.`,
           'Por el techo entra buena parte del calor del verano: es lo que más hace trabajar a los aires.',
-          'Considerar más aislación sobre el cielorraso o una chapa de color claro.', 'Ver en Clima', openHvac('cool'));
+          'Considerar más aislación sobre el cielorraso: la chapa negra ya está definida.', 'Ver en Clima', openHvac('cool'));
         if (env.uWall > env.wallASummer) add('Aislación', 'dato',
           `Los muros (U ${n1(env.uWall, 2)} W/m²K) quedan en nivel B de IRAM 11605 en verano; el nivel A pide ${n1(env.wallASummer, 2)} o menos.`,
           'Es un nivel intermedio: cumple, sin ser el mejor.', 'Con algo más de aislación exterior se llega al nivel A: consultarlo con el constructor si todavía se está a tiempo.', 'Ver en Clima', openHvac('cool'));
@@ -160,7 +183,7 @@
           `En la ducha más lejana hay que dejar correr ${n1(W.waitL)} L (unos ${n0(W.waitS)} s) hasta que llega el agua caliente: el caño tiene ${n1(W.waitM)} m.`,
           'Es agua y tiempo que se pierden cada vez que se abre la canilla.', 'Considerar un retorno con recirculadora, o acercar el termotanque a ese baño.', 'Ver en Sanitaria', openAgua('lavadero'));
         if (W.showerMinEach < LIM.showerMin) add('Agua caliente', W.showerMin < LIM.showerMin ? 'ya' : 'rev',
-          `El termotanque de ${AG.heater.nominalL} L rinde ${AG.heater.v40L} L de agua tibia: unos ${n0(W.showerMin)} min de ducha, o ${n0(W.showerMinEach)} min cada una si se usan ${W.showers} a la vez. Después tarda ${AG.heater.firstMin} min para otra ducha y ${hm(W.heatMin)} en recuperarse entero.`,
+          `El termotanque de ${AG.heater.nominalL} L rinde ${AG.heater.v40L} L de agua tibia: unos ${n0(W.showerMin)} min de ducha, o ${n0(W.showerMinEach)} min cada una si se usan ${W.showers} a la vez. Después tarda ${AG.heater.firstMin} min para otra ducha corta (unos ${n0(W.firstShower)} min) y ${hm(W.heatMin)} en recuperarse entero.`,
           'Si se termina el agua caliente hay que esperar: con visitas o duchas seguidas se nota.', 'Ver con el instalador si conviene un termotanque de más litros o más potencia, o escalonar las duchas.',
           'Ver en Sanitaria', openAgua('lavadero'));
         if (!AG.heaterFits) add('Agua caliente', 'ya', `El termotanque que propone el instalador (${n1(AG.heater.w, 2)} × ${n1(AG.heater.d, 2)} × ${n1(AG.heater.h, 2)} m) no entra en el módulo técnico dibujado.`,
@@ -174,10 +197,13 @@
       // ---- Wi-Fi ----
       layer('Wi-Fi', () => {
         const RD = redPlan.facts();
-        for (const z of RD.zones) if (z.grade === 'Regular' || z.grade === 'Débil') add('Wi-Fi', 'rev',
-          `${z.name.replace('&amp;', 'y')}: la señal que recibe el 90 % del piso es de ${String(z.p10).replace('-', '−')} dBm (${z.grade})${RD.ap2 ? '' : ', con el segundo punto de acceso apagado'}.`,
-          'Con señal floja las videollamadas y el streaming se cortan aunque el plan de internet sea bueno.',
-          `Considerar sumar un punto de acceso por cable en ${z.name.replace('&amp;', 'y')}, o mover el que hay más cerca.`, 'Ver en Red / Wi-Fi', openRed);
+        const dB = v => `${String(v).replace('-', '−')} dBm`, fine = g => g === 'Óptimo' || g === 'Bueno';
+        for (const z of RD.zones) if (!fine(z.grade)) add('Wi-Fi', fine(z.grade24) ? 'dato' : 'rev',
+          `${z.name.replace('&amp;', 'y')}: el 90 % del piso recibe ${dB(z.p10)} en 5 GHz (${z.grade}) y ${dB(z.p24)} en 2,4 GHz (${z.grade24}).`,
+          fine(z.grade24) ? 'Ahí los equipos van a usar 2,4 GHz: llega bien, pero más lento.' : 'Con señal floja las videollamadas y el streaming se cortan aunque el plan de internet sea bueno.',
+          'Considerar mover el punto de acceso más cercano o sumar otro por cable: se prueba con «Editar ubicaciones».', 'Ver en Red / Wi-Fi', openRed);
+        for (const m of RD.metal) add('Wi-Fi', 'rev', `${m.label}: queda pegado a «${m.by}».`,
+          'El metal tapa y refleja la señal: atrás de él llega bastante menos de lo que dice el mapa.', 'Separarlo 30 cm o más.', 'Ver en Red / Wi-Fi', openRed);
       });
 
       // ---- Solar ----
@@ -218,12 +244,35 @@
           'Ver los barridos', () => { if (!$('doorSweeps').checked) $('doorSweeps').click(); });
       });
 
+      // ---- Choques entre gremios: each box against the pipes, the doors and the furniture, wall by wall (33g-pared.js) ----
+      layer('Choques entre gremios', () => {
+        const T = 'Choques entre gremios', AEA = 'AEA 90364-7-771';
+        const SAY = {
+          pipe: ['El que fija la caja o cuelga algo ahí puede perforar el caño, y una pérdida moja la instalación eléctrica.',
+            `Correr la caja o el caño antes de cerrar la pared. Los 10 cm son un criterio de este visor, no una norma: lo que encontramos en la ${AEA} son 20 cm a las cañerías de agua, pero para conductos bajo piso (771.12.3.7).`],
+          door: ['Para prender la luz hay que entrar a oscuras y cerrar la puerta.',
+            `Pasarla al lado de la manija, a no más de 0,15 m del marco (${AEA}, 771.8.6.1), o afuera si adentro no hay lugar.`],
+          covered: ['Tapada no se puede usar sin mover lo que tiene adelante.', 'Correrla a un tramo de pared libre, o cambiar el mueble antes de encargarlo.'],
+          far: ['En la punta del pasillo hay que caminar a oscuras hasta la llave.',
+            `En pasillos de más de 3 m la ${AEA} (771.8.6.1) pide llaves combinadas en las puntas, a no más de 0,15 m del acceso, y hasta 6 m entre una y otra: verlo con el electricista.`],
+        };
+        const found = wallSheet.checks();
+        for (const c of found) add(T, 'rev', `${c.title.split(' (')[0]} (${c.roomName}, pared ${c.sideName}): ${c.warn[0].toLowerCase()}${c.warn.slice(1)}.`, ...SAY[c.kind], 'Ver la pared', () => wallSheet.open(c.room, c.side, c.key));
+        if (!found.length) add(T, 'dato', 'No se detectó ninguna caja pegada a un caño de agua, ni llaves tapadas por una puerta abierta o por un mueble.',
+          'Son los errores que suelen aparecer recién con la pared cerrada.', 'Si se mueve un punto o un mueble, conviene volver a mirarlo.', 'Ver pared por pared', () => wallSheet.open());
+      });
+
       // ---- Seguridad: the proposal's cameras, sensors and panel (33h-seguridad.js), with the cameras of its current choice
       // (outside, inside or both). The first list is built by the 'casa:seg-change' 33h fires once built, so the dock
       // button shows the count from the start ----
       layer('Seguridad', () => {
         const SG = segPlan.facts(), openSeg = id => () => segPlan.open(id), S = 'Seguridad';
-        const from = SG.ext && SG.int ? ' ni desde afuera ni desde adentro' : SG.ext ? ' desde afuera' : ' desde adentro';
+        const from = SG.ext && SG.int ? ' ni desde afuera ni desde adentro' : SG.ext ? ' desde afuera' : SG.int ? ' desde adentro' : '';
+        if (SG.warn.length) add(S, 'rev',
+          `Lo que cambiaste a mano en Seguridad deja ${SG.warn.length} ${SG.warn.length > 1 ? 'avisos' : 'aviso'}: ${SG.warn.join(' ')}`,
+          'La propuesta original no los tenía: cada uno es un hueco en la vigilancia, una regla que no se cumple o una falsa alarma probable.',
+          'Mirarlos en el panel de Seguridad: ahí se corrige moviendo, girando o volviendo a poner el equipo, o se deshace el cambio.',
+          'Ver en Seguridad', openSeg());
         const doors = SG.openings.filter(o => o.door && !o.cams.length), wins = SG.openings.filter(o => !o.door && !o.cams.length);
         if (doors.length) add(S, 'rev',
           `${join(doors.map(o => o.label))}: ${doors.length > 1 ? 'son puertas exteriores que ninguna cámara de la propuesta ve' : 'es una puerta exterior que ninguna cámara de la propuesta ve'}${from}.`,
@@ -231,9 +280,9 @@
           'Considerar girar o sumar una cámara que la vea, o aceptar que la vigila solo su contacto magnético.',
           'Ver en Seguridad', openSeg(doors[0].id));
         if (!SG.ext) add(S, 'dato',
-          `Sin cámaras exteriores (elegido «Solo interiores»): ninguna cámara ve la franja a 1 m alrededor de la casa (${n0(SG.ringM)} m)${wins.length ? ` ni ${wins.length > 1 ? `${wins.length} ventanas exteriores` : 'una ventana exterior'} (${join(wins.map(o => o.label))})` : ''}.`,
-          'Las cámaras interiores graban a quien ya entró; de quien se acerca o fuerza una abertura no queda imagen, aunque la alarma avise al abrirla o romper el vidrio.',
-          'Si se quiere imagen de afuera, elegir «Ambas» o «Solo exteriores» en Seguridad.',
+          `Sin cámaras exteriores${SG.mode === 'int' ? ' (elegido «Solo interiores»)' : ''}: ninguna cámara ve la franja a 1 m alrededor de la casa (${n0(SG.ringM)} m)${wins.length ? ` ni ${wins.length > 1 ? `${wins.length} ventanas exteriores` : 'una ventana exterior'} (${join(wins.map(o => o.label))})` : ''}.`,
+          `${SG.int ? 'Las cámaras interiores graban a quien ya entró; de' : 'De'} quien se acerca o fuerza una abertura no queda imagen, aunque la alarma avise al abrirla o romper el vidrio.`,
+          SG.mode === 'int' ? 'Si se quiere imagen de afuera, elegir «Ambas» o «Solo exteriores» en Seguridad.' : 'Si se quiere imagen de afuera, agregar cámaras exteriores en Seguridad.',
           'Ver en Seguridad', openSeg());
         else if (SG.blind.length || wins.length) {
           const tot = SG.blind.reduce((s, b) => s + b.len, 0), big = SG.blind[0], low = SG.cover.det < LIM.segCover;
@@ -254,7 +303,7 @@
           'Ver en Red / Wi-Fi', openRed);
         const B = SG.backup;
         add(S, B.ups ? 'dato' : 'rev',
-          `Con un corte de luz la central de alarma sigue ~${n0(B.hours)} h con su batería (cálculo con consumos y batería supuestos), pero las cámaras, el grabador y el switch dependen de la UPS del rack, cuya capacidad no está definida${B.tcc ? '; el Tablero de Cargas Críticas del plano eléctrico también es una propuesta sin definir' : ''}.`,
+          `${B.ah ? `Con un corte de luz la central de alarma sigue ~${n0(B.hours)} h con su batería de ${B.ah} Ah (cálculo con consumos y batería supuestos; la referencia, NFPA 72, pide 24 h), pero` : 'La propuesta quedó sin central de alarma; con un corte de luz,'} las cámaras, el grabador y el switch dependen de la UPS del rack, cuya capacidad no está definida${B.tcc ? '; el Tablero de Cargas Críticas del plano eléctrico también es una propuesta sin definir' : ''}.`,
           'Si se corta la luz, las cámaras sin respaldo dejan de grabar justo cuando más hacen falta.',
           'Elegir la UPS sumando el consumo del grabador, el switch y las cámaras según sus fichas, o llevarlos a la salida de respaldo del inversor si se arma ese tablero.',
           'Ver en Seguridad', openSeg('seg_central'));
@@ -264,7 +313,7 @@
           'Al instalarlas, configurar máscaras de privacidad en cada cámara o en el grabador y ajustar su ángulo.',
           'Ver en Seguridad', openSeg(SG.privacy[0].id));
         if (SG.int) add(S, 'dato',
-          `Las ${SG.inCams} cámaras interiores (propuesta) ven del piso ${join(SG.inRooms.map(r => `${r.name} (${n0(r.pct)} %)`))}, con las puertas cerradas; ninguna está en dormitorios, baños, vestidor ni oficinas.`,
+          `${SG.inCams === 1 ? 'La cámara interior (propuesta) ve' : `Las ${SG.inCams} cámaras interiores (propuesta) ven`} del piso ${join(SG.inRooms.map(r => `${r.name} (${n0(r.pct)} %)`)) || 'menos del 5 % de cada ambiente'}, con las puertas cerradas; ${SG.inPriv.length ? `${join(SG.inPriv)} ${SG.inPriv.length > 1 ? 'están' : 'está'} en un ambiente privado` : 'ninguna está en dormitorios, baños, vestidor ni oficinas'}.`,
           'Graban la vida diaria de la casa: a quienes viven, trabajan o la visitan.',
           'Avisarles que están y, si el equipo lo permite, que graben solo con la alarma armada. Con una puerta abierta, revisar que no se vea hacia adentro de otro ambiente.',
           'Ver en Seguridad', openSeg(SG.inIds[0]));
@@ -287,16 +336,24 @@
       if (hud.hidden) return;
       $('recsTally').textContent = `${recs.length} puntos · ${ya} para revisar ya · ${cnt('rev')} conviene revisar · ${cnt('dato')} datos`;
       list.textContent = '';
-      for (const area of [...new Set(recs.map(r => r.area))]) {
-        const items = recs.filter(r => r.area === area), sec = el('section', 'rc-area'), ul = el('ul');
-        sec.append(el('h4', '', `${area} · ${items.length}`), ul);
+      const stage = +$('recsStage').value, sev = ['ya', 'rev', 'dato', 'err'];
+      const groups = stage
+        ? Object.keys(TURNS).map(t => [t, TURNS[t], recs.filter(r => turnOf(r, stage) === t).sort((a, b) => sev.indexOf(a.sev) - sev.indexOf(b.sev))]).filter(g => g[2].length)
+        : [['ya', 'Para revisar ya', recs.filter(r => r.sev === 'ya')],      // the count in red on the button: first in the list
+          ...[...new Set(recs.map(r => r.area))].map(area => ['', area, recs.filter(r => r.area === area && r.sev !== 'ya')])].filter(g => g[2].length);
+      for (const [turn, title, items] of groups) {
+        const sec = el('section', `rc-area${turn && ` rc-t-${turn}`}`), ul = el('ul');
+        sec.append(el('h4', '', `${title} · ${items.length}`), ul);
         for (const r of items) {
           if (r.sev === 'err') { ul.append(el('li', 'rc-item', r.text)); continue; }
           const li = el('li', `rc-item rc-${r.sev}`), go = el('button', '', `${r.label} ›`);
           const line = (b, t) => { const p = el('p'); p.append(el('b', '', b), ` ${t}`); return p; };
           go.type = 'button';
           go.addEventListener('click', r.go);
-          li.append(el('span', 'rc-sev', SEV[r.sev]), el('p', 'rc-what', r.text), line('Por qué importa:', r.why), line('Qué considerar:', r.todo), go);
+          li.append(el('span', 'rc-sev', SEV[r.sev]), ...(turn ? [el('span', 'rc-from', r.area)] : []), el('p', 'rc-what', r.text), line('Por qué importa:', r.why), line('Qué considerar:', r.todo));
+          if (turn === 'time') li.append(line('Hasta cuándo:', `antes de terminar la etapa «${STAGES[WHEN[r.area][1]]}».`));
+          if (turn === 'late') li.append(line('Ahora:', 'lo que iba adentro ya quedó cerrado. Preguntá por una alternativa a la vista, o por cuánto habría que abrir.'));
+          li.append(go);
           ul.append(li);
         }
         list.append(sec);
@@ -323,6 +380,9 @@
     $('reset').addEventListener('click', () => setActive(false), true);   // capture, like the plan layers: before reset() (31)
     // A change in any panel (panels count, EPS, access point, reserve option...) moves the list: recount once things settle
     let timer = 0;
+    document.addEventListener('casa:layout', () => { clearTimeout(timer); timer = setTimeout(refresh, 600); });   // something was moved by hand (01b)
+    STAGES.forEach((name, i) => $('recsStage').add(new Option(name || 'Elegí la etapa…', i)));
+    $('recsStage').addEventListener('change', refresh);
     addEventListener('casa:seg-change', refresh);   // the camera choice in Seguridad (33h): also once when it is built
     for (const type of ['change', 'click']) document.addEventListener(type, e => {
       if (!e.target.closest || !e.target.closest('#hvacHud, #elecHud, #redHud, #aguaHud, #solarHud')) return;

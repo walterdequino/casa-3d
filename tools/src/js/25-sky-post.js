@@ -25,6 +25,7 @@
   }
   const flat = new THREE.Color(0xdfe6ea);
   let skyDay, envDay, skyGold, envGold, skyNight, envNight;
+  const pmrem = new THREE.PMREMGenerator(renderer);      // one for every sky, kept: a new one compiles its shaders again
   {
     const W = 2048, HH = 1024, hz = HH / 2;
     const ridge = (ctx, base, colour, f) => {                                // the sierras on the horizon, two hazy layers
@@ -85,7 +86,6 @@
     }
     skyNight = texture(cn); skyNight.mapping = THREE.EquirectangularReflectionMapping;
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
     const envFrom = t => {                       // 1024 px copy: painted and HDRI environments share one PMREM size, so swapping them never recompiles
       const [c, g] = sheet(1024, 512);
       g.drawImage(t.image, 0, 0, 1024, 512);
@@ -98,20 +98,22 @@
     envDay = envFrom(skyDay);
     envGold = envFrom(skyGold);
     envNight = envFrom(skyNight);
-    pmrem.dispose();
   }
-  // ---- Photographic HDRI sky light for Realista / HD (Poly Haven CC0 "pure sky" HDRIs in textures/hdri) ----
+  // ---- Photographic HDRI sky light for 3D / Realista (Poly Haven CC0 "pure sky" HDRIs in textures/hdri) ----
   // Day and golden-hour image-based lighting and reflections. The sun is clipped out of the HDRI (the DirectionalLight
   // already is the sun) and the sky is turned so its bright side follows the real solar azimuth. Its brightness is
   // matched to the painted sky it replaces, which keeps lighting the scene until it loads, or for good when offline.
-  // The day sky (~1.4 MB, more than the whole viewer) loads the first time Realista is drawn, never in Plano; the low tier
-  // keeps the painted sky until HD. The golden-hour one (another ~1.2 MB) the first time the sun gets that low. apply()
+  // The day sky (~1.4 MB, more than the whole viewer) loads the first time 3D is drawn, never in Plano; the low tier
+  // keeps the painted sky until Realista. The golden-hour one (another ~1.2 MB) the first time the sun gets that low. apply()
   // asks for both, and the painted sky lights the scene until they arrive.
   const hdri = { day: null, gold: null, failed: false, loading: {} };
   function loadHdriEnv(which = 'day') {
     if (hdri.loading[which]) return hdri.loading[which];
-    const one = async (file, paintedEnvSky) => {
-      const t = await new THREE.HDRLoader().setDataType(THREE.HalfFloatType).loadAsync('textures/hdri/' + file);
+    loadSkyPhoto(which);
+    // ref: mean green (linear) of the painted sky it replaces, upper half, measured once (reading the canvas back stalls the
+    // start 0.3 s): same overall sky brightness, real light distribution. Measure it again if that sky is repainted.
+    const one = async (file, ref) => {
+      const t = await new THREE.HDRLoader().setDataType(THREE.HalfFloatType).loadAsync('textures/hdri/' + file + TEX_V);
       const { data: d, width: w, height: h } = t.image, cap = THREE.DataUtils.toHalfFloat(14);
       let maxI = 0, sum = 0;
       for (let i = 0; i < d.length; i += 4) {          // half-float bits of positive values sort like the values
@@ -123,20 +125,27 @@
       const sunAz = ((px + 0.5) / w - 0.5) * Math.PI * 2;                 // three's equirect: u = atan(z, x) / 2pi + 0.5
       t.mapping = THREE.EquirectangularReflectionMapping;
       t.needsUpdate = true;
-      const pm = new THREE.PMREMGenerator(renderer);
-      const env = pm.fromEquirectangular(t).texture;
-      pm.dispose();
+      const env = pmrem.fromEquirectangular(t).texture;
       t.dispose();
-      // painted sky's mean green (linear) vs the clipped HDRI's: same overall sky brightness, real light distribution
-      const g = paintedEnvSky.image.getContext('2d').getImageData(0, 0, paintedEnvSky.image.width, paintedEnvSky.image.height / 2).data;
-      let ref = 0;
-      for (let i = 0; i < g.length; i += 28) ref += Math.pow(g[i + 1] / 255, 2.2);
-      ref /= g.length / 28;
       return { env, sunAz, sunEl: (0.5 - (py + 0.5) / h) * Math.PI, scale: ref / (sum / (d.length / 56)) };
     };
-    const job = which === 'gold' ? one('kloppenheim_06_puresky_1k.hdr', skyGold) : one('kloofendal_48d_partly_cloudy_puresky_1k.hdr', skyDay);
+    const job = which === 'gold' ? one('kloppenheim_06_puresky_1k.hdr', 0.1775) : one('kloofendal_48d_partly_cloudy_puresky_1k.hdr', 0.4234);
     return hdri.loading[which] = job.then(sky => { hdri[which] = sky; if ($('real').checked) apply(); })
       .catch(() => { hdri.failed = true; showFxNotice(); });
+  }
+  // The sky you see: the same two Poly Haven skies as photographs (textures/nature), far sharper than the 1K HDRI. Loaded
+  // with the HDRI they match; the painted sky stays behind until then, or for good when offline.
+  const skyPhoto = { day: null, gold: null };
+  const natureUrl = f => 'textures/nature/' + f + TEX_V;
+  const natureTex = (file, done) => decodeTexAsync(natureUrl(file), true).then(t => { if (t) done(t); else showFxNotice(); });
+  function loadSkyPhoto(which) {
+    natureTex(`sky_${which}_${CASA_QUALITY.tier === 'high' && maxTex >= 8192 ? '6k' : '3k'}.webp`, t => {
+      t.generateMipmaps = false;                   // no mips: they would draw a seam where u wraps
+      t.minFilter = THREE.LinearFilter;
+      t.colorSpace = THREE.NoColorSpace;           // the dome decodes it itself
+      skyPhoto[which] = t;
+      if ($('real').checked) apply();
+    });
   }
   const MOON_DIR = new THREE.Vector3(0.32, 0.19, -0.927).normalize();
   // Crisp 3D pinpoint starfield dome (shown at night in standard mode; matched by procedural shader stars in HQ)
@@ -200,10 +209,12 @@
   const physSky = (() => {
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { uSun: { value: new THREE.Vector3(0, 0.6, -0.8) }, uSunEl: { value: 0.7 }, uMoon: { value: MOON_DIR.clone() } },
+      uniforms: { uSun: { value: new THREE.Vector3(0, 0.6, -0.8) }, uSunEl: { value: 0.7 }, uMoon: { value: MOON_DIR.clone() },
+        tPhoto: { value: null }, uPhoto: { value: 0 }, uTurn: { value: 0 }, uGain: { value: new THREE.Vector3(1, 1, 1) }, uHaze: { value: new THREE.Color() } },
       vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `
         uniform vec3 uSun; uniform float uSunEl; uniform vec3 uMoon; varying vec3 vDir;
+        uniform sampler2D tPhoto; uniform float uPhoto, uTurn; uniform vec3 uGain, uHaze;
         float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p){
           vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -212,6 +223,15 @@
         float fbm(vec2 p){ float v = 0.0, a = 0.5; for(int i=0;i<4;i++){ v += a * noise(p); p *= 2.07; a *= 0.5; } return v; }
         void main(){
           vec3 d = normalize(vDir);
+          if (uPhoto > 0.5) {                      // photographed sky (upper hemisphere), turned with its own HDRI light
+            float u = fract((atan(d.z, d.x) + uTurn) * 0.15915494 + 0.5), v = clamp(asin(clamp(d.y, 0.0, 1.0)) * 0.63661977, 0.002, 0.998);
+            vec3 c = pow(texture2D(tPhoto, vec2(u, v)).rgb, vec3(2.2));
+            c *= uGain * (1.0 + 2.2 * smoothstep(0.35, 1.0, dot(c, vec3(0.333))));      // the clipped clouds and glare get their range back
+            gl_FragColor = vec4(mix(uHaze, c, smoothstep(-0.01, 0.10, d.y)), 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+            return;
+          }
           float h = max(d.y, 0.0);
           float dayT = smoothstep(-0.06, 0.28, uSunEl);
           float goldT = smoothstep(-0.08, 0.06, uSunEl) * (1.0 - smoothstep(0.10, 0.34, uSunEl));
@@ -219,7 +239,7 @@
           // Zenith & horizon atmospheric palette across night -> golden hour -> bright sierra day
           vec3 zenDay = vec3(0.09, 0.28, 0.68), horDay = vec3(0.62, 0.79, 0.94);
           vec3 zenGold = vec3(0.08, 0.14, 0.34), horGold = vec3(0.95, 0.52, 0.25);
-          vec3 zenNight = vec3(0.010, 0.022, 0.062), horNight = vec3(0.055, 0.098, 0.185);
+          vec3 zenNight = vec3(0.0035, 0.0075, 0.020), horNight = vec3(0.020, 0.033, 0.060);
           vec3 zen = mix(mix(zenNight, zenDay, dayT), zenGold, goldT * 0.75);
           vec3 hor = mix(mix(horNight, horDay, dayT), horGold, goldT);
           vec3 col = mix(hor, zen, pow(h, 0.52));
@@ -231,8 +251,8 @@
           // Luminous textured full Moon & cool silver atmospheric halo at night
           if (nightT > 0.01) {
             float cosM = max(dot(d, normalize(uMoon)), 0.0);
-            float haloM = pow(cosM, 10.0) * 0.16 + pow(cosM, 110.0) * 0.55;
-            float discM = smoothstep(0.9989, 0.99935, cosM);
+            float haloM = pow(cosM, 14.0) * 0.035 + pow(cosM, 160.0) * 0.30;
+            float discM = smoothstep(0.99988, 0.99993, cosM);
             float maria = 0.78 + 0.22 * fbm(d.xy * 120.0 + d.z * 40.0);
             col += vec3(0.62, 0.76, 1.0) * haloM * nightT;
             col = mix(col, vec3(1.35, 1.42, 1.55) * maria, discM * nightT);
@@ -262,22 +282,11 @@
             float dot2 = smoothstep(0.16, 0.02, length(f2 - off2)) * step(0.955, r2s);
             col += vec3(0.84, 0.91, 1.0) * dot2 * fadeY * 0.95;
           }
-          // Distant Cordobesa sierras silhouette + distant hillside neighborhood lights at night
-          float ang = atan(d.z, d.x);
-          float r1 = 0.048 + 0.022 * (0.55 * sin(ang * 3.0 + 1.3) + 0.3 * sin(ang * 7.0 + 2.7) + 0.15 * sin(ang * 17.0 + 4.3));
-          float r2 = 0.024 + 0.012 * (0.55 * sin(ang * 3.0 + 4.1) + 0.3 * sin(ang * 7.0 + 8.6) + 0.15 * sin(ang * 17.0 + 13.5));
-          vec3 m1 = mix(mix(vec3(0.022, 0.042, 0.082), vec3(0.38, 0.48, 0.58), dayT), vec3(0.32, 0.24, 0.28), goldT);
-          vec3 m2 = mix(mix(vec3(0.012, 0.024, 0.048), vec3(0.28, 0.38, 0.34), dayT), vec3(0.20, 0.16, 0.18), goldT);
-          if (d.y < r1) col = mix(col, m1, smoothstep(r1, r1 - 0.004, d.y));
-          if (d.y < r2) col = mix(col, m2, smoothstep(r2, r2 - 0.003, d.y));
-          if (nightT > 0.05 && d.y > -0.006 && d.y < r2 * 0.85) {
-            vec2 tg = vec2(ang * 180.0, d.y * 420.0), tid = floor(tg), tf = fract(tg) - 0.5;
-            float rt = hash(tid + 73.1);
-            float town = smoothstep(0.18, 0.03, length(tf)) * step(0.958, rt);
-            col += mix(vec3(1.0, 0.72, 0.34), vec3(1.0, 0.88, 0.62), hash(tid + 11.7)) * town * nightT * 1.4;
-          }
+          vec3 m2 = mix(mix(vec3(0.005, 0.010, 0.020), vec3(0.28, 0.38, 0.34), dayT), vec3(0.20, 0.16, 0.18), goldT);     // under the horizon; the hills are real (06)
           if (d.y < 0.0) col = mix(m2, mix(vec3(0.01, 0.015, 0.025), vec3(0.24, 0.27, 0.18), dayT), smoothstep(0.0, -0.18, d.y));
           gl_FragColor = vec4(col, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }`
     });
     const m = new THREE.Mesh(new THREE.SphereGeometry(1800, 48, 28), mat);
@@ -292,7 +301,7 @@
     const type = isW2 && renderer.extensions.get('EXT_color_buffer_float') ? THREE.HalfFloatType : THREE.UnsignedByteType;
     const opts = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type };
     const hasDepthTex = isW2 || !!renderer.extensions.get('WEBGL_depth_texture');
-    const rtScene = new THREE.WebGLRenderTarget(1, 1, opts);
+    const rtScene = new THREE.WebGLRenderTarget(1, 1, { ...opts, samples: isW2 && type === THREE.HalfFloatType ? (CASA_QUALITY.tier === 'high' ? 4 : 2) : 0 });
     if (hasDepthTex) {
       rtScene.depthTexture = new THREE.DepthTexture(1, 1);
       rtScene.depthTexture.type = isW2 ? THREE.UnsignedIntType : THREE.UnsignedShortType;
@@ -309,35 +318,49 @@
       s.add(new THREE.Mesh(quadGeo, mat));
       return { scene: s, u: uniforms };
     };
+    // Ground-truth ambient occlusion (Jimenez et al. 2016): for a few directions around the pixel, the horizon on both
+    // sides gives the share of the hemisphere that is open. Radius in metres, so a room corner and a far wall agree.
     const ssao = pass(`
-      uniform sampler2D tDepth; uniform vec2 uRes; uniform float uNear, uFar; varying vec2 vUv;
+      uniform sampler2D tDepth; uniform vec2 uRes, uProj; uniform float uNear, uFar, uSeed, uRadius; varying vec2 vUv;
       float linZ(vec2 uv){
-        float d = texture2D(tDepth, clamp(uv, vec2(0.001), vec2(0.999))).x;
-        float z = d * 2.0 - 1.0;
+        float z = texture2D(tDepth, clamp(uv, vec2(0.001), vec2(0.999))).x * 2.0 - 1.0;
         return (2.0 * uNear * uFar) / max(0.0001, (uFar + uNear - z * (uFar - uNear)));
       }
+      vec3 viewPos(vec2 uv){ float z = linZ(uv); return vec3((uv * 2.0 - 1.0) / uProj * z, -z); }
       void main(){
-        float z0 = linZ(vUv);
-        if (z0 > 260.0) { gl_FragColor = vec4(1.0); return; }
-        // World-space ~0.55 m radius projected to screen space
-        float radPx = clamp(24.0 / max(z0, 1.2), 2.5, 22.0);
-        vec2 px = radPx / uRes;
-        float ang0 = fract(sin(dot(floor(vUv * uRes), vec2(12.9898, 78.233))) * 43758.5453) * 6.2831853;
-        float occ = 0.0;
-        float range = clamp(z0 * 0.085, 0.22, 1.85);
-        for (int i = 0; i < 12; i++) {
-          float fi = float(i);
-          float a = ang0 + fi * 2.3999632;
-          float r = sqrt((fi + 0.5) / 12.0);
-          vec2 off = vec2(cos(a), sin(a)) * px * r;
-          float zs = linZ(vUv + off);
-          float dz = z0 - zs;
-          float w = smoothstep(range, range * 0.12, abs(dz));
-          occ += step(0.015 + z0 * 0.0022, dz) * w;
+        vec3 P = viewPos(vUv);
+        float z0 = -P.z;
+        if (z0 > 140.0) { gl_FragColor = vec4(1.0); return; }
+        vec2 px = 1.0 / uRes;
+        vec3 l = P - viewPos(vUv - vec2(px.x, 0.0)), r = viewPos(vUv + vec2(px.x, 0.0)) - P;
+        vec3 d = P - viewPos(vUv - vec2(0.0, px.y)), u = viewPos(vUv + vec2(0.0, px.y)) - P;
+        vec3 N = normalize(cross(abs(l.z) < abs(r.z) ? l : r, abs(d.z) < abs(u.z) ? d : u)), V = normalize(-P);
+        float rpx = clamp(uRadius * uProj.y * 0.5 * uRes.y / z0, 2.0, 0.16 * uRes.y);
+        float n1 = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uSeed);
+        float n2 = fract(sin(dot(gl_FragCoord.xy + uSeed * 61.7, vec2(12.9898, 78.233))) * 43758.5453);
+        float vis = 0.0;
+        for (int s = 0; s < SLICES; s++) {
+          float phi = (float(s) + n1) * 3.14159265 / float(SLICES);
+          vec2 om = vec2(cos(phi), sin(phi));
+          vec3 dir = vec3(om, 0.0), od = dir - dot(dir, V) * V, axis = normalize(cross(od, V)), pn = N - axis * dot(N, axis);
+          float pl = max(length(pn), 1e-4), cn = clamp(dot(pn, V) / pl, -1.0, 1.0), n = (dot(od, pn) >= 0.0 ? 1.0 : -1.0) * acos(cn);
+          float lo0 = cos(n + 1.5707963), lo1 = cos(n - 1.5707963), hc0 = lo0, hc1 = lo1;
+          for (int k = 0; k < STEPS; k++) {
+            float t = (float(k) + n2) / float(STEPS);
+            vec2 o = om * max(t * t * rpx, float(k) + 1.0) * px;
+            vec3 a = viewPos(vUv + o) - P, b = viewPos(vUv - o) - P;
+            float la = length(a), lb = length(b);
+            hc0 = max(hc0, mix(lo0, dot(a, V) / la, clamp(1.6 - 1.6 * la / uRadius, 0.0, 1.0)));
+            hc1 = max(hc1, mix(lo1, dot(b, V) / lb, clamp(1.6 - 1.6 * lb / uRadius, 0.0, 1.0)));
+          }
+          float h0 = -acos(clamp(hc1, -1.0, 1.0)), h1 = acos(clamp(hc0, -1.0, 1.0));
+          vis += pl * 0.25 * ((cn + 2.0 * h0 * sin(n) - cos(2.0 * h0 - n)) + (cn + 2.0 * h1 * sin(n) - cos(2.0 * h1 - n)));
         }
-        float ao = clamp(1.0 - (occ / 12.0) * 0.92, 0.50, 1.0);
+        float ao = mix(clamp(vis / float(SLICES), 0.03, 1.0), 1.0, smoothstep(70.0, 140.0, z0));
         gl_FragColor = vec4(ao, ao, ao, 1.0);
-      }`, { tDepth: { value: rtScene.depthTexture }, uRes: { value: new THREE.Vector2(640, 400) }, uNear: { value: camera.near }, uFar: { value: camera.far } });
+      }`.replace(/SLICES/g, CASA_QUALITY.tier === 'high' ? 3 : 2).replace(/STEPS/g, CASA_QUALITY.tier === 'high' ? 6 : 4),
+      { tDepth: { value: rtScene.depthTexture }, uRes: { value: new THREE.Vector2(640, 400) }, uProj: { value: new THREE.Vector2(1, 1) }, uNear: { value: camera.near }, uFar: { value: camera.far },
+        uSeed: { value: 0 }, uRadius: { value: 0.9 } });
     const aoBlurFS = `
       uniform sampler2D tAo, tDepth; uniform vec2 uStep; uniform float uNear, uFar; varying vec2 vUv;
       float linZ(vec2 uv){
@@ -360,13 +383,16 @@
     const aoBlurH = pass(aoBlurFS, { tAo: { value: rtAoA.texture }, tDepth: { value: rtScene.depthTexture }, uStep: { value: new THREE.Vector2(0.002, 0) }, uNear: { value: camera.near }, uFar: { value: camera.far } });
     const aoBlurV = pass(aoBlurFS, { tAo: { value: rtAoB.texture }, tDepth: { value: rtScene.depthTexture }, uStep: { value: new THREE.Vector2(0, 0.002) }, uNear: { value: camera.near }, uFar: { value: camera.far } });
     const bright = pass(`
-      uniform sampler2D tIn; uniform float uThresh; varying vec2 vUv;
+      uniform sampler2D tIn; uniform float uThresh; uniform vec2 uPx; varying vec2 vUv;
       void main(){
-        vec3 c = texture2D(tIn, vUv).rgb;
-        float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        float soft = smoothstep(uThresh, uThresh + 0.45, lum);
-        gl_FragColor = vec4(c * soft, 1.0);
-      }`, { tIn: { value: rtScene.texture }, uThresh: { value: 0.85 } });
+        vec3 sum = vec3(0.0); float w = 0.0;       // each sample weighs less the brighter it is: a lone hot pixel makes no dot grid
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+          vec3 c = texture2D(tIn, vUv + vec2(float(x), float(y)) * uPx * 1.5).rgb;
+          float lum = dot(c, vec3(0.2126, 0.7152, 0.0722)), k = 1.0 / (1.0 + lum);
+          sum += c * smoothstep(uThresh, uThresh + 0.45, lum) * k; w += k;
+        }
+        gl_FragColor = vec4(min(sum / w, vec3(12.0)), 1.0);
+      }`, { tIn: { value: rtScene.texture }, uThresh: { value: 0.85 }, uPx: { value: new THREE.Vector2(0.001, 0.001) } });
     const blurFS = `
       uniform sampler2D tIn; uniform vec2 uStep; varying vec2 vUv;
       void main(){
@@ -378,7 +404,7 @@
     const blurH = pass(blurFS, { tIn: { value: rtA.texture }, uStep: { value: new THREE.Vector2(0.002, 0) } });
     const blurV = pass(blurFS, { tIn: { value: rtB.texture }, uStep: { value: new THREE.Vector2(0, 0.002) } });
     const comp = pass(`
-      uniform sampler2D tScene, tBloom, tAo; uniform vec2 uInvRes; uniform float uExposure, uBloomAmt, uAoAmt; varying vec2 vUv;
+      uniform sampler2D tScene, tBloom, tAo; uniform vec2 uInvRes; uniform float uExposure, uBloomAmt, uAoAmt, uFxaa; varying vec2 vUv;
       float luma(vec3 c){ float l = dot(c, vec3(0.299, 0.587, 0.114)); return l / (1.0 + l); }   // HDR input: compress so FXAA thresholds hold
       void main(){
         // Fast FXAA edge smoothing + subtle architectural micro-sharpening
@@ -397,12 +423,12 @@
         vec3 rgbA = 0.5 * (texture2D(tScene, vUv + dir * (1.0 / 3.0 - 0.5)).rgb + texture2D(tScene, vUv + dir * (2.0 / 3.0 - 0.5)).rgb);
         vec3 rgbB = rgbA * 0.5 + 0.25 * (texture2D(tScene, vUv + dir * -0.5).rgb + texture2D(tScene, vUv + dir * 0.5).rgb);
         float lB = luma(rgbB);
-        vec3 c = (lB < lMin || lB > lMax) ? rgbA : rgbB;
+        vec3 c = mix(cM, (lB < lMin || lB > lMax) ? rgbA : rgbB, uFxaa);
         // Subtle texture micro-clarity on non-edge interior detail
         vec3 blur4 = 0.25 * (cNW + cNE + cSW + cSE);
-        c += (c - blur4) * 0.14;
+        c = max(c + (c - blur4) * 0.10, vec3(0.0));
         // Apply real-time Depth SSAO crevice shadowing
-        float ao = mix(1.0, texture2D(tAo, vUv).r, uAoAmt);
+        float ao = mix(1.0, texture2D(tAo, vUv).r, uAoAmt * (1.0 - 0.55 * smoothstep(0.25, 1.4, dot(c, vec3(0.333)))));
         c = c * ao + texture2D(tBloom, vUv).rgb * uBloomAmt;
         // Exposure trim + natural lens vignette in linear light, then the renderer's own tone mapping and sRGB output
         vec2 d = vUv - 0.5;
@@ -410,13 +436,37 @@
         gl_FragColor = vec4(max(c, vec3(0.0)), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-      }`, { tScene: { value: rtScene.texture }, tBloom: { value: rtA.texture }, tAo: { value: rtAoA.texture }, uInvRes: { value: new THREE.Vector2(1 / 1280, 1 / 800) }, uExposure: { value: 0.92 }, uBloomAmt: { value: 0.35 }, uAoAmt: { value: hasDepthTex ? 0.72 : 0.0 } });
+      }`, { tScene: { value: rtScene.texture }, tBloom: { value: rtA.texture }, tAo: { value: rtAoA.texture }, uInvRes: { value: new THREE.Vector2(1 / 1280, 1 / 800) }, uExposure: { value: 0.92 }, uBloomAmt: { value: 0.35 }, uAoAmt: { value: hasDepthTex ? 0.72 : 0.0 }, uFxaa: { value: 1 } });
+
+    // ---- Still-camera refinement: when nothing moves, the picture keeps improving ----
+    // Every extra frame shifts the camera by a fraction of a pixel, moves the sun inside its real disc (penumbras that
+    // widen with distance) and, two frames out of three, lights the scene from one direction of the sky instead: the
+    // average is the sky's true shadowed light under eaves, furniture and through windows, which no single frame has.
+    const accOpts = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: renderer.extensions.get('OES_texture_float_linear') && type === THREE.HalfFloatType ? THREE.FloatType : type, depthBuffer: false };
+    const rtAcc = [new THREE.WebGLRenderTarget(1, 1, accOpts), new THREE.WebGLRenderTarget(1, 1, accOpts)];
+    const blend = pass(`
+      uniform sampler2D tNew, tOld, tAo; uniform float uK, uAoAmt; varying vec2 vUv;
+      void main(){
+        vec3 c = min(texture2D(tNew, vUv).rgb, vec3(16.0));
+        c *= mix(1.0, texture2D(tAo, vUv).r, uAoAmt * (1.0 - 0.55 * smoothstep(0.25, 1.4, dot(c, vec3(0.333)))));
+        gl_FragColor = vec4(mix(texture2D(tOld, vUv).rgb, c, uK), 1.0);
+      }`, { tNew: { value: rtScene.texture }, tOld: { value: null }, tAo: { value: rtAoA.texture }, uK: { value: 1 }, uAoAmt: { value: 0 } });
+    const bounce = new THREE.AmbientLight(0xffffff, 0);       // light the sunlit ground throws back while the sky is being sampled
+    scene.add(bounce);
+    const acc = { i: 0, cur: 0 }, V3 = new THREE.Vector3(), T1 = new THREE.Vector3(), T2 = new THREE.Vector3();
+    const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
     return {
       target: rtScene,                           // the HDR target the scene renders into: compile HQ programs against it
+      compile() {                                // the passes' own programs, against what each draws into (HDR or the screen)
+        for (const p of [bright, blurH, comp, ...(hasDepthTex ? [ssao, aoBlurH] : [])]) { renderer.setRenderTarget(p === comp ? null : rtA); renderer.compile(p.scene, ortho); }
+        renderer.setRenderTarget(null);
+      },
       resize(w, h) {
         const pw = Math.max(1, Math.floor(w * renderer.getPixelRatio())), ph = Math.max(1, Math.floor(h * renderer.getPixelRatio()));
         rtScene.setSize(pw, ph);
         comp.u.uInvRes.value.set(1 / pw, 1 / ph);
+        for (const t of rtAcc) if (t.width !== 1) t.setSize(pw, ph);
+        acc.i = 0;
         const aw = Math.max(1, pw >> 1), ah = Math.max(1, ph >> 1);
         rtAoA.setSize(aw, ah); rtAoB.setSize(aw, ah);
         ssao.u.uRes.value.set(aw, ah);
@@ -428,38 +478,97 @@
         blurV.u.uStep.value.set(0, 1.35 / bh);
       },
       render(exposure, bloomAmt, thresh, aoAmt = 0.72) {
-        camera.layers.disable(LABEL_LAYER);
-        renderer.setRenderTarget(rtScene); renderer.render(scene, camera);
+        acc.i = 0;
+        drawScene(0.37);
         if (hasDepthTex) {
-          renderer.setRenderTarget(rtAoA); renderer.render(ssao.scene, ortho);
           renderer.setRenderTarget(rtAoB); renderer.render(aoBlurH.scene, ortho);
           renderer.setRenderTarget(rtAoA); renderer.render(aoBlurV.scene, ortho);
         }
-        bright.u.uThresh.value = thresh;
-        renderer.setRenderTarget(rtA); renderer.render(bright.scene, ortho);
-        for (let i = 0; i < 2; i++) {
-          renderer.setRenderTarget(rtB); renderer.render(blurH.scene, ortho);
-          renderer.setRenderTarget(rtA); renderer.render(blurV.scene, ortho);
+        finish(rtScene.texture, exposure, bloomAmt, thresh, aoAmt, 1);
+      },
+      // One more sample of the still picture; plan: { base (sun, sky and bounce of apply()), day }
+      refine(plan, exposure, bloomAmt, thresh, aoAmt) {
+        if (rtAcc[0].width !== rtScene.width || rtAcc[0].height !== rtScene.height) for (const t of rtAcc) t.setSize(rtScene.width, rtScene.height);
+        const i = acc.i, w = rtScene.width, h = rtScene.height, keep = { p: sun.position.clone(), i: sun.intensity, c: sun.color.clone(), h: hemi.intensity, r: sun.shadow.radius };
+        if (!i) blendIn(1, aoAmt);                              // starts from the frame on screen, which fades as the samples come in
+        const n = i + 1, u = halton(n, 2), v = halton(n, 3), dist = keep.p.distanceTo(sun.target.position);
+        camera.setViewOffset(w, h, u - 0.5, v - 0.5, w, h);
+        V3.copy(keep.p).sub(sun.target.position).normalize();
+        if (plan.day) {
+          hemi.intensity = 0;
+          bounce.color.copy(plan.bounce); bounce.intensity = plan.bounceI;
+          if (n % 3) {                                          // a direction of the sky, uniform over the dome
+            const a = halton(n, 5) * Math.PI * 2, y = 0.07 + 0.93 * halton(n, 7), q = Math.sqrt(1 - y * y);
+            V3.set(Math.cos(a) * q, y, Math.sin(a) * q);
+            sun.color.copy(plan.sky); sun.intensity = plan.skyI * 1.5 * (1.25 - 0.5 * y);
+            sun.shadow.radius = 5;
+          } else sun.intensity = keep.i * 3;
         }
-        comp.u.uExposure.value = exposure; comp.u.uBloomAmt.value = bloomAmt;
-        comp.u.uAoAmt.value = hasDepthTex ? aoAmt : 0.0;
-        renderer.setRenderTarget(null); renderer.render(comp.scene, ortho);
-        // the labels alone, straight onto the screen as in Realista (no background, nothing cleared)
-        const sky = scene.background;
-        scene.background = null;
-        camera.layers.set(LABEL_LAYER);
-        renderer.autoClear = false;
-        renderer.render(scene, camera);
-        renderer.autoClear = true;
-        camera.layers.set(0);
-        camera.layers.enable(LABEL_LAYER);
-        scene.background = sky;
-      }
+        if (!plan.day || n % 3 === 0) {                         // the sun's (or moon's) own disc: 0.27° of radius
+          const a = halton(n, 5) * Math.PI * 2, q = Math.sqrt(halton(n, 7)) * 0.0066;
+          T1.set(0, 1, 0).cross(V3).normalize(); T2.crossVectors(V3, T1);
+          V3.addScaledVector(T1, Math.cos(a) * q).addScaledVector(T2, Math.sin(a) * q).normalize();
+          sun.shadow.radius = 1.2;
+        }
+        sun.position.copy(sun.target.position).addScaledVector(V3, dist);
+        renderer.shadowMap.needsUpdate ||= 'sun';               // the lamps have not moved: their maps stay (34)
+        drawScene(fract(n * 0.61803));
+        camera.clearViewOffset();
+        sun.position.copy(keep.p); sun.intensity = keep.i; sun.color.copy(keep.c); hemi.intensity = keep.h; sun.shadow.radius = keep.r; bounce.intensity = 0;
+        renderer.shadowMap.needsUpdate = 'sun';                 // the next ordinary frame needs its own shadow map back
+        blendIn(1 / (i + 3), aoAmt * (plan.day ? 0.45 : 1));
+        acc.i++;
+        finish(rtAcc[acc.cur].texture, exposure, bloomAmt, thresh, 0, 0);
+      },
     };
+    function fract(x) { return x - Math.floor(x); }
+    function drawScene(seed) {
+      camera.layers.disable(LABEL_LAYER);
+      renderer.setRenderTarget(rtScene); renderer.render(scene, camera);
+      if (!hasDepthTex) return;
+      ssao.u.uSeed.value = seed;
+      ssao.u.uProj.value.set(camera.projectionMatrix.elements[0], camera.projectionMatrix.elements[5]);
+      for (const p of [ssao, aoBlurH, aoBlurV]) p.u.uNear.value = camera.near;      // 1ª Persona brings it closer
+      renderer.setRenderTarget(rtAoA); renderer.render(ssao.scene, ortho);
+    }
+    function blendIn(k, aoAmt) {
+      const to = 1 - acc.cur;
+      blend.u.tOld.value = rtAcc[acc.cur].texture; blend.u.uK.value = k; blend.u.uAoAmt.value = hasDepthTex ? aoAmt : 0;
+      renderer.setRenderTarget(rtAcc[to]); renderer.render(blend.scene, ortho);
+      acc.cur = to;
+    }
+    function finish(tex, exposure, bloomAmt, thresh, aoAmt, fxaa) {
+      bright.u.uPx.value.set(1 / rtScene.width, 1 / rtScene.height);
+      bright.u.uThresh.value = thresh; bright.u.tIn.value = tex;
+      renderer.setRenderTarget(rtA); renderer.render(bright.scene, ortho);
+      for (let i = 0; i < 2; i++) {
+        renderer.setRenderTarget(rtB); renderer.render(blurH.scene, ortho);
+        renderer.setRenderTarget(rtA); renderer.render(blurV.scene, ortho);
+      }
+      comp.u.tScene.value = tex; comp.u.uFxaa.value = fxaa;
+      comp.u.uExposure.value = exposure; comp.u.uBloomAmt.value = bloomAmt;
+      comp.u.uAoAmt.value = hasDepthTex ? aoAmt : 0.0;
+      renderer.setRenderTarget(null); renderer.render(comp.scene, ortho);
+      // the labels alone, straight onto the screen as in 3D (no background, nothing cleared)
+      if (!labelsShown()) return;
+      const sky = scene.background;
+      scene.background = null;
+      scene.matrixWorldAutoUpdate = false;                     // current since the scene's own pass
+      camera.layers.set(LABEL_LAYER);
+      renderer.autoClear = false;
+      const stale = renderer.shadowMap.needsUpdate;            // the labels cast nothing: leave a due shadow pass to the next frame
+      renderer.shadowMap.needsUpdate = false;
+      renderer.render(scene, camera);
+      renderer.shadowMap.needsUpdate = stale;
+      renderer.autoClear = scene.matrixWorldAutoUpdate = true;
+      camera.layers.set(0);
+      camera.layers.enable(LABEL_LAYER);
+      scene.background = sky;
+    }
   })();
 
-  const hazeDay = new THREE.Fog(0xbcd9f0, 260, 2000);
-  const hazeGold = new THREE.Fog(0xd8a07a, 220, 1700);
+  const hazeDay = new THREE.Fog(0xbcd9f0, 250, 4600);
+  const hazeGold = new THREE.Fog(0xd8a07a, 200, 3400);
   const hazeNight = new THREE.Fog(0x132238, 180, 1400);
   const hemi = new THREE.HemisphereLight(0xffffff, 0xb8b0a2, 0.62 * LU);
   const sun = new THREE.DirectionalLight(0xfff3df, 0.5 * LU);
@@ -467,8 +576,8 @@
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(Math.min(CASA_QUALITY.texSize, maxTex));
   Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 75, bottom: -75, near: 1, far: 300 });
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.05;
+  sun.shadow.bias = 0;                        // the casters are back faces, so no bias is needed; with one the sun comes in under the walls
+  sun.shadow.normalBias = 0.02;
   sun.shadow.radius = 2.5;
   scene.add(hemi, sun, sun.target);
 

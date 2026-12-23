@@ -134,6 +134,7 @@
     if (document.querySelector('aside[data-aviso]:not([hidden])')) {   // a card opened over a plan: the shared disclaimer (01-core.js)
       meta.appendChild(Object.assign(document.createElement('div'), { className: 'ins-aviso', textContent: AVISO.short }));
     }
+    finishCard(info);                          // finishes to compare (29d-terminaciones.js)
     doorCard(info);                            // a door: open / close, hinge side and clashes (29b-doors.js)
     $('inspector').hidden = false;
     raisePanel($('inspector'));                // a fresh card opens on top of the menu and the HUDs
@@ -188,7 +189,7 @@
   })();
   // Ray-test only what can be picked: hidden subtrees (the other view mode, closed overlays), noPick decor such as the
   // 34k grass tufts, and sprites are skipped outright instead of being intersected and filtered afterwards.
-  // Calls raycast() directly, so the static-batch originals parked on layer 1 stay pickable while their merged copies are not.
+  // Calls raycast() directly, so the static-batch originals parked on their own layer stay pickable while their merged copies are not.
   function pickHits() {
     const hits = [];
     (function walk(o) {
@@ -212,11 +213,19 @@
     if (e.button !== 0 || !downPt) return;
     const distPx = Math.hypot(e.clientX - downPt[0], e.clientY - downPt[1]);
     downPt = null;
+    if (placeTool.busy()) return;           // that click places something (29c-place.js)
     if (distPx > 5 || e.ctrlKey || e.metaKey || e.shiftKey) return;   // orbiting or panning, not clicking
     const rect = canvas.getBoundingClientRect();
     pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
+    // A room's label is drawn over everything: touching it goes into that room, whatever stands behind it (the roof, often)
+    const label = roomTags.visible && roomTags.children.filter(sp => sp.visible && sp.material.visible).flatMap(sp => { const h = []; sp.raycast(raycaster, h); return h; }).sort((a, b) => a.distance - b.distance)[0];
+    if (label) {
+      $('roomJump').value = label.object.userData.roomKey;
+      $('roomJump').dispatchEvent(new Event('change'));
+      return;
+    }
     const hits = pickHits();
     for (const hit of hits) {
       const o = hit.object;

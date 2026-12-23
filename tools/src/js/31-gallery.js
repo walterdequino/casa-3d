@@ -237,7 +237,7 @@
   $('vTop').addEventListener('click', () => { activeRoomKey = ''; $('roomJump').value = ''; syncRenderBtn(); view('top'); });
   $('vEye').addEventListener('click', () => {
     activeRoomKey = ''; $('roomJump').value = ''; syncRenderBtn(); view('eye');
-    if (!$('real').checked) transitionVisualMode(true, false);        // the street only exists in Realista
+    if (!$('real').checked) transitionVisualMode(true, false);        // the street only exists in 3D
   });
   $('reset').addEventListener('click', () => { activeRoomKey = ''; $('roomJump').value = ''; syncRenderBtn(); reset(); });
   addEventListener('resize', resize);

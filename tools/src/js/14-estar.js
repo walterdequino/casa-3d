@@ -6,6 +6,8 @@
       const lvWalnutMat     = new THREE.MeshStandardMaterial({ map: doorWoodTex, normalMap: doorWoodNorm, normalScale: new THREE.Vector2(0.55, 0.55), color: 0x69482f, roughness: 0.48, envMapIntensity: 0.90 });
       const lvWalnutDkMat   = new THREE.MeshStandardMaterial({ map: doorWoodTex, normalMap: doorWoodNorm, normalScale: new THREE.Vector2(0.50, 0.50), color: 0x4b321f, roughness: 0.56, envMapIntensity: 0.72 });
       const lvCalacattaMat  = new THREE.MeshStandardMaterial({ map: marbleTex, color: 0xf7f6f2, roughness: 0.14, metalness: 0.04, envMapIntensity: 1.65 });
+      const lvTvWallMat     = lvCalacattaMat.clone();     // the TV wall has finishes of its own (29d)
+      FINISHES.tvWall = [lvTvWallMat];
       const lvBlackMat      = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.28, metalness: 0.84, envMapIntensity: 1.55 });
       const lvFeltMat       = new THREE.MeshStandardMaterial({ color: 0x1d1f23, roughness: 0.95, envMapIntensity: 0.20 });
       const lvAcVentMat     = new THREE.MeshStandardMaterial({ color: 0x1e2126, roughness: 0.52, metalness: 0.45 });
@@ -14,7 +16,8 @@
       const lvSandMat       = new THREE.MeshStandardMaterial({ color: 0xd8cec0, roughness: 0.93, envMapIntensity: 0.28 });
       const lvThrowMat      = new THREE.MeshStandardMaterial({ color: 0x685d54, roughness: 0.96, envMapIntensity: 0.24 });
       const lvCurtainMat    = new THREE.MeshStandardMaterial({ color: 0x8d877f, roughness: 0.94, envMapIntensity: 0.28 });
-      const lvSheerMat      = new THREE.MeshStandardMaterial({ color: 0xf4f1eb, roughness: 0.92, transparent: true, opacity: 0.44, depthWrite: false, side: THREE.DoubleSide });
+      const lvSheerMat      = new THREE.MeshStandardMaterial({ color: 0xf4f1eb, roughness: 0.92, transparent: true, opacity: 0.36, depthWrite: false });
+      cloth('linen', lvCurtainMat, lvSheerMat, lvAccentMat, lvSandMat, lvThrowMat);
       const lvMirrorMat     = new THREE.MeshStandardMaterial({ color: 0xdde4ea, roughness: 0.04, metalness: 0.96, envMapIntensity: 2.20 });
       const lvCeramicMat    = new THREE.MeshStandardMaterial({ color: 0xdad3c7, roughness: 0.28, metalness: 0.02, envMapIntensity: 1.15 });
       const lvCeramicWMat   = new THREE.MeshStandardMaterial({ color: 0xf1ede5, roughness: 0.22, metalness: 0.02, envMapIntensity: 1.25 });
@@ -22,8 +25,6 @@
       const lvPotMat        = new THREE.MeshStandardMaterial({ color: 0x5c5954, roughness: 0.82, envMapIntensity: 0.42 });
       const lvSoilMat       = new THREE.MeshStandardMaterial({ color: 0x352a22, roughness: 0.96, envMapIntensity: 0.15 });
       const lvStemMat       = new THREE.MeshStandardMaterial({ color: 0x5c4634, roughness: 0.88, envMapIntensity: 0.25 });
-      const lvLeafMat1      = new THREE.MeshStandardMaterial({ color: 0x3e5638, roughness: 0.72, envMapIntensity: 0.45 });
-      const lvLeafMat2      = new THREE.MeshStandardMaterial({ color: 0x526d47, roughness: 0.70, envMapIntensity: 0.45 });
       const lvBookDarkMat   = new THREE.MeshStandardMaterial({ color: 0x2c3036, roughness: 0.78, envMapIntensity: 0.32 });
       const lvBookSandMat   = new THREE.MeshStandardMaterial({ color: 0xc9beae, roughness: 0.82, envMapIntensity: 0.30 });
       const lvSoundGrillMat = new THREE.MeshStandardMaterial({ color: 0x23262c, roughness: 0.65, metalness: 0.55 });
@@ -53,7 +54,7 @@
         return m;
       };
       const lvSofaMat = makeBoucleMat('#a9a299', 'rgba(245,240,232,0.16)', 'rgba(55,50,45,0.12)', 5);
-      const lvRugMat  = makeBoucleMat('#cfc6b8', 'rgba(255,250,242,0.22)', 'rgba(90,82,72,0.14)', 8);
+      const lvRugMat  = makeBoucleMat('#cfc6b8', 'rgba(255,250,242,0.22)', 'rgba(90,82,72,0.14)', 4);
 
       // Procedural 4K OLED Living TV ambient artwork (warm Córdoba sierras sunset)
       const makeLivingTvMat = () => {
@@ -170,9 +171,10 @@
         }
       }
       // Central bookmatched Calacatta marble slab + thin brushed-brass side inlays
-      block(mediaWallG, lvCalacattaMat, [9.75, 28.814, 1.66, 0.032, 0, 2.52], 1.2);
+      block(mediaWallG, lvTvWallMat, [9.75, 28.814, 1.66, 0.032, 0, 2.52], 1.2);
       block(mediaWallG, brassMat, [9.742, 28.812, 0.008, 0.034, 0, 2.52], 0.5);
       block(mediaWallG, brassMat, [11.410, 28.812, 0.008, 0.034, 0, 2.52], 0.5);
+      mediaWallG.userData.info.finishes = ['finTv'];
       realView.add(lvTrackWall(mediaWallG));
 
       // 3) SMART TV 65" 4K OLED (grupo independiente · 1,45 × 0,83 × 0,045 m · centro visual a +1,275 m · distancia 2,45 m desde sofá)
@@ -244,7 +246,7 @@
         w: 2.85, h: 0.012, d: 2.15, y0: 0, y1: 0.012,
         notes: ['Tejido bouclé natural tono greige/arena (2,85 × 2,15 m)', 'Unifica visualmente el sofá 3 cuerpos, el dúo de mesas ratonas y el sillón de lectura']
       });
-      block(rugG, lvRugMat, [9.05, 26.35, 2.85, 2.15, 0.002, 0.012], 1.4);
+      rug(rugG, lvRugMat, [9.05, 26.35, 2.85, 2.15]);
       realView.add(rugG);
 
       // 6) SOFÁ MODERNO 3 CUERPOS (2,36 × 0,92 × 0,78 m · x 9.40..11.76, z 26.02..26.94 · mirando al Sur hacia la TV)
@@ -265,24 +267,24 @@
         leg.position.set(lx, 0.07, lz);
       }
       // Upholstered lower base platform + clean rear backrest (visible from Comedor) + wide armrests
-      block(sofaG, lvSofaMat, [9.40, 26.02, 2.36, 0.92, 0.14, 0.25], 0.9);
-      block(sofaG, lvSofaMat, [9.40, 26.02, 2.36, 0.16, 0.25, 0.72], 0.9); // Rear continuous backrest
-      block(sofaG, lvSofaMat, [9.40, 26.02, 0.16, 0.92, 0.25, 0.60], 0.8); // West armrest
-      block(sofaG, lvSofaMat, [11.60, 26.02, 0.16, 0.92, 0.25, 0.60], 0.8); // East armrest
+      soft(sofaG, lvSofaMat, [9.40, 26.02, 2.36, 0.92, 0.14, 0.25]);
+      soft(sofaG, lvSofaMat, [9.40, 26.02, 2.36, 0.16, 0.25, 0.72]); // Rear continuous backrest
+      soft(sofaG, lvSofaMat, [9.40, 26.02, 0.16, 0.92, 0.25, 0.60]); // West armrest
+      soft(sofaG, lvSofaMat, [11.60, 26.02, 0.16, 0.92, 0.25, 0.60]); // East armrest
       // 3 generous seat cushions (each 0.67 m wide) + 3 plush angled backrest cushions
       for (let i = 0; i < 3; i++) {
         const cx0 = 9.565 + i * 0.680;
-        block(sofaG, lvSofaMat, [cx0, 26.19, 0.668, 0.74, 0.25, 0.43], 0.8);
-        const bc = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.655, 0.36, 0.18), lvSofaMat), sofaG);
+        soft(sofaG, lvSofaMat, [cx0, 26.19, 0.668, 0.74, 0.25, 0.43]);
+        const bc = addCast(new THREE.Mesh(softGeo(0.655, 0.36, 0.18, 0.06, 0.03), lvSofaMat), sofaG);
         bc.position.set(cx0 + 0.334, 0.59, 26.275);
         bc.rotation.x = -0.14;
       }
       // 2 warm accent throw pillows (terracotta-taupe & sand linen) angled against armrests
-      const p1 = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.38, 0.12), lvAccentMat), sofaG);
+      const p1 = addCast(new THREE.Mesh(softGeo(0.40, 0.38, 0.12, 0.045, 0.05), lvAccentMat), sofaG);
       p1.position.set(9.74, 0.56, 26.44); p1.rotation.set(-0.18, 0.48, 0.08);
-      const p2 = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.11), lvSandMat), sofaG);
+      const p2 = addCast(new THREE.Mesh(softGeo(0.38, 0.36, 0.11, 0.045, 0.05), lvSandMat), sofaG);
       p2.position.set(11.42, 0.55, 26.44); p2.rotation.set(-0.16, -0.45, -0.07);
-      const p3 = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.10), lvAccentMat), sofaG);
+      const p3 = addCast(new THREE.Mesh(softGeo(0.34, 0.32, 0.10, 0.045, 0.05), lvAccentMat), sofaG);
       p3.position.set(11.24, 0.53, 26.38); p3.rotation.set(-0.20, -0.22, -0.04);
       // Folded woven throw draped casually over West armrest
       block(sofaG, lvThrowMat, [9.388, 26.36, 0.184, 0.42, 0.596, 0.622], 0.5);
@@ -364,11 +366,11 @@
       const acCrossF = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.030, 0.030), lvBlackMat), acLocal); acCrossF.position.set(0, 0.26, 0.27);
       const acCrossB = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.030, 0.030), lvBlackMat), acLocal); acCrossB.position.set(0, 0.24, -0.27);
       // Cognac leather seat + reclined backrest + sand lumbar cushion
-      const acSeat = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.14, 0.60), lvLeatherMat), acLocal);
+      const acSeat = addCast(new THREE.Mesh(softGeo(0.60, 0.14, 0.60, 0.045, 0.02), lvLeatherMat), acLocal);
       acSeat.position.set(0, 0.35, 0.02); acSeat.rotation.x = -0.06;
-      const acBack = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.42, 0.13), lvLeatherMat), acLocal);
+      const acBack = addCast(new THREE.Mesh(softGeo(0.60, 0.42, 0.13, 0.045, 0.02), lvLeatherMat), acLocal);
       acBack.position.set(0, 0.56, -0.24); acBack.rotation.x = -0.22;
-      const acLumbar = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.20, 0.09), lvSandMat), acLocal);
+      const acLumbar = addCast(new THREE.Mesh(softGeo(0.42, 0.20, 0.09, 0.035, 0.03), lvSandMat), acLocal);
       acLumbar.position.set(0, 0.48, -0.14); acLumbar.rotation.x = -0.18;
       armchairG.add(acLocal);
       realView.add(armchairG);
@@ -421,19 +423,7 @@
       const px = 8.68, pz = 26.62;
       const pot = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.135, 0.50, 22), lvPotMat), planterG); pot.position.set(px, 0.25, pz);
       const soil = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.148, 0.02, 18), lvSoilMat), planterG); soil.position.set(px, 0.485, pz);
-      const trunk1 = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.72, 10), lvStemMat), planterG); trunk1.position.set(px - 0.02, 0.84, pz + 0.01); trunk1.rotation.z = 0.08;
-      const trunk2 = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.014, 0.58, 10), lvStemMat), planterG); trunk2.position.set(px + 0.03, 0.76, pz - 0.02); trunk2.rotation.z = -0.14;
-      for (const [ox, oy, oz, rad, m] of [
-        [-0.04, 1.24,  0.02, 0.15, lvLeafMat1],
-        [ 0.07, 1.14, -0.05, 0.14, lvLeafMat2],
-        [ 0.01, 1.36, -0.01, 0.12, lvLeafMat2],
-        [-0.08, 1.06, -0.05, 0.11, lvLeafMat1],
-        [ 0.06, 1.28,  0.07, 0.11, lvLeafMat1],
-        [-0.02, 1.10,  0.09, 0.10, lvLeafMat2]
-      ]) {
-        const crown = addCast(new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 1), m), planterG);
-        crown.position.set(px + ox, oy, pz + oz);
-      }
+      branchedPlant(planterG, lvStemMat, [px, 0.49, pz], [[0.02, 0.96, 0.03], [0.13, 0.80, -0.07], [-0.09, 0.76, -0.03], [0.07, 0.64, 0.13], [-0.07, 0.58, 0.11], [0.10, 0.50, 0.01]], { leaf: 0.085, tint: [0.55, 0.92, 0.66] });
       realView.add(planterG);
 
       // 11) HALL DE INGRESO / RECIBIDOR EN PILAR ESTE SÓLIDO (x 13.389, z 25.292..26.745 · 100 % libre de P1, PV1 y V3)
@@ -513,18 +503,11 @@
       block(v3CurtainG, lvBlackMat, [13.285, 26.64, 0.095, 1.90, H - 0.035, H - 0.005], 0.4);
       // Gathered linen drape folds at North edge (26.66..26.82) and on the central pier between both V3 (27.40..27.86)
       for (const [cz0, cz1] of [[26.66, 26.82], [27.40, 27.86]]) {
-        for (let cz = cz0; cz <= cz1; cz += 0.064) {
-          const fold = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, H - 0.06, 12), lvCurtainMat), v3CurtainG);
-          fold.position.set(13.325, (H - 0.03) / 2, cz);
-        }
+        curtain(v3CurtainG, lvCurtainMat, 13.325, cz0 - 0.03, cz1 + 0.03, -1);
       }
       // Subtle translucent white sheer veil across both V3 openings
       for (const [vz0, vz1] of [[26.86, 27.36], [27.90, 28.50]]) {
-        const sheer = new THREE.Mesh(new THREE.PlaneGeometry(vz1 - vz0, H - 0.07), lvSheerMat);
-        sheer.position.set(13.362, (H - 0.03) / 2, (vz0 + vz1) / 2);
-        sheer.rotation.y = -Math.PI / 2;
-        sheer.renderOrder = 3;
-        v3CurtainG.add(sheer);
+        curtain(v3CurtainG, lvSheerMat, 13.348, vz0, vz1, -1, { gauze: true, depth: 0.014, pitch: 0.085 });
       }
       realView.add(v3CurtainG);
 
@@ -532,7 +515,7 @@
       const lvAcBodyMat = new THREE.MeshStandardMaterial({ color: 0xf1f0ec, roughness: 0.28, metalness: 0.08, envMapIntensity: 1.15 });
       const lvAcLedMat  = new THREE.MeshBasicMaterial({ color: 0x9be7ff });
       buildSplitAC({
-        name: 'Aire Acondicionado Split Inverter 5500–6000 fg (Living-Comedor)', cat: 'Climatización · Estar',
+        id: 'estar', name: 'Aire Acondicionado Split Inverter 5500–6000 fg (Living-Comedor)', cat: 'Climatización · Estar',
         cx: 10.58, cz: 28.812, y0: 2.18, w: 1.08, h: 0.32, d: 0.23,
         wallFace: 'north', bodyMat: lvAcBodyMat, ventMat: lvAcVentMat, ledMat: lvAcLedMat, tempText: '23°',
         notes: [

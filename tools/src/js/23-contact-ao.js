@@ -51,6 +51,13 @@
     addPool(15.08, 16.92, 0.78, 0.78, 0.008);
     addPool(15.50, 18.60, 1.92, 0.44, 0.008);
     addPool(13.94, 17.20, 0.62, 0.62, 0.008);
+    // Oficina 1 (desk, chair, shelves, armchair, floor lamp, plant)
+    addPool(15.05, 12.95, 1.95, 0.80, 0.008);
+    addPool(15.02, 13.60, 0.70, 0.70, 0.014);
+    addPool(13.72, 13.65, 0.44, 1.32, 0.008);
+    addPool(15.98, 14.98, 0.92, 0.92, 0.014);
+    addPool(15.32, 15.36, 0.36, 0.36, 0.008);
+    addPool(13.84, 12.84, 0.42, 0.42, 0.008);
     // Lavadero under-furniture contact shadows (South wet-wall counter & washer, North tall wardrobe, floor tender, woven basket)
     addPool(9.98, 19.96, 3.04, 0.72, 0.015);
     addPool(11.17, 18.12, 2.22, 0.62, 0.015);

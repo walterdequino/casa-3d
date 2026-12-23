@@ -11,7 +11,8 @@
       const dAcLedMat = new THREE.MeshBasicMaterial({ color: 0x9be7ff });
       const dRugMat = new THREE.MeshStandardMaterial({ color: 0xc2bab0, roughness: 0.97, envMapIntensity: 0.28 });
       const dCurtainMat = new THREE.MeshStandardMaterial({ color: 0x8b867f, roughness: 0.94, envMapIntensity: 0.3 });
-      const dSheerMat = new THREE.MeshStandardMaterial({ color: 0xf3f0ea, roughness: 0.92, transparent: true, opacity: 0.46, depthWrite: false, side: THREE.DoubleSide });
+      const dSheerMat = new THREE.MeshStandardMaterial({ color: 0xf3f0ea, roughness: 0.92, transparent: true, opacity: 0.36, depthWrite: false });
+      cloth('linen', dCurtainMat, dSheerMat); cloth('carpet', dRugMat);
 
       // 1) Paneles de Nogal Varillado piso-techo flanqueando el respaldo tapizado (continuidad con Vestidor y Baño Principal)
       const slatBedG = new THREE.Group();
@@ -38,7 +39,7 @@
         w: 2.80, h: 0.012, d: 2.40, y0: 0, y1: 0.012,
         notes: ['Alfombra tejido bouclé piedra cálido (2,80 × 2,40 m)', 'Sobresale 40 cm a cada lado y 95 cm al pie de la cama para calidez al levantarse']
       });
-      block(dTextG, dRugMat, [13.70, 9.10, 2.80, 2.40, 0.002, 0.012], 0.9);
+      rug(dTextG, dRugMat, [13.70, 9.10, 2.80, 2.40]);
       realView.add(dTextG);
 
       const curtG = new THREE.Group();
@@ -50,21 +51,16 @@
       block(curtG, dBlackMat, [16.90, 9.14, 0.09, 2.66, H - 0.035, H - 0.005], 0.4);
       // Gathered blackout folds framing V4 on North (z 9.15..9.52) and South (z 11.42..11.79)
       for (const [cz0, cz1] of [[9.16, 9.52], [11.42, 11.78]]) {
-        for (let cz = cz0; cz <= cz1; cz += 0.068) {
-          const fold = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, H - 0.06, 12), dCurtainMat), curtG);
-          fold.position.set(16.95, (H - 0.04) / 2, cz);
-        }
+        curtain(curtG, dCurtainMat, 16.95, cz0 - 0.03, cz1 + 0.03, -1);
       }
       // Subtle translucent white sheer veil across window
-      const sheer = new THREE.Mesh(new THREE.PlaneGeometry(2.10, H - 0.07), dSheerMat);
-      sheer.position.set(16.99, (H - 0.04) / 2, 10.47); sheer.rotation.y = -Math.PI / 2; sheer.renderOrder = 3;
-      curtG.add(sheer);
+      curtain(curtG, dSheerMat, 16.99, 9.42, 11.52, -1, { gauze: true, depth: 0.018, pitch: 0.10 });
       realView.add(curtG);
 
       // 3) AIRE ACONDICIONADO SPLIT INVERTER INTERIOR 3500 fg (Pared Oeste zona pie de cama · 0,92 × 0,30 × 0,21 m)
       // Ubicado en x = 12.418, z = 10.60..11.52 (centrado en z = 11.06), y = 2.18..2.48 m: 100 % libre de puertas P2 y sin chorro directo sobre almohadas
       buildSplitAC({
-        name: 'Aire Acondicionado Split Inverter 3500 fg (Dormitorio Principal)', cat: 'Climatización · Dormitorio Principal',
+        id: 'dormitorio', name: 'Aire Acondicionado Split Inverter 3500 fg (Dormitorio Principal)', cat: 'Climatización · Dormitorio Principal',
         cx: 12.418, cz: 11.06, y0: 2.18, w: 0.92, h: 0.30, d: 0.21,
         wallFace: 'east', bodyMat: dAcBodyMat, ventMat: dAcVentMat, ledMat: dAcLedMat, tempText: '22°',
         notes: [
@@ -103,7 +99,7 @@
         const r2Grp = new THREE.Group();
         r2Grp.position.set(cx, yRing2, cz);
         r2Grp.rotation.set(0.14, 0.35, -0.09);
-        const r2Metal = addCast(new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.013, 14, 40).rotateX(Math.PI / 2), brassMat), r2Grp);
+        addCast(new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.013, 14, 40).rotateX(Math.PI / 2), brassMat), r2Grp);
         const r2Led = new THREE.Mesh(new THREE.TorusGeometry(0.219, 0.0075, 10, 40).rotateX(Math.PI / 2), Z.lensMat);
         r2Led.position.y = -0.005; r2Grp.add(r2Led);
         chG.add(r2Grp);

@@ -10,11 +10,11 @@
       const cmChairMat     = new THREE.MeshStandardMaterial({ color: 0xb2aba0, roughness: 0.94, envMapIntensity: 0.28 });
       const cmRugMat       = new THREE.MeshStandardMaterial({ color: 0xccc3b5, roughness: 0.96, envMapIntensity: 0.26 });
       const cmCurtainMat   = new THREE.MeshStandardMaterial({ color: 0x8d877f, roughness: 0.94, envMapIntensity: 0.28 });
-      const cmSheerMat     = new THREE.MeshStandardMaterial({ color: 0xf4f1eb, roughness: 0.92, transparent: true, opacity: 0.40, depthWrite: false, side: THREE.DoubleSide });
+      const cmSheerMat     = new THREE.MeshStandardMaterial({ color: 0xf4f1eb, roughness: 0.92, transparent: true, opacity: 0.36, depthWrite: false });
+      cloth('linen', cmCurtainMat, cmSheerMat); cloth('carpet', cmRugMat); cloth('fabric', cmChairMat);
       const cmCeramicMat   = new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.28, envMapIntensity: 1.15 });
       const cmCeramicDkMat = new THREE.MeshStandardMaterial({ color: 0x5c5852, roughness: 0.36, envMapIntensity: 1.05 });
       const cmAmberMat     = new THREE.MeshStandardMaterial({ color: 0xa66124, roughness: 0.10, metalness: 0.08, transparent: true, opacity: 0.74, envMapIntensity: 1.65 });
-      const cmLeafMat      = new THREE.MeshStandardMaterial({ color: 0x4f6647, roughness: 0.76, envMapIntensity: 0.40 });
 
       const tx = 10.90, tz = 23.95; // Center of Comedor between Cocina (z <= 22.25) and Living Sofa (z >= 26.02)
 
@@ -25,7 +25,7 @@
         w: 3.20, h: 0.010, d: 2.00, y0: 0, y1: 0.010,
         notes: ['Alfombra tejida plana de bajo perfil greige/piedra (3,20 × 2,00 m) apta para arrastre de sillas', 'Delimita la zona de comedor entre Cocina y Living dejando circulaciones libres hacia ambos PV1']
       });
-      block(cmRugG, cmRugMat, [tx - 1.60, tz - 1.00, 3.20, 2.00, 0.002, 0.010], 1.4);
+      rug(cmRugG, cmRugMat, [tx - 1.60, tz - 1.00, 3.20, 2.00], 0.012);
       realView.add(cmRugG);
 
       // 2) MESA DE COMEDOR PRINCIPAL PARA 8 PERSONAS (2,40 × 1,06 × 0,76 m · Tapa Nogal Oscuro + Doble Pedestal Escultórico Acero/Bronce)
@@ -66,10 +66,7 @@
       const vLow = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.052, 0.115, 20), cmCeramicDkMat), tableG);
       vLow.position.set(tx + 0.04, 0.835, tz + 0.03);
       // Organic botanical stems emerging from tall ceramic vase
-      for (const [dx, dy, dz, rad] of [[-0.03, 0.17, 0.02, 0.065], [0.04, 0.21, -0.02, 0.058], [-0.01, 0.25, 0.01, 0.050], [0.05, 0.15, 0.04, 0.048]]) {
-        const sprig = addCast(new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 1), cmLeafMat), tableG);
-        sprig.position.set(tx - 0.16 + dx, 0.96 + dy, tz - 0.01 + dz);
-      }
+      foliage(tableG, [[tx - 0.17, 1.11, tz, 0.085], [tx - 0.13, 1.19, tz - 0.02, 0.075]], 3, [0.78, 1.0, 0.86], 2.0, 0.8);
       for (const [cxOff, czOff, ch] of [[0.20, -0.04, 0.092], [0.28, 0.04, 0.068]]) {
         const cdl = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.032, ch, 16), cmAmberMat), tableG);
         cdl.position.set(tx + cxOff, 0.778 + ch / 2, tz + czOff);
@@ -100,17 +97,17 @@
         }
         // Subtle under-seat matte-black cross frame + padded bouclé seat cushion (h = 0.46 m)
         const sub = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.022, 0.36), cmBlackMat), cg); sub.position.set(0, 0.425, 0);
-        const seat = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.068, 0.45), cmChairMat), cg); seat.position.set(0, 0.468, 0.01);
+        const seat = addCast(new THREE.Mesh(softGeo(0.47, 0.068, 0.45, 0.028, 0.012), cmChairMat), cg); seat.position.set(0, 0.468, 0.01);
         // Rear curved timber upright posts + wraparound upholstered backrest (y 0.56..0.81)
         for (const bx of [-0.21, 0.21]) {
           const post = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.34, 10), cmWalnutDkMat), cg);
           post.position.set(bx, 0.60, -0.205); post.rotation.x = -0.10;
         }
-        const back = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.25, 0.065), cmChairMat), cg);
+        const back = addCast(new THREE.Mesh(softGeo(0.46, 0.25, 0.065, 0.028, 0.01), cmChairMat), cg);
         back.position.set(0, 0.69, -0.205); back.rotation.x = -0.11;
         // Subtle curved side wings embracing the back
         for (const sgn of [-1, 1]) {
-          const wing = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.17, 0.14), cmChairMat), cg);
+          const wing = addCast(new THREE.Mesh(softGeo(0.058, 0.17, 0.14, 0.024, 0), cmChairMat), cg);
           wing.position.set(sgn * 0.215, 0.665, -0.145); wing.rotation.y = sgn * 0.22;
         }
         chairsG.add(cg);
@@ -142,17 +139,10 @@
         block(pvCurtG, cmBlackMat, [xTrack, z0, 0.085, z1 - z0, H - 0.035, H - 0.005], 0.4);
         // Gathered blackout linen drapes parked cleanly on North and South edges of each 4 m opening
         for (const [cz0, cz1] of [[z0 + 0.04, z0 + 0.36], [z1 - 0.36, z1 - 0.04]]) {
-          for (let cz = cz0; cz <= cz1; cz += 0.068) {
-            const fold = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, H - 0.06, 10), cmCurtainMat), pvCurtG);
-            fold.position.set(xFold, (H - 0.03) / 2, cz);
-          }
+          curtain(pvCurtG, cmCurtainMat, xFold, cz0 - 0.03, cz1 + 0.03, Math.sign(rotY));
           // Subtle sheer veil slightly extending from gathered edge so center glass remains crystal clear
           const shZ = cz0 < (z0 + z1) / 2 ? cz1 + 0.24 : cz0 - 0.24;
-          const sheer = new THREE.Mesh(new THREE.PlaneGeometry(0.52, H - 0.07), cmSheerMat);
-          sheer.position.set(xSheer, (H - 0.03) / 2, shZ);
-          sheer.rotation.y = rotY;
-          sheer.renderOrder = 3;
-          pvCurtG.add(sheer);
+          curtain(pvCurtG, cmSheerMat, xSheer, shZ - 0.26, shZ + 0.26, Math.sign(rotY), { gauze: true, depth: 0.014, pitch: 0.085 });
         }
         realView.add(pvCurtG);
       }

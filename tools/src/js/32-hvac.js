@@ -49,7 +49,7 @@
     };
     const ROOM_MAP = Object.fromEntries(INT_ROOMS.map(r => [r.key, r]));
 
-    // All 4 units mounted on West interior walls, discharging East (+X)
+    // Each unit's wall and throw are in its own entry: three on West walls blowing East (+X), the Estar one on the South wall
     const FAN_SPECS = {
       low:   { label: 'Bajo',  flow: 0.72, speed: 0.72 },
       med:   { label: 'Med',   flow: 1.00, speed: 1.00 },
@@ -93,6 +93,32 @@
     const unitXMin = u => u.xMin ?? u.dx - 0.04;
     const unitXMax = u => u.xMax ?? u.maxX;
     const unitThrowMax = u => u.maxThrow ?? (u.maxX - u.dx);
+
+    // ---- 1b. Where each split hangs ----
+    // The project's place (the entries above) or the wall the owner dragged it to, kept as layout 'ac' (01b-layout.js):
+    // { <unit id>: { x, z, face } }, only the moved ones. Everything that depends on the place is in the unit's own fields
+    // (PLACE), so the solver, the jets and the panel ask for nothing else. u.spot: the wall spot of a moved unit, or null.
+    const OPEN_PLAN = ['estar', 'comedor', 'cocina'];          // one space for a split: its jet crosses the three
+    const servedBy = u => (OPEN_PLAN.includes(u.roomKey) ? OPEN_PLAN : [u.roomKey]);
+    const NORMAL = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
+    const faceOf = u => { const [nx, nz] = u.dir || [1, 0]; return nx ? (nx > 0 ? 'east' : 'west') : (nz > 0 ? 'south' : 'north'); };
+    const PLACE = ['label', 'roomKey', 'x', 'z', 'dx', 'dz', 'dir', 'reach', 'maxThrow', 'xMin', 'xMax', 'zMin', 'zMax'];
+    const HOME = AC_UNITS.map(u => ({ ...u }));
+    const goHome = (u, i) => { for (const k of PLACE) u[k] = HOME[i][k]; u.spot = null; };
+    AC_UNITS.forEach(goHome);
+    const airBox = u => {                          // the space its air moves in: the room, or the whole open plan
+      const r = servedBy(u).map(k => ROOM_MAP[k]);
+      return { x0: Math.min(...r.map(q => q.x0)), x1: Math.max(...r.map(q => q.x1)), z0: Math.min(...r.map(q => q.z0)), z1: Math.max(...r.map(q => q.z1)) };
+    };
+    function hang(u, spot) {                       // spot: { x, z, face, room } from placeTool, on the wall itself
+      const [nx, nz] = NORMAL[spot.face], off = cladding(u, spot), out = u.d - 0.01;
+      Object.assign(u, { spot, roomKey: spot.room, x: spot.x + nx * off, z: spot.z + nz * off, dir: [nx, nz] });
+      const q = airBox(u);
+      u.dx = u.x + nx * out; u.dz = u.z + nz * out;
+      u.xMin = q.x0 + 0.12; u.xMax = q.x1 - 0.12; u.zMin = q.z0 + 0.12; u.zMax = q.z1 - 0.12;
+      u.maxThrow = nx ? (nx > 0 ? u.xMax - u.dx : u.dx - u.xMin) : (nz > 0 ? u.zMax - u.dz : u.dz - u.zMin);
+      u.reach = u.fg > 5000 ? 8.5 : 4.8;           // the longest throw given above to a unit of that size
+    }
 
     // ---- 2. Simulation State ----
     const state = {
@@ -364,6 +390,10 @@
     //    diagonals as fins in the attic air) +0.28 / +0.33. Other cases: foil facing the attic (low-e cavity, Tabla 3,
     //    only if kept dust-free) 0.69 / 0.82; wool only between the chords 0.93 / 1.17. IRAM 11605: winter level C
     //    (≤ 1.00); summer C only in zones III-IV (≤ 0.76), none once corrected for the black roof (§5.3.3: ≤ 0.58-0.61).
+    //    Owner's list of the layers (2026-12): engineered lattice trusses, vapour and wind barrier, OSB, foil-faced glass
+    //    wool, omega (furring) profile, sheet, gypsum board. He does not know where the omega and the wool go, so the omega
+    //    gets no credit: an air gap at it, above the OSB or above the gypsum, could only lower U. The unfavourable reading
+    //    is the list's literal order, wool over the OSB crushed by the omegas under the sheet: not modelled, to be confirmed.
     //  - Partitions: NOT in the contract; gypsum board + 50 mm glass wool assumed (≈ 0.7), pending. Hollow-core doors.
     //  - Floor: slab on grade, no insulation. ISO 13370 eq. 3 (uGround below) with the interior area and the exposed
     //    perimeter of the room boxes (≈ 111 m² and 64 m, walls to quincho and garage included), walls 0.16 m, unknown soil
@@ -528,7 +558,9 @@
         const [, , ow, od, sill, head] = D.openings[dr.idx];
         const d = { dr, w: Math.max(ow, od), h: head - sill };
         const rs = roomsOf(dr.cells);
-        if (dr.ext) { if (rs.length) rooms[rs[0]].extDoors.push(d); }
+        if (dr.ext) {                              // its leaf loses like a pane, not like the wall around it
+          if (rs.length) { rooms[rs[0]].extDoors.push(d); glassA[rs[0]] += d.w * d.h; glassUA[rs[0]] += U_DOOR * d.w * d.h; }
+        }
         else if (rs.length === 2) link(rs[0], rs[1]).doors.push(d);
       }
       for (const sp of SPANS) {
@@ -536,11 +568,16 @@
         if (rs.length === 2) link(rs[0], rs[1]).spans.push(sp);
       }
       for (const gl of glazedOpenings) {
-        const cx = gl.x + gl.w / 2, cz = gl.z + gl.d / 2;
-        let k = idxAt(cx - gl.fnx * 0.35, cz - gl.fnz * 0.35);
-        if (k < 0 || cellRoom[k] < 0) k = idxAt(cx - gl.fnx * 0.6, cz - gl.fnz * 0.6);
-        gl.room = k >= 0 ? cellRoom[k] : -1;
-        if (gl.room >= 0) { glassA[gl.room] += gl.area; glassUA[gl.room] += WINDOWS[gl.type][1] * gl.area; }
+        // A wide one can span two rooms of the open plan (PV1: Cocina and Comedor): each gets the length in front of it
+        gl.rooms = new Map();
+        for (let s = 0.5; s < 40; s++) {
+          const x = gl.x + gl.w * (gl.fnx ? 0.5 : s / 40), z = gl.z + gl.d * (gl.fnx ? s / 40 : 0.5);
+          let k = idxAt(x - gl.fnx * 0.35, z - gl.fnz * 0.35);
+          if (k < 0 || cellRoom[k] < 0) k = idxAt(x - gl.fnx * 0.6, z - gl.fnz * 0.6);
+          if (k >= 0 && cellRoom[k] >= 0) gl.rooms.set(cellRoom[k], (gl.rooms.get(cellRoom[k]) || 0) + 1);
+        }
+        const hits = [...gl.rooms.values()].reduce((a, b) => a + b, 0);
+        for (const [r, n] of gl.rooms) { gl.rooms.set(r, n / hits); glassA[r] += gl.area * n / hits; glassUA[r] += WINDOWS[gl.type][1] * gl.area * n / hits; }
       }
       INT_ROOMS.forEach((rm, r) => {
         const wallA = Math.max(0, perim[r] * rm.h - glassA[r]);
@@ -576,7 +613,7 @@
         const sinEl = Math.sin(sp.el), sunElev = Math.min(1, sp.el * 2.6);
         for (const gl of glazedOpenings) {
           const direct = Math.max(0, gl.fnx * sp.vec.x + gl.fnz * sp.vec.z) * sunElev * gl.shade;
-          if (gl.room >= 0) out[gl.room] += WINDOWS[gl.type][0] * gl.area * (850 * direct + 110 * sinEl * gl.shade);
+          for (const [r, share] of gl.rooms) out[r] += share * WINDOWS[gl.type][0] * gl.area * (850 * direct + 110 * sinEl * gl.shade);
           if (patches && direct > 0.02) patches.push([gl, direct]);
         }
         return sinEl;
@@ -608,16 +645,15 @@
         const i1 = Math.min(NX - 1, Math.floor((unitXMax(u) + 0.15 - GX0) / DX));
         const j0 = Math.max(0, Math.floor((u.zMin - GZ0) / DZ));
         const j1 = Math.min(NZ - 1, Math.floor((u.zMax - GZ0) / DZ));
-        const share = new Float64Array(R), cells = [];
+        const share = new Float64Array(R), cells = [], served = servedBy(u);
         let tot = 0;
         for (let j = j0; j <= j1; j++) {
           const wz = cellZ(j);
           for (let i = i0; i <= i1; i++) {
             const k = j * NX + i, r = cellRoom[k];
             if (cellType[k] !== 1 || r < 0) continue;
-            const rk = INT_ROOMS[r].key;
-            // The living unit serves the open plan Estar + Comedor + Cocina; the others only their own room
-            if (u.id === 'estar' ? (rk !== 'estar' && rk !== 'comedor' && rk !== 'cocina') : rk !== u.roomKey) continue;
+            // A unit in the open plan serves Estar + Comedor + Cocina; the others only their own room
+            if (!served.includes(INT_ROOMS[r].key)) continue;
             const wx = cellX(i);
             const along = (wx - u.dx) * ux + (wz - u.dz) * uz, across = (wz - u.dz) * ux - (wx - u.dx) * uz;
             if (along < -0.25) continue;
@@ -632,7 +668,9 @@
         for (let r = 0; r < R; r++) share[r] /= tot || 1;
         const room = INT_ROOMS.findIndex(rm => rm.key === u.roomKey);
         const capW = u.fg * FG_W * fc * (cool ? SHR : 1.1);
-        units.push({ u, room, share, cells, capW, flow: u.cmh * fc, Q: 0 });
+        // n: splits that close their loops on the same air (moved there); they share the correction, or it would overshoot
+        const n = AC_UNITS.filter(o => servedBy(o)[0] === served[0]).length;
+        units.push({ u, room, share, cells, capW, flow: u.cmh * fc, n, Q: 0 });
       }
 
       // Electric power of a split at its current output (inverters are most efficient at part load). COP at full load
@@ -680,7 +718,7 @@
           }
           for (const un of units) {
             const err = Tr[un.room] - un.u.targetTemp;
-            const Q = un.Q - err * 0.5 * gSum[un.room] / Math.max(0.2, un.share[un.room]);
+            const Q = un.Q - err * 0.5 / un.n * gSum[un.room] / Math.max(0.2, un.share[un.room]);
             un.Q = cool ? Math.max(-un.capW, Math.min(0, Q)) : Math.min(un.capW, Math.max(0, Q));
           }
         }
@@ -1129,7 +1167,8 @@
         const f = s / segs, pt = pts[s];
         pt[0] = u.dx + (pt[0] - u.dx) * k;
         const w = halfW * (0.55 + 0.9 * Math.sin(f * Math.PI));
-        pos.push(pt[0], pt[1], pt[2] - w, pt[0], pt[1], pt[2] + w);
+        const [ax, az] = u.spot ? [-u.dir[1] * w, u.dir[0] * w] : [0, w];      // across the throw
+        pos.push(pt[0] - ax, pt[1], pt[2] - az, pt[0] + ax, pt[1], pt[2] + az);
         uvs.push(f * 1.4, 0, f * 1.4, 1);
         if (s < segs) {
           const a = s * 2;
@@ -1175,7 +1214,9 @@
       const [bc, bg] = sheet(256, 84);
       const bTex = new THREE.CanvasTexture(bc);
       bTex.colorSpace = THREE.SRGBColorSpace;
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: bTex, transparent: true, depthTest: false }));
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: bTex, transparent: true, depthTest: false, toneMapped: false }));
+      sp.layers.set(LABEL_LAYER);                  // sharp in Realista: drawn after the post-processing, like the room tags (05)
+      screenLabels.push(sp);
       sp.scale.set(1.52, 0.50, 1);
       sp.position.set((rm.x0 + rm.x1) * 0.5, 2.75, (rm.z0 + rm.z1) * 0.5);
       sp.renderOrder = 14;
@@ -1274,8 +1315,9 @@
         state.preset = '';
         recompute();
       });
+      const nameTxt = document.createTextNode(u.label);
       lbl.appendChild(cb);
-      lbl.appendChild(document.createTextNode(u.label));
+      lbl.appendChild(nameTxt);
 
       const meta = document.createElement('span');
       meta.className = 'hv-unit-meta';
@@ -1362,10 +1404,15 @@
       ctrl.appendChild(fanBox);
       ctrl.appendChild(vaneBtn);
 
+      const where = document.createElement('div');  // a moved unit: its wall and what is wrong with the place (7c)
+      where.className = 'hv-where';
+      where.hidden = true;
+
       card.appendChild(top);
+      card.appendChild(where);
       card.appendChild(ctrl);
       unitHost.appendChild(card);
-      unitEls[u.id] = { row: card, cb, pill, tVal, fanBtns, vaneBtn };
+      unitEls[u.id] = { row: card, cb, pill, tVal, fanBtns, vaneBtn, nameTxt, focusBtn, where };
     });
 
     function fmtT(v) { return v.toFixed(1).replace('.', ',') + ' °C'; }
@@ -1422,7 +1469,11 @@
       <div class="hv-diag" id="hvacRadNote"></div>`;
     hud.insertBefore(radBox, $('hvacDiag').previousElementSibling);
     for (const cb of radBox.querySelectorAll('[data-rad]')) {
-      cb.addEventListener('change', () => { state.rad[cb.dataset.rad] = cb.checked; recompute(); });
+      cb.addEventListener('change', () => {
+        state.rad[cb.dataset.rad] = cb.checked;
+        if (cb.dataset.rad === 'on' && cb.checked) state.floorOn = true;
+        recompute();
+      });
     }
     function syncRadBox() {
       const heat = state.mode === 'heat';
@@ -1433,7 +1484,7 @@
         cb.disabled = cb.dataset.rad !== 'on' && !state.rad.on || (cb.dataset.rad === 'closed' && !state.rad.quincho);
       }
       const fl = state.floor, d = fl ? fl.design : radDesign();
-      $('hvacRadSet').textContent = state.rad.on ? `termostatos ${fmtT(state.setpoint)}` : 'apagada';
+      $('hvacRadSet').textContent = !state.rad.on ? 'apagada' : state.floorOn ? `termostatos ${fmtT(state.setpoint)}` : 'termostatos apagados';
       $('hvacRadNow').textContent = fl ? fmtKw(fl.boil) : '—';
       $('hvacRadDown').textContent = fl ? fmtKw(fl.down + (fl.quincho ? fl.quincho.down : 0)) : '—';
       $('hvacRadDesign').textContent = kw2(d.house);
@@ -1451,12 +1502,14 @@
       'Día de diseño: ESTIMACIÓN sin fuente normativa todavía (falta tomarlo de IRAM 11603 o de percentiles SMN): verano 24–36 °C, invierno 1,5–9 °C, con cielo despejado todo el día, también en invierno (las ganancias de sol de invierno son optimistas).',
       'Suelo: estimación a partir de las normales SMN 1991–2020 de Córdoba Aero llevadas a la altura de la casa (IRAM 11603 A.1.2), acoplamiento ISO 13370 con conductividad del terreno supuesta (2,0 W/mK).',
       'Envolvente según contrato (método IRAM 11601 + ensayo INTI para los montantes): muro U 0,51 · techo U 0,74 en verano y 0,83 en invierno · DVH claro Uw 2,5–2,9 · chapa negra α 0,95 (IRAM 11605, Anexo B). Tabiques interiores U 0,7: supuesto, no están en el contrato.',
+      'Techo: vigas reticuladas, barrera de vapor y viento, OSB, lana de vidrio con aluminio, perfil omega, chapa y placas de yeso. Supuesto a confirmar con el constructor: lana de 80 mm apoyada sobre el cielorraso y aluminio hacia abajo; el perfil omega no suma aislación en la cuenta. Si la lana va aplastada entre el OSB y la chapa, el techo aísla menos que lo calculado.',
       'Supuestos sin ensayo ni cálculo: infiltración 0,5 renovaciones/h · ganancias internas fijas por ambiente (personas, cocina y PCs: 70 a 770 W) · sombras fijas sobre PV2, PV1, V3 y V2 (factor 0,45 / 0,32 / 0,25 / 0,55, iguales a toda hora; árboles y sierras no cuentan) · sin puentes térmicos lineales (jambas, dinteles, encuentro platea-muro) en el valor central · vidrios sin corrección por ángulo de incidencia · cortinas y parasoles no modelados.',
       'Rangos (número chico bajo cada valor; anchos supuestos): U ±10 %, infiltración 0,3–0,8 renovaciones/h, puentes térmicos lineales ΔU 0–0,10 W/m²K (EN 12831-1, Anexo B) y, en invierno, día nublado sin sol en el extremo alto.',
       'Losa radiante: superficie con caños de cada ambiente (según los muebles dibujados), emisión por paso de caño (6,9 / 6,0 / 5,2 W/m²K con caños cada 10 / 15 / 20 cm): valores típicos supuestos, no el cálculo EN 1264 de un fabricante. Margen de caldera del 10 %: criterio de este visor.',
       `Caldera y termotanque: los del presupuesto del instalador (nada comprado todavía, a confirmar). Caldera ${EQUIP.boiler.name} / ${EQUIP.boiler.kcal.toLocaleString('es-AR')} kcal/h, 3 × 380 V, potencia fija: datos del manual del fabricante (flowing.com.ar). El presupuesto dice «s/cal.»: se toma como solo calefacción (modelo SC del fabricante), a confirmar con el instalador. Termotanque ${EQUIP.dhw.name}: datos de la ficha y el manual del fabricante (ariston.com). Rendimiento 99 % y bomba de 45 W: supuestos.`,
       'Quincho: techo con el mismo U que la casa, muros y ganancias desde Comedor y Baño de Servicio estimados sobre el plano, viento de 1,5 m/s con el lado abierto: supuestos.',
       'Splits: COP 3,3 en frío y 3,7 en calor a plena carga, mejor a carga parcial: estimación, no la etiqueta IRAM 62406 del equipo real. La capacidad en calor no descuenta el frío exterior ni el descongelamiento.',
+      'Lugar de los splits («✋ Editar ubicaciones»): la capacidad se cuenta en el ambiente donde está cada uno. Los avisos comparan con manuales de fabricantes (Midea Split 8000: 12 cm libres a cada lado, 15 cm arriba y 2,3 m al piso; Daikin FTXG: 5 y 3 cm); 1 m libre delante, chorro hacia la cama y 1,5 m a los asientos: criterio de este visor. Con el cielorraso a 2,60 m los 15 cm y los 2,3 m no entran juntos: confirmar con el manual del equipo elegido.',
       'Energía/día: la del día de diseño con los equipos como están ahora (casa, sin la zona quincho). Es un techo de referencia, no el consumo de un día real.',
       'Mapa de piso: la temperatura de cada ambiente sale del balance; las manchas (sol en el piso, anafe, PCs, vidrios, chorro del split) son detalle ilustrativo, no un cálculo celda por celda.',
     ].map(t => `<li>${t}</li>`).join('');
@@ -1472,16 +1525,16 @@
         const t = cool ? 23.0 : 22.0;
         state.setpoint = t;
         for (const u of AC_UNITS) {
-          u.on = u.id !== 'dormitorio';
-          u.targetTemp = u.id === 'oficina2' && cool ? 21.5 : t;
-          u.fan = u.id === 'estar' ? 'high' : 'med';
+          u.on = u.roomKey !== 'dormitorio';
+          u.targetTemp = u.roomKey === 'oficina2' && cool ? 21.5 : t;
+          u.fan = OPEN_PLAN.includes(u.roomKey) ? 'high' : 'med';
           u.vane = 'auto';
         }
       } else if (name === 'night') {
         const t = cool ? 22.0 : 20.5;
         state.setpoint = t;
         for (const u of AC_UNITS) {
-          u.on = u.id === 'dormitorio';
+          u.on = u.roomKey === 'dormitorio';
           u.targetTemp = t;
           u.fan = 'low';
           u.vane = 'high';
@@ -1504,46 +1557,56 @@
       const cool = state.mode === 'cool';
       const rt = state.roomTemps;
       const isWestSun = sunHour >= 13.5 && sunHour <= 19.5;
+      const hasUnit = k => AC_UNITS.some(u => u.roomKey === k);
+      const openU = AC_UNITS.find(u => OPEN_PLAN.includes(u.roomKey)), openTxt = openU && (openU.roomKey === 'estar' ? 'Living' : openU.label);
+      const lost = lostRooms(), ajar = DOORS.find(d => d.ext && d.open);
+      if (ajar) items.push({ cls: 'warn', txt: `${ajar.type === 'P1' ? 'Puerta principal' : 'Puerta exterior'} abierta: entra aire de afuera y todo lo de abajo lo sufre → cerrarla.` });
+      if (cool || !radRunning() || state.rad.backup) for (const l of lost) {
+        const t = rt[l.key], bad = cool ? t > 26.5 : t < 18.5;
+        items.push({ cls: !bad ? 'ok' : cool ? (t > 28.5 ? 'crit' : 'warn') : 'cold',
+          txt: `${l.name} (${fmtT(t)}): quedó sin split, el suyo está ahora en ${l.now}${bad ? ' → traer otro equipo, o dejar su puerta abierta hacia un ambiente con aire' : '; a esta hora se mantiene igual'}.` });
+      }
 
       if (cool) {
-        if (rt.cocina > 26.5) {
+        if (openU && openU.on && rt.cocina > 26.5) {
           items.push({
             cls: rt.cocina > 28.5 ? 'crit' : 'warn',
-            txt: `Cocina (${fmtT(rt.cocina)}): carga de cocción y distancia al Split Living → subir ventilación del Living a Alto/Turbo.`,
+            txt: `Cocina (${fmtT(rt.cocina)}): carga de cocción y distancia al Split ${openTxt} → subir ventilación del ${openTxt} a Alto/Turbo.`,
           });
         }
-        if (rt.comedor > 26.0) {
+        if (openU && openU.on && rt.comedor > 26.0) {
           items.push({
             cls: rt.comedor > 28.0 ? 'crit' : 'warn',
             txt: isWestSun
-              ? `Comedor (${fmtT(rt.comedor)}): fuerte radiación Oeste por PV1 (9 m²) → cortina o parasol exterior (no modelados) o Split Living en Alto.`
-              : `Comedor (${fmtT(rt.comedor)}): gran volumen abierto → mantener Split Living (6000 fg) encendido.`,
+              ? `Comedor (${fmtT(rt.comedor)}): fuerte sol del Oeste del plano (Noroeste real) por PV1 (9 m²) → cortina o parasol exterior (no modelados) o Split ${openTxt} en Alto.`
+              : `Comedor (${fmtT(rt.comedor)}): gran volumen abierto → mantener Split ${openTxt} (${openU.fg} fg) encendido.`,
           });
         }
-        if (rt.oficina2 > 26.5) {
-          const u = AC_UNITS.find(x => x.id === 'oficina2');
+        const u2 = AC_UNITS.find(x => x.roomKey === 'oficina2');
+        if (u2 && rt.oficina2 > 26.5) {
+          const u = u2;
           items.push({
             cls: rt.oficina2 > 28.5 ? 'crit' : 'warn',
             txt: u.on
               ? `Of. Walter (${fmtT(rt.oficina2)}): alta carga PC/PS5 (~${INTERNAL_W.oficina2} W) → bajar setpoint individual a 21 °C o modo Alto.`
-              : `Of. Walter (${fmtT(rt.oficina2)}): PC/PS5 (~${INTERNAL_W.oficina2} W) sin Split activo → encender equipo 3500 fg.`,
+              : `Of. Walter (${fmtT(rt.oficina2)}): PC/PS5 (~${INTERNAL_W.oficina2} W) sin Split activo → encender equipo ${u.fg} fg.`,
           });
         }
-        if (rt.lavadero > 26.8) {
+        if (rt.lavadero > 26.8 && !hasUnit('lavadero')) {
           items.push({
             cls: 'warn',
             txt: `Lavadero (${fmtT(rt.lavadero)}): ambiente de servicio sin climatización directa (ventilación pasiva).`,
           });
         }
-        const vestHot = Math.max(rt.vestidor, rt.bano_ppal);
-        if (vestHot > 26.8) {
+        const vestHot = Math.max(...['vestidor', 'bano_ppal'].filter(k => !hasUnit(k)).map(k => rt[k]));
+        if (vestHot > 26.8 && hasUnit('dormitorio')) {
           items.push({
             cls: vestHot > 28.5 ? 'crit' : 'warn',
             txt: `Vestidor / Baño Ppal. (${fmtT(vestHot)}): intercambio térmico indirecto desde Dormitorio Principal.`,
           });
         }
         for (const u of AC_UNITS) {
-          if (!u.on && u.id !== 'oficina2' && rt[u.roomKey] > 26.5) {
+          if (!u.on && u.roomKey !== 'oficina2' && rt[u.roomKey] > 26.5) {
             items.push({
               cls: rt[u.roomKey] > 28.5 ? 'crit' : 'warn',
               txt: `${u.label} (${fmtT(rt[u.roomKey])}): equipo apagado.`,
@@ -1574,19 +1637,20 @@
         if (!items.length) items.push({ cls: 'ok', txt: `Losa radiante: todos los ambientes a ±1 °C del termostato (${fmtT(set)}).` });
       } else {
         // Winter heating diagnostics
-        const coldRooms = INT_ROOMS.filter(r => rt[r.key] < 18.5).sort((a, b) => rt[a.key] - rt[b.key]);
+        const coldRooms = INT_ROOMS.filter(r => rt[r.key] < 18.5 && !lost.some(l => l.key === r.key)).sort((a, b) => rt[a.key] - rt[b.key]);
         if (coldRooms.length) {
           for (const rm of coldRooms.slice(0, 4)) {
             const u = AC_UNITS.find(x => x.roomKey === rm.key);
             const cls = rt[rm.key] < 15.5 ? 'cold' : 'warn';
             let tip = 'sin Split directo';
             if (u && !u.on) tip = 'equipo apagado';
+            else if (u) tip = 'el split no alcanza';
             else if (rm.key === 'comedor') tip = 'pérdida térmica en doble PV1 (cerrar cortinas pesadas)';
             else if (rm.key === 'vestidor' || rm.key === 'bano_ppal') tip = 'aporte térmico indirecto desde Dormitorio';
             else if (rm.key === 'lavadero' || rm.key === 'bano_serv') tip = 'ambiente de servicio sin climatización activa';
             items.push({ cls, txt: `${SHORT_NAME[rm.key]} (${fmtT(rt[rm.key])}): ${tip}.` });
           }
-        } else {
+        } else if (!items.length) {
           items.push({ cls: 'ok', txt: 'Calefacción equilibrada en toda la planta (≥ 18,5 °C).' });
         }
       }
@@ -1616,7 +1680,8 @@
         : '❄️ Aires AC';
 
       $('hvacTitle').textContent = cool ? '❄️ Control Aires Inverter' : radRunning() ? '🔥 Losa radiante + caldera' : '🔥 Calefacción Inverter';
-      $('hvacSub').textContent = `Ext. ${fmtT(state.extTemp)} · Sol ${fmtHour(sunHour)}`;
+      const day = state.mode === 'cool' ? 'summer' : 'winter';       // the panel solves a design day: said when the scene is in another season
+      $('hvacSub').textContent = `Ext. ${fmtT(state.extTemp)} · Sol ${fmtHour(sunHour)}${season === day ? '' : day === 'summer' ? ' · día de verano' : ' · día de invierno'}`;
       $('hvacSet').value = state.setpoint;
       $('hvacSetTxt').textContent = `${state.setpoint.toFixed(1).replace('.0', '').replace('.', ',')} °C`;
 
@@ -1724,6 +1789,245 @@
     }
     $('hvacDoorCnt').textContent = `${DOORS.filter(d => d.open).length}/${DOORS.length} abiertas`;
 
+    // ---- 7c. Moving the splits (placeTool, 29c-place.js): notices about the place, the 3D body and the texts that name it ----
+    // Free space around an indoor unit, makers' manuals read 2026-12-22: Midea «Acondicionador de aire Split 8000» (MSAUC-36H,
+    // midea.com, Argentina) and «Silk Inverter»: 12 cm each side, 15 cm above, 2,3 m to the floor, 1 m to a TV, away from
+    // curtains, steam and anything that blocks the air; capacity rated with 5 m of pipe, 25 m at most (under 15.000 BTU/h and
+    // the 36H), hole 5-7 mm lower outside so it drains. Daikin FTXG-L: 5 cm each side, 3 cm above, 1 m to a TV. The other limits
+    // are this viewer's own criterion. Notices never stop a place: only the wall, the room and another split do (fits).
+    const FREE = { side: 0.12, tv: 1, front: 1, seat: 1.5, bed: 0.4 };       // m; bed: share of the jet left at the pillows
+    const WALL = { north: 'Sur', south: 'Norte', east: 'Oeste', west: 'Este' };
+    const bodies = Object.fromEntries(realView.children.filter(o => o.userData.ac).map(g => [g.userData.ac.id, { g, put: g.userData.ac.put, home: { ...g.userData.info } }]));
+    const num1 = v => v.toFixed(1).replace('.', ','), gapTxt = v => (v < 0.995 ? `${Math.max(0, Math.round(v * 100))} cm` : `${num1(v)} m`);
+    const roomName = k => ROOM_MAP[k].name;
+
+    // What stands in the rooms, as boxes in plan metres: { name, x0, x1, y0, y1, z0, z1 }; name '' for the tiles on a wall
+    let things = null;
+    function roomThings() {
+      if (things) return things;
+      things = [];
+      const o = world.position, b = new THREE.Box3(), m4 = new THREE.Matrix4(), skip = new Set([...Object.values(bodies).map(q => q.g), ...openingMeshes]);
+      const add = (mesh, mat, name) => {
+        b.copy(mesh.geometry.boundingBox).applyMatrix4(mat);
+        if (b.max.y - o.y > 0 && b.min.y - o.y < H) things.push({ name, x0: b.min.x - o.x, x1: b.max.x - o.x, y0: b.min.y - o.y, y1: b.max.y - o.y, z0: b.min.z - o.z, z1: b.max.z - o.z });
+      };
+      world.updateMatrixWorld(true);
+      (function walk(parent, name, decor) {
+        for (const c of parent.children) {
+          const wall = c.userData.isWall;
+          if (skip.has(c) || !(c.visible || wall)) continue;               // walls may be hidden right now ("Muros")
+          const n = c.userData.info ? c.userData.info.name : name, d = decor || c.userData.noPick;
+          if (c.isMesh && (wall || (n && !d))) {
+            if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
+            if (c.isInstancedMesh) for (let i = 0; i < c.count; i++) { c.getMatrixAt(i, m4); add(c, m4.premultiply(c.matrixWorld), n); }
+            else add(c, c.matrixWorld, n);
+          }
+          walk(c, n, d);
+        }
+      })(realView, '', false);
+      return things;
+    }
+    // A box as a unit at p looking to `face` sees it: a0..a1 along its wall from its centre, f0..f1 out of the wall
+    function seen(p, face, b) {
+      const [nx, nz] = NORMAL[face];
+      return nx ? { a0: b.z0 - p.z, a1: b.z1 - p.z, f0: nx > 0 ? b.x0 - p.x : p.x - b.x1, f1: nx > 0 ? b.x1 - p.x : p.x - b.x0 }
+        : { a0: b.x0 - p.x, a1: b.x1 - p.x, f0: nz > 0 ? b.z0 - p.z : p.z - b.z1, f1: nz > 0 ? b.z1 - p.z : p.z - b.z0 };
+    }
+    const isSkin = (b, s) => (!b.name || /^Panel/.test(b.name)) && s.f1 < 0.06;
+    // Tiles or a wood panel on the wall: the unit goes on top of them
+    function cladding(u, spot) {
+      let off = 0;
+      for (const b of roomThings()) {
+        const s = seen(spot, spot.face, b);
+        if (isSkin(b, s) && s.f1 > 0 && s.a1 > -u.w / 2 && s.a0 < u.w / 2 && b.y1 > u.y0 && b.y0 < u.y0 + u.h) off = Math.max(off, s.f1);
+      }
+      return off;
+    }
+    const bodyRect = (p, face, u) => {
+      const [nx, nz] = NORMAL[face], hw = u.w / 2;
+      return nx ? [Math.min(p.x, p.x + nx * u.d), Math.max(p.x, p.x + nx * u.d), p.z - hw, p.z + hw] : [p.x - hw, p.x + hw, Math.min(p.z, p.z + nz * u.d), Math.max(p.z, p.z + nz * u.d)];
+    };
+    // An interior room, and not on another split
+    const fits = (u, p, face, room) => {
+      if (!ROOM_MAP[room]) return false;
+      const a = bodyRect(p, face, u);
+      return !AC_UNITS.some(o => { const b = o !== u && bodyRect(o, faceOf(o), o); return b && a[0] < b[1] && a[1] > b[0] && a[2] < b[3] && a[3] > b[2]; });
+    };
+    const lostRooms = () => HOME.map((h, i) => ({ key: h.roomKey, name: roomName(h.roomKey), now: roomName(AC_UNITS[i].roomKey) }))
+      .filter(l => !AC_UNITS.some(u => servedBy(u).includes(l.key)));
+    // Free wall at each side of the unit up to the room's corners: [towards North or West, towards South or East]
+    const sideGaps = u => { const q = airBox(u), c = u.dir && u.dir[0] === 0 ? [u.x - q.x0, q.x1 - u.x] : [u.z - q.z0, q.z1 - u.z]; return c.map(v => v - u.w / 2); };
+
+    function placeWarnings(u) {
+      const face = faceOf(u), W = u.w / 2, top = u.y0 + u.h, out = [], best = {}, L = Math.min(u.reach * 1.04, unitThrowMax(u));
+      const note = (kind, dist, name) => { if (!best[kind] || dist < best[kind][0]) best[kind] = [dist, name]; };
+      const whole = {};                            // beds, seats and screens: the box of the whole piece
+      for (const b of roomThings()) {
+        if (!b.name) continue;
+        const s = seen(u, face, b);
+        if (isSkin(b, s)) continue;
+        const name = b.name.split(/ \(| · |: /)[0], beside = Math.max(s.a0 - W, -W - s.a1), level = b.y1 > u.y0 + 0.01 && b.y0 < top - 0.01, front = s.f0 - u.d;
+        if (/^(Cama|Sof|Sill[óa]n|Silla Ergon|Smart TV)/.test(b.name)) {
+          const q = whole[name] = whole[name] || { ...b };
+          for (const k of ['x', 'y', 'z']) { q[k + '0'] = Math.min(q[k + '0'], b[k + '0']); q[k + '1'] = Math.max(q[k + '1'], b[k + '1']); }
+          continue;
+        }
+        if (/^Cortin/.test(b.name) && beside < 0.1 && s.f0 < 0.35 && s.f1 > 0 && b.y1 > u.y0 - 0.15 && b.y0 < top) note('curtain', 0, name);
+        else if (level && beside < -0.01 && front < -0.01 && s.f1 > 0.01) note('hit', 0, name);
+        else if (level && beside < FREE.side && beside > -0.01 && front < 0 && s.f1 > 0.02) note('side', beside, name);
+        else if (beside < -0.05 && front > -0.02 && front < FREE.front && b.y1 > u.y0 - 0.2 && b.y0 < top) note('front', front, name);
+        else if (beside < -0.05 && b.y1 <= u.y0 + 0.01 && b.y1 > u.y0 - 0.5 && s.f0 < u.d && s.f1 > u.d + 0.1) note('over', u.y0 - b.y1, name);
+      }
+      if (best.hit) out.push(`choca con «${best.hit[1]}»`);
+      if (best.curtain) out.push(`pegado a «${best.curtain[1]}»: la tela tapa el chorro`);
+      if (best.over) out.push(`arriba de «${best.over[1]}»: el mueble corta la salida de aire`);
+      if (best.front) out.push(`«${best.front[1]}» a ${gapTxt(best.front[0])} por delante: frena el chorro`);
+      const gap = Math.min(...sideGaps(u));
+      if (gap < FREE.side) note('side', gap, 'la esquina');
+      if (best.side) out.push(`a ${gapTxt(best.side[0])} de ${best.side[1] === 'la esquina' ? 'la esquina' : `«${best.side[1]}»`}: los manuales piden entre 5 y 12 cm libres a cada lado`);
+      if (unitThrowMax(u) + 0.11 < FREE.front) out.push(`pared de enfrente a ${gapTxt(unitThrowMax(u) + 0.11)}: el chorro rebota`);
+      if (/^bano/.test(u.roomKey)) out.push('es un baño: los manuales piden lugares sin vapor');
+      const [ux, uz] = u.dir || [1, 0];
+      for (const [name, b] of Object.entries(whole)) {
+        const s = seen(u, face, b), beside = Math.max(s.a0 - W, -W - s.a1), room = roomAtPlan((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
+        if (!room || !servedBy(u).includes(room.key)) continue;
+        if (/^Smart/.test(name)) {
+          const d = Math.hypot(Math.max(0, beside), Math.max(0, u.y0 - b.y1, b.y0 - top), Math.max(0, s.f0 - u.d));
+          if (d < FREE.tv) out.push(`a ${gapTxt(d)} de la TV: los manuales piden 1 m`);
+        } else if (/^Cama/.test(name)) {
+          // The pillows: the 0,65 m of the bed at its end nearest to a wall
+          const ends = [[b.x0 - room.x0, 'x1', b.x0 + 0.65], [room.x1 - b.x1, 'x0', b.x1 - 0.65], [b.z0 - room.z0, 'z1', b.z0 + 0.65], [room.z1 - b.z1, 'z0', b.z1 - 0.65]].sort((p, q) => p[0] - q[0]);
+          const h = { ...b, [ends[0][1]]: ends[0][2] }, k = seen(u, face, h);
+          let jet = 0;
+          for (const x of [h.x0, (h.x0 + h.x1) / 2, h.x1]) for (const z of [h.z0, (h.z0 + h.z1) / 2, h.z1]) {
+            const along = (x - u.dx) * ux + (z - u.dz) * uz, across = (z - u.dz) * ux - (x - u.dx) * uz;
+            if (along > 0.5) jet = Math.max(jet, Math.exp(-0.5 * (across / (0.6 + 0.48 * along)) ** 2 - along / (L * 0.95)));   // the solver's jet (5b)
+          }
+          if (Math.max(k.a0 - W, -W - k.a1) < 0.1 && k.f0 < 0.8) out.push('arriba de la cabecera de la cama: aire frío y goteo sobre las almohadas');
+          else if (jet > FREE.bed) out.push('el chorro da en la cabecera de la cama');
+        } else if (beside < 0) {
+          const near = s.f0 - u.d;
+          if (near < 0.4 && s.f1 > 0) out.push(`arriba de «${name}»: el aire cae sobre la cabeza`);
+          else if (near >= 0.4 && near < FREE.seat) out.push(`«${name}» a ${gapTxt(near)} por delante: el chorro da de frente`);
+        }
+      }
+      return out;
+    }
+
+    // The outlet for the condensate and the pipe to the roof: what the place changes, as guidance (nothing is sized here)
+    const ROOF_BOX = [13.75, 14.28];               // centre of the condensers' enclosure (19-pasillo.js)
+    const pipeM = p => Math.abs(p.x - ROOF_BOX[0]) + Math.abs(p.z - ROOF_BOX[1]);
+    function drainNote(u) {
+      const [nx, nz] = NORMAL[u.spot.face], b = roomAtPlan(u.spot.x - nx * 0.35, u.spot.z - nz * 0.35);
+      return b && b.sec === 'Interior'
+        ? { short: 'desagüe por tabique interior', txt: `Desagüe de condensado: tabique interior (del otro lado, ${b.name}). No sale directo: necesita caída continua por dentro del tabique hasta un desagüe, o una bomba de condensado (orientativo)` }
+        : { short: 'desagüe por muro exterior', txt: `Desagüe de condensado: muro que da ${b ? `a ${b.name}` : 'afuera'}. Puede salir directo, con el agujero 5 a 7 mm más bajo del lado de afuera (manual de fabricante)` };
+    }
+    function movedCard(u, i, home) {
+      const face = u.spot.face, room = roomName(u.roomKey), [a, b] = sideGaps(u), NS = !u.dir[0], more = pipeM(u) - pipeM(HOME[i]), y = v => v.toFixed(2).replace('.', ',');
+      return {
+        name: home.name.replace(/\([^()]*\)$/, `(${room})`), cat: `Climatización · ${room}`,
+        notes: [home.notes[0],
+          `Movido en el visor: muro ${WALL[face]} de ${room} · +${y(u.y0)}..${y(u.y0 + u.h)} m · libre ${gapTxt(a)} hacia el ${NS ? 'Oeste' : 'Norte'} y ${gapTxt(b)} hacia el ${NS ? 'Este' : 'Sur'} (hasta el muro)`,
+          `Impulsión ${WALL[face]}→${WALL[{ north: 'south', south: 'north', east: 'west', west: 'east' }[face]]}, ${gapTxt(unitThrowMax(u) + 0.11)} hasta la pared de enfrente`,
+          drainNote(u).txt,
+          `Cañería a la azotea: ${Math.round(pipeM(u))} m en planta hasta las condensadoras, ${Math.abs(more) < 0.5 ? 'igual que' : `${Math.round(Math.abs(more)) || 1} m ${more > 0 ? 'más' : 'menos'} que`} en el lugar del proyecto (medido por los ejes del plano, sin la subida: orientativo). Un manual típico da la capacidad con 5 m y admite 25 m`,
+          ...placeWarnings(u).map(t => `Ojo: ${t}`)],
+      };
+    }
+
+    // Everything that shows where the splits are, from AC_UNITS as they are now
+    const roofCard = roofFixtures.children.map(o => o.userData.info).find(i => i && /^Cerramiento Técnico de Azotea/.test(i.name)), roofTxt = roofCard && roofCard.notes[0];
+    function showPlaces() {
+      const byRoom = Object.fromEntries(HOME.map(h => [h.roomKey, h.label])), moved = AC_UNITS.some(u => u.spot);
+      for (const u of AC_UNITS) {
+        const mates = AC_UNITS.filter(o => o.roomKey === u.roomKey);
+        u.label = (byRoom[u.roomKey] || roomName(u.roomKey)) + (mates.length > 1 ? ` · ${mates.indexOf(u) + 1}` : '');
+      }
+      AC_UNITS.forEach((u, i) => {
+        const { g, put, home } = bodies[u.id], el = unitEls[u.id], info = g.userData.info;
+        put(u.x, u.z, faceOf(u));
+        itemCentre.delete(g);
+        Object.assign(info, u.spot ? movedCard(u, i, home) : { name: home.name, cat: home.cat, notes: home.notes });
+        rebuildUnitRibbon(i);
+        el.nameTxt.data = u.label;
+        el.focusBtn.title = `Ir a ${u.label}`;
+        if (el.focusBtn.hasAttribute('aria-label')) el.focusBtn.setAttribute('aria-label', el.focusBtn.title);
+        el.where.hidden = !u.spot;
+        el.where.textContent = u.spot ? [`📍 Movido: muro ${WALL[u.spot.face]} · ${drainNote(u).short}`, ...placeWarnings(u).map(t => `⚠ ${t}`)].join('\n') : '';
+      });
+      // The rooms' own cards and the roof enclosure's name the splits too
+      for (const rm of INT_ROOMS) {
+        const own = AC_UNITS.find(u => u.id === rm.key), here = AC_UNITS.filter(u => u.spot && u.roomKey === rm.key);
+        roomPickMeshes[rm.key].userData.info.notes[2] = [own && own.spot ? rm.extra.replace(/( [+·] )?Split Inverter[^+·]* frigorías[^+·]*/, ' ').trim().replace(/^[+·] /, '') : rm.extra,
+          ...here.map(u => `Split de ${u.fg} frigorías movido al muro ${WALL[u.spot.face]}`)].join(' · ');
+      }
+      if (roofCard) roofCard.notes[0] = moved ? `Aloja en azotea las unidades exteriores Inverter (Splits: ${AC_UNITS.map(u => `${u.label} ${u.fg} fg`).join(', ')})` : roofTxt;
+      if (selTarget && (selTarget.userData.ac || selTarget.userData.isRoom)) showInspector(selTarget, selTarget.userData.info, true);
+      renderer.shadowMap.needsUpdate = true;
+    }
+
+    // From what is saved: checked, since a file or a link can bring anything. A place that is no longer good is skipped.
+    let placed = false;
+    function placeUnits() {
+      const saved = layout.get('ac') || {};
+      things = null;
+      AC_UNITS.forEach((u, i) => {
+        goHome(u, i);
+        const p = saved[u.id];
+        if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z) || !Object.hasOwn(NORMAL, p.face)) return;
+        let at = null, bd = 0.1;
+        for (const s of placeTool.wallSpots(u.y0 + u.h / 2, [u.w, u.h, u.d])) {
+          const d = Math.hypot(s.x - p.x, s.z - p.z);
+          if (s.face === p.face && ROOM_MAP[s.room] && d < bd) { bd = d; at = s; }
+        }
+        if (at) hang(u, at);
+      });
+      for (let i = 0; i < AC_UNITS.length; i++) {  // two in one place: the moved one goes home, and all are looked at again
+        const u = AC_UNITS[i];
+        if (u.spot && !fits(u, u, faceOf(u), u.roomKey)) { goHome(u, i); i = -1; }
+      }
+      placed = true;
+      showPlaces();
+      if (state.preset === 'day' || state.preset === 'night') applyPreset(state.preset);   // which ones are on depends on the room
+      else if (state.active) recompute();
+      else render();
+    }
+    document.addEventListener('casa:layout', e => { if (!e.detail.key || e.detail.key === 'ac') placeUnits(); });
+    if (layout.get('ac')) placeUnits();
+
+    const btnMove = $('hvacMove');
+    if (AUTOMATED) btnMove.parentElement.remove();   // the captures and the tour keep their picture
+    const tell = u => { const w = placeWarnings(u); $('placeMsg').textContent = `Split ${u.label}: ${w.length ? w.slice(0, 2).join(' · ') : 'lugar libre, sin avisos'}`; };
+    btnMove.addEventListener('click', () => {
+      if (placeTool.isOpen('ac')) { placeTool.close(); return; }
+      things = null;
+      // The project's places on the tool's 5 cm grid, so one arrow press leaves them
+      const grid = HOME.map(h => placeTool.nearest({ y: h.y0 + h.h / 2, size: [h.w, h.h, h.d], allow: s => s.face === faceOf(h) && s.room === h.roomKey }, h.x, h.z) || h);
+      placeTool.open({
+        key: 'ac', title: '✋ Mover aires', hint: 'Arrastrá cada ❄ a otra pared, del mismo ambiente o de otro',
+        items: () => AC_UNITS.map((u, i) => ({ id: u.id, label: `Split ${u.label} · ${u.fg} fg`, icon: '❄', color: '#0891b2', x: (u.spot || grid[i]).x, y: u.y0 + u.h / 2, z: (u.spot || grid[i]).z, face: faceOf(u),
+          mount: 'wall', size: [u.w, u.h, u.d], allow: s => fits(u, s, s.face, s.room) })),
+        onMove(id, spot, final) {
+          const i = AC_UNITS.findIndex(u => u.id === id), u = AC_UNITS[i], h = HOME[i], [nx, nz] = NORMAL[spot.face];
+          // The places go every 5 cm: next to the project's own one it snaps to it
+          const back = faceOf(h) === spot.face && Math.abs((spot.x - h.x) * nz + (spot.z - h.z) * nx) < 0.025 && Math.abs((spot.x - h.x) * nx + (spot.z - h.z) * nz) < 0.06;
+          if (back) goHome(u, i); else hang(u, { x: spot.x, z: spot.z, face: spot.face, room: spot.room });
+          bodies[id].put(u.x, u.z, faceOf(u));
+          if (!final) return;
+          const keep = AC_UNITS.filter(o => o.spot).map(o => [o.id, { x: +o.spot.x.toFixed(3), z: +o.spot.z.toFixed(3), face: o.spot.face }]);
+          placed = false;
+          layout.set('ac', keep.length ? Object.fromEntries(keep) : null);
+          if (!placed) placeUnits();               // dropped where it was: nothing to save
+          tell(u);
+        },
+        onSelect(id) { const u = AC_UNITS.find(o => o.id === id); if (u) tell(u); },
+        onClose() { btnMove.classList.remove('on'); btnMove.setAttribute('aria-pressed', 'false'); },
+      });
+      btnMove.classList.add('on');
+      btnMove.setAttribute('aria-pressed', 'true');
+    });
+
     // ---- 8. Lightweight rAF Animation Loop (ZERO cost when OFF) ----
     let rafId = 0, lastTs = 0, simTime = 0, lastShimmer = 0;
     const tmpPt = [0, 0, 0];
@@ -1817,12 +2121,16 @@
         apply();
         hvacGroup.visible = true;
         hud.hidden = false;
+        if (AC_UNITS.some(u => u.spot)) placeUnits();        // the notices again, with everything the model has by now
         syncDoorLeaves();
-        recompute();
+        // opens in the season of the scene; the equinox keeps the mode the panel had
+        const m = season === 'winter' ? 'heat' : season === 'summer' ? 'cool' : state.mode;
+        if (m !== state.mode) setMode(m); else recompute();
         lastTs = 0;
         if (!rafId) rafId = requestAnimationFrame(stepHvac);
       } else {
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        if (placeTool.isOpen('ac')) placeTool.close();
         hvacGroup.visible = false;
         hud.hidden = true;
         syncDoorLeaves();
@@ -1834,8 +2142,22 @@
       }
     }
 
+    // Each season keeps its own splits and preset: a backup picked in winter does not switch the others off in summer
+    const seasonPick = {};
     function setMode(mode) {
-      state.mode = mode === 'heat' ? 'heat' : 'cool';
+      const m = mode === 'heat' ? 'heat' : 'cool';
+      if (m !== state.mode) {
+        seasonPick[state.mode] = { preset: state.preset, on: AC_UNITS.map(u => u.on) };
+        const was = seasonPick[m];
+        if (was) {
+          state.preset = was.preset;
+          AC_UNITS.forEach((u, i) => { u.on = was.on[i]; });
+        }
+      }
+      state.mode = m;
+      $('hvacHeat').checked = m === 'heat';
+      save();
+      if (state.preset) { applyPreset(state.preset); return; }      // Eco is 24,5 °C in summer and 20 °C in winter
       const t = state.mode === 'cool' ? 23.0 : 22.0;
       state.setpoint = t;
       for (const u of AC_UNITS) u.targetTemp = t;
@@ -1848,6 +2170,7 @@
     for (const b of hud.querySelectorAll('[data-hvmode]')) {
       b.addEventListener('click', () => setMode(b.dataset.hvmode));
     }
+    $('hvacHeat').addEventListener('change', e => setMode(e.target.checked ? 'heat' : 'cool'));     // from a saved view (30)
     for (const b of hud.querySelectorAll('[data-hvpreset]')) {
       b.addEventListener('click', () => applyPreset(b.dataset.hvpreset));
     }
@@ -1855,6 +2178,7 @@
       const val = parseFloat(e.target.value);
       state.setpoint = val;
       state.preset = '';
+      if (state.mode === 'heat') state.floorOn = true;      // asking for a temperature turns the thermostats back on after Off
       for (const u of AC_UNITS) u.targetTemp = val;
       recompute();
     });
@@ -1863,13 +2187,19 @@
     $('hvacShowBadges').addEventListener('change', e => { state.showBadges = e.target.checked; syncHudUI(); render(); });
 
     // Auto-sync when user adjusts sun hour, season, roof, or clicks Reset in main panel
-    if ($('hour')) $('hour').addEventListener('input', () => { if (state.active) recompute(); });
+    let sunWait = 0, sunMoved = false;              // «Un día de sol» moves the hour every frame: solved 5 times a second at most
+    const onSun = () => {
+      if (!state.active) return;
+      if (sunWait) { sunMoved = true; return; }
+      recompute();
+      sunWait = setTimeout(() => { sunWait = 0; if (sunMoved) { sunMoved = false; onSun(); } }, 200);
+    };
+    document.addEventListener('casa:sun', onSun);
     for (const b of document.querySelectorAll('.seasons button')) {
       b.addEventListener('click', () => {
         if (!state.active) return;
         if (b.dataset.s === 'winter' && state.mode !== 'heat') setMode('heat');
         else if (b.dataset.s === 'summer' && state.mode !== 'cool') setMode('cool');
-        else recompute();
       });
     }
     $('roomTags').addEventListener('change', () => { state.prevRoomTags = null; });   // the user's choice wins on close
@@ -1902,9 +2232,9 @@
       for (const u of AC_UNITS) { u.on = true; u.targetTemp = 23; u.fan = 'med'; }
       solveThermalField();
       const rooms = INT_ROOMS.map((rm, r) => {
-        const un = state.unitLoad.find(x => x.room === rm.key);
+        const us = state.unitLoad.filter(x => x.room === rm.key);          // more than one when a split was moved there
         return { key: rm.key, name: rm.name, temp: state.roomTemps[rm.key], set: 23, served: state.acShare[r] > 0,
-          unit: un ? { label: un.label, fg: un.fg, full: un.q >= 0.98 * un.cap } : null };
+          unit: us.length ? { label: us[0].label, n: us.length, fg: us.reduce((s, un) => s + un.fg, 0), full: us.every(un => un.q >= 0.98 * un.cap) } : null };
       });
       const ext = state.extTemp;
       state.mode = keep.mode; state.setpoint = keep.set; sunHour = keep.hour;
@@ -1917,12 +2247,14 @@
     // and roof level C once corrected for a dark sheet (§5.3.3, upper end of the 0,58–0,61 band)
     const facts = () => {
       const d = radDesign(22);
-      return { cool: designCool(), design: d, tDesign: T_DESIGN, roomName: Object.fromEntries(INT_ROOMS.map(r => [r.key, r.name])), equip: EQUIP,
+      return { cool: designCool(), lost: lostRooms(), places: AC_UNITS.filter(u => u.spot).map(u => ({ label: u.label, warn: placeWarnings(u) })), design: d, tDesign: T_DESIGN, roomName: Object.fromEntries(INT_ROOMS.map(r => [r.key, r.name])), equip: EQUIP,
         both: d.quincho ? d.margin + (d.quincho.up + d.quincho.down) / 1000 : d.margin,
         envelope: { uWall: U_WALL, uRoofSummer: U_ROOF.cool, uRoofWinter: U_ROOF.heat, alphaRoof: ALPHA_ROOF,
           wallASummer: 0.50, roofCSummer: 0.76, roofCSummerDark: 0.61, wallBWinter: 0.81, roofCWinter: 1.00 } };
     };
-    return { setActive, isActive: () => state.active, recompute, setMode, radDesign, summary, extTemp: () => state.extTemp,
+    // Read by the electrical plan (33-elec.js)
+    const units = () => AC_UNITS.map(u => ({ id: u.id, label: u.label, fg: u.fg, room: u.roomKey, moved: !!u.spot, x: u.x, z: u.z, y0: u.y0, h: u.h, face: faceOf(u) }));
+    return { setActive, isActive: () => state.active, recompute, setMode, units, radDesign, summary, extTemp: () => state.extTemp,
       kw2, designParts, boilerFit, quinchoFit, facts, dhwTxt, tDesign: T_DESIGN };
   })();
 

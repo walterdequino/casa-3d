@@ -6,7 +6,7 @@
   // in still air (two-node model as in the CBE Thermal Comfort Tool / pythermalcomfort cooling_effect), 31 °C, 45 % RH,
   // 1.1 met, 0.5 clo: 0.8 m/s -> 3.4 °C, 1.0 m/s -> 3.7 °C, 1.2 m/s -> 4.0 °C. A fan never lowers the air temperature.
   // Draw calls: static fan body 1 (batched), remote holder 1, rotor 1 (instanced, spins), airflow 1 (Points, only while shown).
-  const quinchoFan = (() => {
+  (() => {
     const FX = 15.55, FZ = 23.66, CEIL = 2.56, BLADE_Y = 2.305, R = 0.66;   // between island pendants and table pendant
     const fanMat = new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: 0.5, metalness: 0.45 });
     const fanG = new THREE.Group();
@@ -212,7 +212,6 @@
       meta.append(row);
     }).observe($('insMeta'), { childList: true });
 
-    return { setFlow, group: fanG };
   })();
 
   // Key numbers of the engineering panels in their design state (no dependence on the hour or on what is open), as one flat

@@ -44,11 +44,11 @@
       const wRugMat = new THREE.MeshStandardMaterial({ color: 0x5b5e63, roughness: 0.97, envMapIntensity: 0.25 });
       const wPoufMat = new THREE.MeshStandardMaterial({ color: 0x76787c, roughness: 0.94, envMapIntensity: 0.30 });
       const wCurtainMat = new THREE.MeshStandardMaterial({ color: 0x57595d, roughness: 0.94, envMapIntensity: 0.28 });
-      const wSheerMat = new THREE.MeshStandardMaterial({ color: 0xf2f0eb, roughness: 0.92, transparent: true, opacity: 0.44, depthWrite: false, side: THREE.DoubleSide });
+      const wSheerMat = new THREE.MeshStandardMaterial({ color: 0xf2f0eb, roughness: 0.92, transparent: true, opacity: 0.36, depthWrite: false });
+      cloth('linen', wCurtainMat, wSheerMat); cloth('carpet', wRugMat); cloth('fabric', wPoufMat);
       const wAcBodyMat = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.32, metalness: 0.42, envMapIntensity: 1.25 });
       const wAcVentMat = new THREE.MeshStandardMaterial({ color: 0x111316, roughness: 0.58, metalness: 0.35 });
       const wAcLedMat = new THREE.MeshBasicMaterial({ color: 0xcceeff });
-      const wPlantMat = new THREE.MeshStandardMaterial({ color: 0x3b593c, roughness: 0.78, envMapIntensity: 0.4 });
 
       // Procedural refined dark UI textures for the 3 × 24" monitors & 65" 4K OLED TV (non-garish architectural dark mode)
       const makeMonitorMat = (variant) => {
@@ -355,7 +355,7 @@
       const mech = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.045, 0.24), wBlackMat), chG);
       mech.position.y = 0.445;
       // Contoured seat cushion (facing -z toward desk)
-      const seat = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.068, 0.48), wLeatherMat), chG);
+      const seat = addCast(new THREE.Mesh(softGeo(0.50, 0.068, 0.48, 0.028, 0.014), wLeatherMat), chG);
       seat.position.set(0, 0.495, -0.02);
       // Ergonomic S-curve high backrest + lumbar frame + headrest (at +z behind user)
       const backFrame = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.62, 0.042), wBlackMat), chG);
@@ -512,10 +512,7 @@
       // Small ceramic planter + foliage on top shelf (z = 16.84, y = 2.032)
       const pot = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.044, 0.095, 16), wBlackMat), shelfG);
       pot.position.set(13.67, 2.08, 16.84);
-      for (const [dx, dy, dz, r] of [[0, 0.06, 0, 0.055], [0.03, 0.04, 0.03, 0.044], [-0.02, 0.05, -0.03, 0.048], [0.04, -0.02, 0.02, 0.036]]) {
-        const lf = addCast(new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), wPlantMat), shelfG);
-        lf.position.set(13.67 + dx, 2.13 + dy, 16.84 + dz);
-      }
+      foliage(shelfG, [[13.67, 2.17, 16.84, 0.06], [13.69, 2.13, 16.86, 0.05]], 1, [0.62, 0.95, 0.70], 1.9, 0.7);
       // Minimalist matte-brass sculptural cube & dark frames
       const cube = addCast(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.08), brassMat), shelfG);
       cube.position.set(13.67, 1.692, 16.92); cube.rotation.y = 0.35;
@@ -550,7 +547,7 @@
           'Ancla el eje central entre el escritorio y la TV 65" sin interferir con el barrido de puerta P3 (x ≥ 14,52 m)'
         ]
       });
-      block(rugG, wRugMat, [14.52, 16.58, 1.80, 1.70, 0.002, 0.011], 0.9);
+      rug(rugG, wRugMat, [14.52, 16.58, 1.80, 1.70], 0.012);
       realView.add(rugG);
 
       const oCurtG = new THREE.Group();
@@ -564,20 +561,15 @@
       });
       block(oCurtG, wBlackMat, [16.475, 16.02, 0.085, 2.66, H - 0.035, H - 0.005], 0.4);
       for (const [cz0, cz1] of [[16.05, 16.29], [18.40, 18.66]]) {
-        for (let cz = cz0; cz <= cz1; cz += 0.064) {
-          const fold = addCast(new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.038, H - 0.06, 12), wCurtainMat), oCurtG);
-          fold.position.set(16.525, (H - 0.04) / 2, cz);
-        }
+        curtain(oCurtG, wCurtainMat, 16.525, cz0 - 0.03, cz1 + 0.03, -1);
       }
-      const oSheer = new THREE.Mesh(new THREE.PlaneGeometry(2.22, H - 0.07), wSheerMat);
-      oSheer.position.set(16.565, (H - 0.04) / 2, 17.34); oSheer.rotation.y = -Math.PI / 2; oSheer.renderOrder = 3;
-      oCurtG.add(oSheer);
+      curtain(oCurtG, wSheerMat, 16.565, 16.23, 18.45, -1, { gauze: true, depth: 0.014, pitch: 0.10 });
       realView.add(oCurtG);
 
       // 9) Aire Acondicionado Split Inverter Grafito 3500 fg sobre Puerta P3 (Pared Oeste · 0,88 × 0,29 × 0,21 m · y 2,20..2,49 m)
       // 10 cm libre sobre marco P3 (2,10 m), 11 cm libre a cielorraso (2,60 m) y 12 cm libre respecto a estantería flotante (z = 17,74)
       buildSplitAC({
-        name: 'Aire Acondicionado Split Inverter Grafito 3500 fg (Oficina Walter)', cat: 'Climatización · Oficina Walter',
+        id: 'oficina2', name: 'Aire Acondicionado Split Inverter Grafito 3500 fg (Oficina Walter)', cat: 'Climatización · Oficina Walter',
         cx: 13.562, cz: 18.30, y0: 2.20, w: 0.88, h: 0.29, d: 0.21,
         wallFace: 'east', bodyMat: wAcBodyMat, ventMat: wAcVentMat, ledMat: wAcLedMat, tempText: '22°',
         notes: [

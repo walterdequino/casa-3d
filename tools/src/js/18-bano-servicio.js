@@ -8,24 +8,8 @@
       Z.watts += 15; // espejo circular LED 8 W + tira LED bajo vanitory 3 W + nicho ducha IP67 2 W + LED bajo mueble superior 2 W
 
       // Procedural large-format 60×120 cm porcelain wall tiles (continuity with Baño Principal: dark slate in shower, warm light stone on dry walls)
-      const makeWallTileTex = (baseHex, mottleCols, groutHex) => {
-        const s = 512, [cc, gc] = sheet(s, s), [ch, gh] = sheet(s, s);
-        gc.fillStyle = baseHex; gc.fillRect(0, 0, s, s);
-        gh.fillStyle = '#dcdcdc'; gh.fillRect(0, 0, s, s);
-        mottle(gc, 1400, mottleCols, [8, 36], [0.14, 0.28], true);
-        // Horizontal 120×60 cm joints
-        gc.strokeStyle = groutHex; gc.lineWidth = 2.5;
-        gh.strokeStyle = '#383838'; gh.lineWidth = 3;
-        for (const yj of [0, s / 2]) {
-          gc.beginPath(); gc.moveTo(0, yj + 1); gc.lineTo(s, yj + 1); gc.stroke();
-          gh.beginPath(); gh.moveTo(0, yj + 1); gh.lineTo(s, yj + 1); gh.stroke();
-        }
-        gc.beginPath(); gc.moveTo(1, 0); gc.lineTo(1, s); gc.stroke();
-        gh.beginPath(); gh.moveTo(1, 0); gh.lineTo(1, s); gh.stroke();
-        return [texture(cc, true, true), toNormal(ch, 1.4)];
-      };
-      const [bsDarkTex, bsDarkNorm] = makeWallTileTex('#62666c', ['#6d7278', '#565a60', '#676b72', '#4d5157'], '#3d4046');
-      const [bsLightTex, bsLightNorm] = makeWallTileTex('#c4c7cb', ['#cfd2d6', '#b7bbc0', '#c9ccd0', '#adb2b8'], '#8e9399');
+      const [bsDarkTex, bsDarkNorm] = wallTileTex('#605f5c', ['#6c6b67', '#545350', '#666562', '#4b4a48'], '#3b3a38');
+      const [bsLightTex, bsLightNorm] = wallTileTex('#c6c2ba', ['#d1cdc5', '#b9b5ac', '#cbc7bf', '#afaba2'], '#918d85');
       const bsDarkTileMat = new THREE.MeshStandardMaterial({ map: bsDarkTex, normalMap: bsDarkNorm, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 0.56, envMapIntensity: 0.95 });
       const bsLightTileMat = new THREE.MeshStandardMaterial({ map: bsLightTex, normalMap: bsLightNorm, normalScale: new THREE.Vector2(0.45, 0.45), roughness: 0.48, envMapIntensity: 1.05 });
       const bsFloorDarkMat = new THREE.MeshStandardMaterial({ map: bsDarkTex, normalMap: bsDarkNorm, normalScale: new THREE.Vector2(0.95, 0.95), roughness: 0.76, envMapIntensity: 0.7 });
@@ -34,9 +18,10 @@
       const bsSteelMat = new THREE.MeshStandardMaterial({ color: 0xb8bec4, roughness: 0.24, metalness: 0.92, envMapIntensity: 1.7 });
       const bsMarbleMat = new THREE.MeshStandardMaterial({ map: marbleTex, color: 0xf4f5f6, roughness: 0.16, metalness: 0.04, envMapIntensity: 1.65 });
       const bsWalnutMat = new THREE.MeshStandardMaterial({ map: doorWoodTex, normalMap: doorWoodNorm, normalScale: new THREE.Vector2(0.5, 0.5), color: 0x6b4b32, roughness: 0.52, envMapIntensity: 0.85 });
-      const bsGlassMat = new THREE.MeshStandardMaterial({ color: 0xcbe8e8, roughness: 0.04, metalness: 0.05, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.35 });
+      const bsGlassMat = clearGlass(new THREE.MeshStandardMaterial({ color: 0x4f6e69, roughness: 0.02, transparent: true, opacity: 0.07, depthWrite: false, envMapIntensity: 0.7 }));
       const bsTowelLightMat = new THREE.MeshStandardMaterial({ color: 0xe6e3dc, roughness: 0.96, envMapIntensity: 0.35 });
       const bsTowelGreyMat = new THREE.MeshStandardMaterial({ color: 0x767b82, roughness: 0.96, envMapIntensity: 0.35 });
+      cloth('fabric', bsTowelLightMat, bsTowelGreyMat);
       const bsAmberMat = new THREE.MeshStandardMaterial({ color: 0x6b3a16, roughness: 0.18, metalness: 0.05, envMapIntensity: 1.4 });
       const bsNicheBackMat = new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.6 });
 

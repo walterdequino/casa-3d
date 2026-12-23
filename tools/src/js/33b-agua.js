@@ -307,7 +307,7 @@
       sym('cal', 'TT', 'lavadero', TT.x, TT.z, TT.y0, TT.y1, card(`Termotanque eléctrico ${WH.name} (presupuestado, a confirmar)`, WH.w, WH.d, TT.y0, TT.y1, [
         `Agua caliente de toda la casa, aparte de la caldera (que queda solo para la losa: a confirmar con el instalador si es solo calefacción) · ${WH.nominalL} L nominales, ${WH.usefulL} L útiles según el manual del fabricante · ${WH.watts.toLocaleString('es-AR')} W, ${WH.volts} V, IP X4, máx. ${WH.maxC} °C y ${WH.bar} bar, ${WH.kg.toFixed(1).replace('.', ',')} kg vacío, doble depósito`,
         `Colgado en vertical en el fondo del módulo Oeste del placard técnico del Lavadero, conexiones de ½" por abajo (multiposición: también admite horizontal) · mide ${num(WH.w)} × ${num(WH.d)} × ${num(WH.h)} m (la versión sin Wi-Fi figura con 1,07 m de alto) y el módulo tiene ${num(BAY.x1 - BAY.x0)} m libres de ancho y ${num(BAY.d)} m de fondo: ${TT_FITS ? `entra, con ${Math.round(TT_GAP * 100)} cm de cada lado (justo: confirmar el espacio de service que pide el manual)` : 'NO entra en el módulo dibujado'} · pared con refuerzo para ≈ ${Math.round(WH.kg + WH.usefulL)} kg lleno`,
-        `Cuánto rinde (ficha y manual del fabricante): ${WH.v40L} L de agua mezclada a 40 °C con el tanque caliente → ≈ ${Math.round(dhw.showerMin)} min de ducha a ${SHOWER_LMIN} L/min, o ${Math.round(dhw.showerMinEach)} min cada una con las ${dhw.showers} duchas a la vez · después, ${WH.firstMin} min para otra ducha y ${hm(WH.fullMin)} para recuperarse entero`,
+        `Cuánto rinde (ficha y manual del fabricante): ${WH.v40L} L de agua mezclada a 40 °C con el tanque caliente → ≈ ${Math.round(dhw.showerMin)} min de ducha a ${SHOWER_LMIN} L/min, o ${Math.round(dhw.showerMinEach)} min cada una con las ${dhw.showers} duchas a la vez · después, ${WH.firstMin} min para otra ducha corta (≈ ${Math.round(dhw.firstShower)} min) y ${hm(WH.fullMin)} para recuperarse entero`,
         `Chequeo de la potencia: ${WH.usefulL} L × 45 °C × 1,163 Wh / ${WH.watts.toLocaleString('es-AR')} W = ${hm(dhw.heatMin)}, igual al tiempo de la ficha · uso supuesto de ${dhw.dayL} L por día a 45 °C (${dhw.people} personas × 50 L, agua fría a 15 °C, sin contar las pérdidas del tanque): ${num(dhw.dayKwh)} kWh, ${hm(dhw.dayMin)} de resistencia por día`,
         'Circuito eléctrico propio C17 (ver plano eléctrico) · válvula de seguridad y retención en la entrada de agua fría, con descarga visible · mezcladora termostática a la salida si se lo regula por encima de 50 °C (el manual avisa del riesgo de quemaduras)',
         `Recorrido de agua caliente hasta la ducha del Baño Principal ≈ ${num(HOT_BP_LEN)} m: ~${HOT_BP_L.toFixed(1).replace('.', ',')} L de agua fría (~${Math.round(HOT_BP_L / SHOWER_LMIN * 60)} s con una ducha de ${SHOWER_LMIN} L/min) antes de que llegue la caliente · considerar retorno con recirculadora`,
@@ -625,6 +625,7 @@
     function dhwCheck() {
       const showers = FIX.filter(f => f.code === 'DU').length, people = 2, dayL = people * 50, dayKwh = dayL * (45 - 15) * 1.163 / 1000;
       return { showers, people, dayL, dayKwh, dayMin: dayKwh * 1000 / WH.watts * 60, heatMin: dhwHeatMin(WH),
+        firstShower: WH.firstMin / 60 * WH.watts / 1.163 / (40 - 15) / SHOWER_LMIN,   // what the element heats in that time, from 15 to 40 °C
         showerMin: WH.v40L / SHOWER_LMIN, showerMinEach: WH.v40L / SHOWER_LMIN / Math.max(1, showers),
         waitL: HOT_BP_L, waitS: HOT_BP_L / SHOWER_LMIN * 60, waitM: HOT_BP_LEN };
     }
@@ -781,6 +782,9 @@
       row.innerHTML = `<label><input type="checkbox" data-alayer="${k}" checked><span class="eh-swatch" style="background:#${l.color.toString(16).padStart(6, '0')}"></span> ${l.label}</label><span class="eh-cnt" id="ac_${k}">0</span>`;
       layerList.appendChild(row);
     }
+    // Sewer metres of a network by diameter; the total adds them as shown
+    const cloD = (net, d) => Math.round(net.runs.filter(r => r.L === 'clo' && r.d === d).reduce((s, r) => s + runLen(r.p), 0));
+    const cloTotal = net => [110, 63, 50, 40].reduce((s, d) => s + cloD(net, d), 0);
     // The summary table's rows for a network (the open one, or option A for the checks): also read by facts()
     function summaryRows(net, optKey, filter = '') {
       const runs = net.runs, syms = net.syms;
@@ -792,7 +796,6 @@
       const ax = axis.reduce((b, p) => Math.hypot(p[0] - fx0, p[1] - fz0) < Math.hypot(b[0] - fx0, b[1] - fz0) ? p : b, axis[0] || [8, 42]);
       const gAx = g(ax[0], ax[1]), dist = Math.hypot(ax[0] - fx0, ax[1] - fz0) + 12, needInv = net.yE - dist / 60, needDepth = gAx - needInv;
       const lastCi = net.cis[net.cis.length - 1], gN = g(lastCi.x, lmNz(lastCi.x) - 4);
-      const cloD = d => Math.round(runs.filter(r => r.L === 'clo' && r.d === d).reduce((s, r) => s + runLen(r.p), 0));
       const r2 = v => Math.round(v * 100) / 100;          // the pump row adds and subtracts the figures as shown (2 decimals)
       const nCI = net.cis.length, nRecv = c => syms.filter(s => s.code === c).length;
       const rd = net.rad && hvacSim.radDesign(22);
@@ -802,7 +805,7 @@
         ['Caudal de norma', `${nFix} artefactos a 0,20 L/s (ducha 0,30: caudales supuestos según la Guía 2023, sin las fichas de los artefactos), Kc = 1/√(n−1): ${Math.round(qNorm * 60)} L/min · pide ${num(reqN)} m, la bomba ${hN > 0 ? `da ${num(hN)} m` : 'no llega a ese caudal (máx. 40 L/min)'} · ${num(vN)} m/s en Ø 25 (máx. 3) y ${num(vel(qBpN, 20))} m/s en el Ø 20 del Baño Principal → para cumplir: impulsión Ø 32 (${num(vel(qNorm, 32))} m/s) y bomba de 3/4–1 HP`],
         ['Diámetros agua', 'Contrato: impulsión y troncales Ø 25 · ramales Ø 20 · PP-R termofusión PN 20 (Ø int. 16,6 / 13,2 mm)'],
         ['Agua fría / caliente', `${Math.round(m('fria'))} m / ${Math.round(m('cal'))} m (incl. bajadas en muros) · acometida ${num(net.acomLen)} m`],
-        ['Cloaca', `${cloD(110) + cloD(63) + cloD(50) + cloD(40)} m: Ø110 ${cloD(110)} m · Ø63 ${cloD(63)} m · Ø50 ${cloD(50)} m · Ø40 ${cloD(40)} m · pendiente interior 2 %`],
+        ['Cloaca', `${cloTotal(net)} m: Ø110 ${cloD(net, 110)} m · Ø63 ${cloD(net, 63)} m · Ø50 ${cloD(net, 50)} m · Ø40 ${cloD(net, 40)} m · pendiente interior 2 %`],
         ['Cámaras y piletas', `${nCI} CI · ${nRecv('PPC')} PPC · ${nRecv('PPA')} PPA · ${nRecv('BA')} BA · ${nRecv('CC')} caño cámara · ${cnt('ven')} ventilaciones`],
         ['Pluvial', `${cnt('plu', 'BP')} bajadas Ø110 · canaletas ${Math.round(runs.filter(r => r.gutter).reduce((s, r) => s + runLen(r.p), 0))} m · ${Math.round(m('plu'))} m de caños a cordón Norte · ${cnt('plu', 'DE')} desbordes de emergencia propuestos (DE: gárgola a través de la carga junto a cada bajada) · PENDIENTE: dimensionado solo con la regla supuesta de una bajada cada 80 m² y superficies de techo estimadas; falta el cálculo de canaletas, bajadas y desbordes con la lluvia de diseño de Córdoba`],
         ['Gravedad cloaca', `Calle de frente: NO (el colector necesitaría ${num(needDepth)} m de tapada; lo usual es 1,2–2,5 m) → cámara de bombeo · Calle Norte (fondo): SÍ, salida ${sg(net.yE)} m vs cordón ≈ ${sg(gN)} m, si hay colector ahí`],
@@ -818,7 +821,7 @@
       const runs = net.runs, syms = net.syms;
       const m = L => runs.filter(r => r.L === L && !r.gutter).reduce((s, r) => s + runLen(r.p), 0);
       const cnt = (L, code) => syms.filter(s => s.L === L && (!code || s.code === code) && (!filter || s.room === filter)).length;
-      const txt = { fria: `${Math.round(m('fria'))} m`, cal: `${Math.round(m('cal'))} m`, tanque: `${cnt('tanque')}`, clo: `${Math.round(m('clo'))} m`,
+      const txt = { fria: `${Math.round(m('fria'))} m`, cal: `${Math.round(m('cal'))} m`, tanque: `${cnt('tanque')}`, clo: `${cloTotal(net)} m`,
         ven: `${cnt('ven')}`, plu: `${cnt('plu', 'BP')} baj.`, art: `${cnt('art')}`, rad: net.rad ? `${net.rad.circ.length} circ.` : '—' };
       for (const k of Object.keys(LAYERS)) $(`ac_${k}`).textContent = txt[k];
       const fx = syms.filter(s => s.L === 'art'), interior = fx.filter(s => s.code !== 'CS');
@@ -900,6 +903,8 @@
       return { aguaPumpHeadReqM: c.req, aguaPumpHeadAvailM: c.hAv, aguaPumpOkReal: c.okPump, aguaNormFlowLmin: c.qNorm * 60, aguaNormHeadReqM: c.reqN,
         aguaNormHeadAvailM: c.hN, aguaPumpOkNorm: c.okNorm, aguaRadCircuits: n.rad ? n.rad.circ.length : 0, aguaRadPipeM: n.rad ? n.rad.pipe : 0 };
     };
-    return { setActive, isActive: () => active, centerPlanView, view3dHeights, summary, facts };
+    // The pipes as drawn, for the front view of a wall (33g-pared.js)
+    const pipes = () => (net || network(OPT[optKey])).runs;
+    return { setActive, isActive: () => active, centerPlanView, view3dHeights, summary, facts, pipes };
   })();
 

@@ -36,13 +36,13 @@
           [46, 50, 'Tu casa, antes de construirla'],
         ],
       },
-      long: {                                      // ~87 s: #tour or #tour=horizontal (or #tour=vertical:long)
+      long: {                                      // ~91 s: #tour or #tour=horizontal (or #tour=vertical:long)
         shots: [[23.5, 27.5, 'plan'], [27.5, 30.5, 'approach'], [30.5, 38, 'walk'], [38, 41.5, 'sunWinter'], [41.5, 46, 'sun'],
                 [46, 49.5, 'elec'], [49.5, 53, 'agua'], [53, 56.5, 'red'], [56.5, 60, 'seg'], [60, 62.2, 'thermalWinter'],
-                [62.2, 64.4, 'thermal'], [64.4, 67, 'fan'], [67, 71.5, 'solar'], [71.5, 75.5, 'recs'], [82.5, 86.5, 'end']],
+                [62.2, 64.4, 'thermal'], [64.4, 67, 'fan'], [67, 71.5, 'solar'], [71.5, 75.5, 'recs'], [75.5, 79.5, 'wall'], [86.5, 90.5, 'end']],
         photos: [
           [-0.5, 24, [['estar:1', 'comedor:1'], ['cocina:1', 'dormitorio:1'], ['quincho:2', 'estar:2'], ['comedor:2', 'cocina:2'], ['vestidor:1', 'bano_ppal:2']]],
-          [75, 83, [['comedor:3', 'quincho:3'], ['cocina:3', 'dormitorio:3']]],
+          [79, 87, [['comedor:3', 'quincho:3'], ['cocina:3', 'dormitorio:3']]],
         ],
         captions: [
           [0, 3, 'Tu casa, antes de construirla'],
@@ -55,20 +55,21 @@
           [41.5, 46, 'Un día de sol, de la mañana a la noche'],
           [46, 49.5, 'Eléctrica: bocas y circuitos'],
           [49.5, 53, 'Agua, cloaca, pluvial y losa radiante'],
-          [53, 56.5, 'Red y Wi-Fi: la señal en cada ambiente'],
-          [56.5, 60, 'Cámaras, alarma y lo que ve cada cámara'],
+          [53, 56.5, 'Red y Wi-Fi: probá dónde va cada punto'],
+          [56.5, 60, 'Cámaras y alarma: movelas y mirá qué ven'],
           [60, 64.4, 'Confort térmico en invierno y verano'],
           [64.4, 67, 'Flujo de aire del ventilador de techo'],
           [67, 71.5, 'Paneles solares: generación y consumo'],
           [71.5, 75.5, 'Y qué conviene revisar antes de construir'],
-          [75.5, 81.5, 'Y de noche, con cada luz encendida'],
-          [82.5, 86.5, 'Tu casa, antes de construirla'],
+          [75.5, 79.5, 'Cada pared de frente, con cajas y caños'],
+          [79.5, 85.5, 'Y de noche, con cada luz encendida'],
+          [86.5, 90.5, 'Tu casa, antes de construirla'],
         ],
       },
     };
     const V = TOUR[m[2] || (m[1] === 'vertical' || m[1] === 'feed' ? 'short' : 'long')];
     const duration = V.shots[V.shots.length - 1][1];
-    const hq0 = live ? $('hq').checked : CASA_QUALITY.hqAllowed;          // live: no HD download nobody asked for
+    const hq0 = live ? $('hq').checked : CASA_QUALITY.hqAllowed;          // live: no Realista download nobody asked for
     // "Reduce motion", live only (the recording never asks): one still camera per shot, straight cuts, photos without
     // zoom, the sun in hourly steps as in «Un día de sol» (30)
     const still = live && REDUCED_MOTION;
@@ -78,7 +79,7 @@
     // ---- Shots: plan coordinates (x east, z south, y up from the floor) as in ROOM_PRESETS -------------------------
     // cam: [[eye, look], ...] keyframes spread evenly over the shot; v: the same for a portrait frame (else the
     // landscape path is widened automatically). real false = Plano mode; hud: overlay shown; sun / fov: [[u, value], ...];
-    // fp: eye-level lens; badges: AC °C badges shown until that u; card: the solar chart or the recommendations over the shot.
+    // fp: eye-level lens; badges: AC °C badges shown until that u; card: the solar chart, the recommendations or a wall sheet over the shot.
     const eye = (x, z, h = 1.65) => [x, groundAt(x, z) + h, z];
     const arc = (c, r, h, a0, a1, n = 5) => Array.from({ length: n }, (_, i) => {    // a = 0 looks from the street (south)
       const a = (a0 + (a1 - a0) * i / (n - 1)) * Math.PI / 180;
@@ -107,6 +108,7 @@
              v: [[[14, 40, 19.6], [14, 0, 18.8]], [[14, 36, 19.5], [14, 0, 18.8]]] },
       recs: { season: 'summer', hour: 10.5, card: 'recs', cam: [[[4, 20, 44], [20, 1, 18]], [[-2, 19, 38], [20, 1, 18]]],
               v: [[[12.5, 26, 50], [13.5, 0, -2]], [[15.5, 25, 49], [13.5, 0, -2]]] },
+      wall: { hour: 14.5, fp: true, card: 'wall', cam: [[[12.0, 1.58, 24.6], [11.0, 1.3, 20.6]], [[11.4, 1.54, 23.6], [10.8, 1.25, 20.6]]] },      // the kitchen wall the sheet shows
       solar: { hud: 'solar', season: 'summer', hour: 13, card: 'solar', cam: [[[23.5, 12, -0.5], [14.5, 3.4, 12.5]], [[19.5, 14.5, 2.5], [14.5, 3.4, 12.5]]],
               v: [[[14.6, 15, -4], [14.4, 7, 13]], [[14.5, 17, -1.5], [14.4, 7.5, 13]]] },
       end: { season: 'summer', hour: 21.6, end: true, cam: arc([14, 1, 19], 36, 17, 15, 45) },
@@ -141,6 +143,11 @@
       #tourChart .rc-sev { padding: .2vh .6vw; font-size: 1.45vh; }
       #tourChart .rc-item b { display: block; margin-top: .6vh; font-size: 2.2vh; }
       #tourChart .rc-item p { margin: .3vh 0 0; font-size: 1.9vh; line-height: 1.3; }
+      #tourChart .wp-stage { margin: 0; border: 0; overflow: hidden; }
+      #tourChart .wp-stage { padding: 0; }
+      #tourChart .wp-stage svg { display: block; width: 100%; min-width: 0 !important; }
+      #tourChart .wp-pt { r: 12px; }
+      #tourChart .wp-stage line { stroke-width: 4; }
       #tourEnd { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 3vh; padding: 0 6vw;
         text-align: center; background: radial-gradient(ellipse at 50% 45%, rgb(5 9 14 / .5), rgb(5 9 14 / .88)); opacity: 0; }
       #tourEnd h2 { margin: 0; max-width: 78vw; font-size: 8vh; font-weight: 800; line-height: 1.06; letter-spacing: -.02em; text-wrap: balance; }
@@ -257,6 +264,15 @@
       }));
     }
 
+    // The kitchen's sink wall from the front (33g-pared.js), without its running dimensions: no figures of this house here
+    function fillWall() {
+      const stage = Object.assign(document.createElement('div'), { className: 'wp-stage', innerHTML: wallSheet.svg('cocina', 'north') });
+      for (const e of stage.querySelectorAll('.wp-b, .wp-dim, .wp-s, .wp-h, .wp-n')) e.remove();
+      const svg = stage.firstElementChild, box = svg.querySelector('.wp-void').getAttribute.bind(svg.querySelector('.wp-void'));
+      svg.setAttribute('viewBox', [+box('x') - 8, +box('y') - 8, +box('width') + 16, +box('height') + 16].join(' '));   // the margins held the dimensions
+      chartEl.replaceChildren(Object.assign(document.createElement('h3'), { textContent: 'Pared por pared' }), stage);
+    }
+
     // ---- Driving the viewer --------------------------------------------------------------------------------------
     const p1 = DOOR_LEAVES.find(d => D.openings[d.idx][7] === 'P1');      // main door: taken off for the walk (swung
     const setDoor = open => {                                              // open, its dark leaf filled the frame's left)
@@ -290,7 +306,7 @@
         boxes(s);                                   // overlays switch roof and labels on activation
         apply(true);
       }
-      if (s.card) (s.card === 'recs' ? fillRecs : fillChart)();
+      if (s.card) ({ recs: fillRecs, wall: fillWall, solar: fillChart })[s.card]();
     }
     const ease = u => 0.5 - 0.5 * Math.cos(Math.PI * u);
     const lerpKeys = (keys, u) => {                // piecewise linear [[u, value], ...]
@@ -348,7 +364,7 @@
         capEl.style.opacity = capO;
         capEl.style.transform = `translate(-50%, ${still ? 0 : ((1 - capO) * 0.6).toFixed(3)}em)`;
       }
-      const cardAt = s.card === 'recs' ? 0.3 : camera.aspect < 1 ? 1.6 : 0.6;                                     // portrait: solar panels first
+      const cardAt = s.card !== 'solar' ? 0.3 : camera.aspect < 1 ? 1.6 : 0.6;                                     // portrait: solar panels first
       chartEl.style.opacity = s.card ? Math.max(0, Math.min(1, (t - shot[0] - cardAt) / 0.5)) : 0;
       dipEl.style.opacity = Math.max(0, ...dipAt.map(a => 1 - Math.abs(t - a) / DIP));
       showPhotos(t);
@@ -425,7 +441,7 @@
       syncBack();
     }
 
-    // ---- Setup: tour framing, no saving to this browser, HD + both lamp regimes compiled, every shot visited once and
+    // ---- Setup: tour framing, no saving to this browser, Realista + both lamp regimes compiled, every shot visited once and
     // every photo decoded before `ready` ---
     controls.enabled = false;
     clearTimeout(saving);

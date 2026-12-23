@@ -42,7 +42,7 @@
       for (let st = 0; st < 8; st++) { vx += (rnd() - 0.5) * 48; vy += (rnd() - 0.35) * 130; gc.lineTo(vx, vy); }
       gc.stroke();
     }
-    mottle(gr, 750, ['#cbcbcb', '#a6a6a6', '#b8b8b8'], [8, 30], [0.18, 0.35], true);
+    mottle(gr, 750, ['#cbcbcb', '#a6a6a6', '#b8b8b8'], [8, 30], [0.05, 0.10], true);
     // ~2 mm rectified joint: 1 px of grout on each tile edge (8.5 px/cm), a slightly wider eased groove in the relief
     gc.strokeStyle = '#626262'; gc.lineWidth = 1; gc.strokeRect(0.5, 0.5, s - 1, h - 1);
     gh.strokeStyle = '#383838'; gh.lineWidth = 2; gh.strokeRect(1, 1, s - 2, h - 2);
@@ -62,17 +62,8 @@
       gh.fillStyle = pick(['rgba(98,98,98,0.35)', 'rgba(155,155,155,0.28)']);
       gh.fillRect(x, 0, bw, h);
     }
-    // Subtle recessed architectural horizontal router lines
-    for (const ry of [128, 256, 384]) {
-      gc.fillStyle = 'rgba(10,9,8,0.55)'; gc.fillRect(0, ry, w, 2);
-      gh.fillStyle = '#383838'; gh.fillRect(0, ry, w, 3);
-    }
     return [texture(cc, true, true), toNormal(ch, 1.3)];
   })();
-  const leafTex = tile(256, '#b4b4b4', g => {              // fine light/dark leaf speckle; tinted per tree
-    mottle(g, 700, ['#8a8a8a', '#d6d6d6', '#7a7a7a'], [5, 12], [0.15, 0.35], true);
-    mottle(g, 14000, ['#ffffff', '#ececec', '#6a6a6a', '#8f8f8f', '#555555', '#d0d0d0'], [1, 3.5], [0.45, 0.9], true);
-  });
   const barkTex = tile(128, '#b9b9b9', (g, s) => {         // vertical bark furrows
     for (let i = 0; i < 90; i++) {
       g.globalAlpha = 0.25 + rnd() * 0.5;
@@ -219,18 +210,6 @@
     g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
     return texture(c);
   })();
-  const bollardPoolTex = (() => {                          // physically-based 360° downward louver bollard ground pool (soft post shadow core + smooth inverse-square falloff)
-    const [c, g] = sheet(128, 128);
-    const grad = g.createRadialGradient(64, 64, 2, 64, 64, 64);
-    grad.addColorStop(0, 'rgba(255,255,255,.22)');         // subtle base occlusion right under the cylindrical post
-    grad.addColorStop(0.11, 'rgba(255,255,255,.92)');      // peak louver ring around the bollard foot
-    grad.addColorStop(0.28, 'rgba(255,255,255,.56)');      // smooth 360° inverse-square spill onto walkway & grass
-    grad.addColorStop(0.54, 'rgba(255,255,255,.22)');
-    grad.addColorStop(0.80, 'rgba(255,255,255,.06)');
-    grad.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
-    return texture(c);
-  })();
   const bollardConeTex = (() => {                          // soft downward 360° volumetric light skirt emerging from bollard louvers
     const [c, g] = sheet(32, 128);
     const gr = g.createLinearGradient(0, 0, 0, 128);
@@ -242,26 +221,6 @@
     return texture(c);
   })();
 
-  const [boardTex, boardNorm] = (() => {                   // 512px vertical board-formed architectural concrete + tie holes
-    const s = 512, [cc, gc] = sheet(s, s), [ch, gh] = sheet(s, s);
-    gc.fillStyle = '#968f84'; gc.fillRect(0, 0, s, s);
-    gh.fillStyle = '#909090'; gh.fillRect(0, 0, s, s);
-    for (let i = 0; i < 8; i++) {
-      const x = i * s / 8;
-      gc.fillStyle = pick(['#9d968a', '#90897e', '#a49d91', '#888176']); gc.fillRect(x, 0, s / 8, s);
-      gh.fillStyle = pick(['#989898', '#868686', '#a4a4a4', '#8e8e8e']); gh.fillRect(x, 0, s / 8, s);
-      gc.fillStyle = 'rgba(38,34,28,.34)'; gc.fillRect(x, 0, 3, s);
-      gh.fillStyle = '#242424'; gh.fillRect(x, 0, 4, s);
-    }
-    for (let i = 0; i < 4; i++) {                          // formwork tie-rod holes ("bujes")
-      const cx = (i * 2 + 1) * s / 8, cy = (i % 2 ? 0.3 : 0.72) * s;
-      gc.fillStyle = 'rgba(42,38,32,.48)'; gc.beginPath(); gc.arc(cx, cy, 4.5, 0, 6.283); gc.fill();
-      gh.fillStyle = '#181818'; gh.beginPath(); gh.arc(cx, cy, 5, 0, 6.283); gh.fill();
-    }
-    mottle(gc, 6500, ['#b4ada1', '#787166', '#8d867b', '#a8a196'], [1, 4], [0.16, 0.38]);
-    mottle(gh, 6500, ['#b6b6b6', '#666666', '#9a9a9a'], [1, 3.5], [0.18, 0.38]);
-    return [texture(cc, true, true), toNormal(ch, 2.0)];
-  })();
   const aoGradTex = (() => {                               // soft architectural crevice ambient occlusion gradient (dark at y=0, transparent at y=1)
     const [c, g] = sheet(32, 128);
     const gr = g.createLinearGradient(0, 0, 0, 128);
@@ -276,28 +235,107 @@
     g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
     return texture(c);
   })();
+  // Wall and floor porcelain of the wet rooms: two 120 x 60 tiles with ~3 mm joints and a few soft veins -> [albedo, normal]
+  function wallTileTex(base, clouds, grout) {
+    const s = 1024, [cc, gc] = sheet(s, s), [ch, gh] = sheet(s, s);
+    gc.fillStyle = base; gc.fillRect(0, 0, s, s);
+    gh.fillStyle = '#dcdcdc'; gh.fillRect(0, 0, s, s);
+    mottle(gc, 1400, clouds, [16, 72], [0.10, 0.20], true);
+    for (let v = 0; v < 9; v++) {                          // fixed veins: rnd() keeps the sequence of the room's module
+      const f = k => Math.abs(Math.sin(v * 12.9898 + k * 78.233) * 43758.5453) % 1, top = v % 2 ? s / 2 : 0;
+      gc.save();
+      gc.beginPath(); gc.rect(0, top, s, s / 2); gc.clip();
+      gc.strokeStyle = clouds[0]; gc.globalAlpha = 0.25 + 0.4 * f(1); gc.lineWidth = 1 + 2 * f(2);
+      let x = s * f(3), y = top;
+      gc.beginPath(); gc.moveTo(x, y);
+      for (let k = 4; k < 12; k++) { x += 70 * f(k) + 10; y += s * (0.03 + 0.07 * f(k + 9)); gc.lineTo(x, y); }
+      gc.stroke();
+      gc.restore();
+    }
+    gc.strokeStyle = grout; gc.lineWidth = 3; gh.strokeStyle = '#383838'; gh.lineWidth = 5;
+    for (const g of [gc, gh]) for (const [x0, y0, x1, y1] of [[0, 1.5, s, 1.5], [0, s / 2 + 1.5, s, s / 2 + 1.5], [1.5, 0, 1.5, s]]) { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+    return [texture(cc, true, true), toNormal(ch, 1.6)];
+  }
   const wallMat = new THREE.MeshStandardMaterial({ roughness: 0.92, normalScale: new THREE.Vector2(0.55, 0.55), envMapIntensity: 0.55 });
   const stoneMat = new THREE.MeshStandardMaterial({ map: stoneTex, normalMap: stoneNorm, normalScale: new THREE.Vector2(1.3, 1.3), roughnessMap: stoneRough, roughness: 0.95, envMapIntensity: 0.5 });
   const basamentoMat = stoneMat;                           // rustic Córdoba sierra stone basamento (as in the owner's reference)
   const deckMat = new THREE.MeshStandardMaterial({ map: woodTex, normalMap: woodNorm, normalScale: new THREE.Vector2(0.7, 0.7), roughnessMap: woodRough, roughness: 0.9, envMapIntensity: 0.7 });
   const pergMat = new THREE.MeshStandardMaterial({ color: 0x4b3524, roughness: 0.72, envMapIntensity: 0.65 });
-  const walnutMat = new THREE.MeshStandardMaterial({ color: 0x6c4f35, roughness: 0.65, envMapIntensity: 0.7 });
   const soilMat = new THREE.MeshStandardMaterial({ map: soilTex, roughness: 1, envMapIntensity: 0.35 });
   const lensMat = new THREE.MeshStandardMaterial({ color: 0x55524c, roughness: 0.25 });   // glowing warm at night
   const washMat = new THREE.MeshBasicMaterial({ map: washTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.48, side: THREE.DoubleSide });
   const poolMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.30, side: THREE.DoubleSide });
   const cutMat = new THREE.MeshStandardMaterial({ roughness: 0.9 });       // top face of the walls
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x9cc3d8, roughness: 0.03, metalness: 0.15, transparent: true, opacity: 0.38, depthWrite: false, envMapIntensity: 2.6 });
+  // Garden bollards light the ground, grass and stone around them for real (inverse square, Lambert) through a term added
+  // to those materials only: as PointLights every material of the house would pay for each of them.
+  const bollards = [], bollardU = { uBol: { value: Array.from({ length: 24 }, () => new THREE.Vector4()) }, uBolN: { value: 0 }, uBolCol: { value: new THREE.Color() } };
+  const bollardLit = sh => {
+    Object.assign(sh.uniforms, bollardU);
+    sh.fragmentShader = 'uniform vec4 uBol[ 24 ];\nuniform int uBolN;\nuniform vec3 uBolCol;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      if ( uBolN > 0 ) {
+        vec3 wp = cameraPosition - vViewPosition * mat3( viewMatrix ), wn = inverseTransformDirection( normal, viewMatrix );
+        float lit = 0.0;
+        for ( int i = 0; i < 24; i ++ ) {
+          if ( i >= uBolN ) break;
+          vec3 l = uBol[ i ].xyz - wp;
+          float d2 = dot( l, l );
+          if ( d2 < 36.0 ) lit += uBol[ i ].w * saturate( dot( wn, l ) * inversesqrt( d2 ) * 0.85 + 0.15 ) / ( d2 + 0.12 ) * ( 1.0 - d2 / 36.0 );
+        }
+        reflectedLight.directDiffuse += lit * uBolCol * RECIPROCAL_PI * material.diffuseColor;
+      }`);
+  };
+  stoneMat.onBeforeCompile = bollardLit;
+  stoneMat.userData.batch = true;
+  // Clear glass: what is behind shows through and the sky's reflection is added on top at full strength, growing towards
+  // grazing angles (Fresnel). With ordinary blending the opacity dims the reflection too and the pane turns to blue milk.
+  const clearGlass = m => {
+    m.premultipliedAlpha = true;
+    m.onBeforeCompile = sh => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+        float fresnel = 0.04 + 0.96 * pow( 1.0 - saturate( dot( normalize( vViewPosition ), normal ) ), 5.0 );
+        gl_FragColor = vec4( ( totalDiffuse + totalEmissiveRadiance ) * diffuseColor.a + totalSpecular, mix( diffuseColor.a, 1.0, fresnel ) );`).replace('#include <premultiplied_alpha_fragment>', '');
+    };
+    return m;
+  };
+  const glassMat = clearGlass(new THREE.MeshStandardMaterial({ color: 0x9cc3d8, roughness: 0.02, metalness: 0, transparent: true, opacity: 0.38, depthWrite: false, envMapIntensity: 1.5 }));
+  // Rooms have painted plaster, not the façade's render: where the wall faces a room (ROOM_BOUNDS, 05) its relief and
+  // stains fade to a smooth matt finish. Same mesh and material, so the wall cuts and the batching stay as they are.
+  wallMat.onBeforeCompile = sh => {
+    const o = world.position, inside = ROOM_BOUNDS.filter(r => r.sec === 'Interior');
+    sh.uniforms.uRooms = { value: inside.map(r => new THREE.Vector4(r.x0 + o.x - 0.05, r.z0 + o.z - 0.05, r.x1 + o.x + 0.05, r.z1 + o.z + 0.05)) };
+    sh.vertexShader = 'varying vec3 vWallPos;\n' + sh.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\n\tvWallPos = ( inverse( viewMatrix ) * mvPosition ).xyz + inverseTransformDirection( transformedNormal, viewMatrix ) * 0.03;');
+    sh.fragmentShader = `uniform vec4 uRooms[ ${inside.length} ];\nvarying vec3 vWallPos;\nfloat inRoom = 0.0;\n` + sh.fragmentShader
+      .replace('#include <map_fragment>', `
+        for ( int i = 0; i < ${inside.length}; i ++ ) if ( vWallPos.x > uRooms[ i ].x && vWallPos.x < uRooms[ i ].z && vWallPos.z > uRooms[ i ].y && vWallPos.z < uRooms[ i ].w ) inRoom = 1.0;
+        vec3 paint = diffuseColor.rgb * vec3( 0.86, 0.85, 0.82 );
+        #include <map_fragment>
+        #ifdef USE_MAP
+          diffuseColor.rgb = mix( diffuseColor.rgb, paint, inRoom * 0.9 );
+        #endif`)
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * ( 1.0 - 0.85 * inRoom );'));
+  };
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.34, metalness: 0.76, envMapIntensity: 1.35 });  // dark anthracite aluminium & door frames
-  const doorWoodMat = new THREE.MeshStandardMaterial({ map: doorWoodTex, normalMap: doorWoodNorm, normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.44, metalness: 0.04, envMapIntensity: 0.95 });
-  const doorMetalMat = new THREE.MeshStandardMaterial({ color: 0x1b1e22, map: doorWoodTex, normalMap: doorWoodNorm, normalScale: new THREE.Vector2(0.25, 0.25), roughness: 0.34, metalness: 0.62, envMapIntensity: 1.35 });
+  const doorWoodMat = new THREE.MeshStandardMaterial({ color: 0x3a332e, map: doorWoodTex, normalMap: doorWoodNorm, normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.44, metalness: 0.04, envMapIntensity: 0.95 });
+  const walnutMat = new THREE.MeshStandardMaterial({ color: 0x68482f, map: doorWoodTex, normalMap: doorWoodNorm, normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.48, envMapIntensity: 0.9 });
+  const doorMetalMat = new THREE.MeshStandardMaterial({ color: 0x1b1e22, map: doorWoodTex, normalMap: doorWoodNorm, normalScale: new THREE.Vector2(0.25, 0.25), roughness: 0.42, metalness: 0.12, envMapIntensity: 0.6 });
   const handleMat = new THREE.MeshStandardMaterial({ color: 0x202226, roughness: 0.24, metalness: 0.88, envMapIntensity: 1.65 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0x1a1b1e, map: ribTex, normalMap: ribNorm, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.38, metalness: 0.62, envMapIntensity: 1.1 });   // black, as the owner asked
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x1a1b1e, map: ribTex, normalMap: ribNorm, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.42, metalness: 0.08, envMapIntensity: 1.1 });   // pre-painted sheet (paint, not bare metal): black, as the owner asked
   const ceilMat = new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.95, envMapIntensity: 0.5 });
   const floorMat = new THREE.MeshStandardMaterial({ map: tileTex, normalMap: tileNorm, normalScale: new THREE.Vector2(0.50, 0.50), roughnessMap: tileRough, roughness: 0.78, envMapIntensity: 0.58 });
+  // Porcelain: no two tiles are alike. Each 60 x 120 is turned one of four ways and is a touch lighter or darker, by its place.
+  floorMat.onBeforeCompile = sh => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+      #ifdef USE_MAP
+        vec2 tileId = floor( vMapUv ), tileR = fract( sin( vec2( dot( tileId, vec2( 12.9898, 78.233 ) ), dot( tileId, vec2( 39.346, 11.135 ) ) ) ) * 43758.5453 );
+        vec2 tileS = step( 0.5, tileR ) * 2.0 - 1.0;
+        diffuseColor *= textureGrad( map, vMapUv * tileS, dFdx( vMapUv ) * tileS, dFdy( vMapUv ) * tileS );
+        diffuseColor.rgb *= 0.94 + 0.12 * fract( tileR.x * 7.3 + tileR.y * 3.1 );
+      #endif`);
+  };
+  floorMat.userData.batch = true;
   const concMat = new THREE.MeshStandardMaterial({ color: 0xbdb8ad, map: stuccoTex, roughness: 0.95, envMapIntensity: 0.55 });
   const plainMat = new THREE.MeshStandardMaterial({ roughness: 0.85 });     // tinted per instance
-  const leafMat = new THREE.MeshStandardMaterial({ map: leafTex, vertexColors: true, roughness: 0.9, envMapIntensity: 0.45 });
   const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 1, envMapIntensity: 0.4 });
   const rockMat = new THREE.MeshStandardMaterial({ map: rockTex, roughness: 0.95, envMapIntensity: 0.5 });
   const sprayMat = new THREE.MeshStandardMaterial({ map: sprayTex, alphaTest: 0.4, roughness: 0.9, envMapIntensity: 0.45 });
@@ -405,5 +443,7 @@
     return [texture(cc, true, true), toNormal(ch, 2.0)];
   })();
   const cobbleMat = new THREE.MeshStandardMaterial({ map: cobbleTex, normalMap: cobbleNorm, normalScale: new THREE.Vector2(1.0, 1.0), roughness: 0.88, envMapIntensity: 0.55 });
+  cobbleMat.onBeforeCompile = concMat.onBeforeCompile = bollardLit;
+  concMat.userData.batch = wallMat.userData.batch = true;
   const capped = [wallMat, wallMat, cutMat, wallMat, wallMat, wallMat];
 

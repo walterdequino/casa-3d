@@ -1,7 +1,7 @@
   rng('quincho-deck');
   // ---- realistic view: fixed fittings the plan draws (footprints from the sheet; heights and finishes after the owner's renders) ----
   {
-    const F = D.fittings, BLACK = 0x0c0d0e, SLAB = 0x1a1918, IRON = 0x050506;          // linear tints / shared constants
+    const F = D.fittings, BLACK = 0x0c0d0e;          // linear tints / shared constants
     const under = Math.min(...D.roof.map(r => r[4]));                                   // underside of the quincho roof (+2.56 m)
     const [cx, cz, cw, cd] = F.counter, [gx, gz, gw, gd] = F.grill, [fx, fz, fr] = F.flue;
 
@@ -418,6 +418,8 @@
     const sheetMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.88 });
     const duvetMat = new THREE.MeshStandardMaterial({ color: 0xd9d3c7, roughness: 0.92 });
     const throwMat = new THREE.MeshStandardMaterial({ color: 0x8f7e6a, roughness: 0.95 });
+    cloth('linen', fabricMat, sheetMat, duvetMat, throwMat);
+    const wr = CASA_QUALITY.tier === 'low' ? 14 : 34;       // steps of the wrinkled pieces
     const oledBodyMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.35, metalness: 0.7 });
     const oledGlassMat = new THREE.MeshStandardMaterial({ color: 0x050608, roughness: 0.05, metalness: 0.25, envMapIntensity: 1.8 });
     // Headboard (2.16 x 1.15 x 0.08 m) + King sommier & mattress (exact 2.000 x 2.000 m, total height 0.60 m)
@@ -428,18 +430,18 @@
       notes: ['Colchón y sommier King exacto: 2,00 × 2,00 m · Alto cama: 0,60 m', 'Respaldo tapizado: 2,16 × 1,15 × 0,08 m con tira LED indirecta 2700K', 'Distancia libre a pared de TV: ~1,89 m (circulación cómoda)']
     });
     const footMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.7 });
-    block(bedG, fabricMat, [bx - 1.08, nzWall, 2.16, 0.08, 0, 1.15], 1);            // upholstered headboard
+    soft(bedG, fabricMat, [bx - 1.08, nzWall, 2.16, 0.08, 0, 1.15], 1, 0.02, 0.006);  // upholstered headboard
     for (const [fxBed, fzBed] of [                                                  // recessed dark sommier feet
       [bx - 0.92, bedZ0 + 0.08], [bx + 0.86, bedZ0 + 0.08],
       [bx - 0.92, bedZ0 + 1.86], [bx + 0.86, bedZ0 + 1.86]
     ]) block(bedG, footMat, [fxBed, fzBed, 0.06, 0.06, 0, 0.08], 1);
-    block(bedG, fabricMat, [bx - 1.00, bedZ0, 2.00, 2.00, 0.08, 0.32], 1);          // sommier base (exact 2.00 x 2.00 m)
-    block(bedG, sheetMat,  [bx - 1.00, bedZ0, 2.00, 2.00, 0.32, 0.60], 1);          // King mattress (exact 2.00 x 2.00 x 0.28 m)
-    block(bedG, duvetMat,  [bx - 1.03, bedZ0 + 0.56, 2.06, 1.47, 0.38, 0.635], 1);  // folded duvet
-    block(bedG, throwMat,  [bx - 1.04, bedZ0 + 1.54, 2.08, 0.48, 0.36, 0.648], 1);  // foot throw blanket
+    soft(bedG, fabricMat, [bx - 1.00, bedZ0, 2.00, 2.00, 0.08, 0.32], 1, 0.02, 0);   // sommier base (exact 2.00 x 2.00 m)
+    soft(bedG, sheetMat,  [bx - 1.00, bedZ0, 2.00, 2.00, 0.32, 0.60], 1, 0.05, 0.01);          // King mattress (exact 2.00 x 2.00 x 0.28 m)
+    piece(rumple(softGeo(2.08, 0.27, 1.47, 0.07, 0.020, wr), 0.016, 1), duvetMat, bx, 0.508, bedZ0 + 1.295, bedG);          // duvet
+    piece(rumple(softGeo(2.12, 0.31, 0.55, 0.08, 0.012, wr), 0.012, 1.5, 4), throwMat, bx, 0.516, bedZ0 + 1.775, bedG);     // foot throw blanket
     for (const px of [bx - 0.49, bx + 0.49]) {                                      // two King pillows (0.90 x 0.48 m) + accent cushions
-      piece(new THREE.BoxGeometry(0.88, 0.14, 0.46), sheetMat, px, 0.67, bedZ0 + 0.28, bedG);
-      piece(new THREE.BoxGeometry(0.54, 0.26, 0.12), throwMat, px, 0.75, bedZ0 + 0.12, bedG);
+      piece(rumple(softGeo(0.88, 0.15, 0.46, 0.055, 0.04, wr >> 1), 0.008, 2.2, px), sheetMat, px, 0.67, bedZ0 + 0.28, bedG);
+      piece(rumple(softGeo(0.54, 0.26, 0.10, 0.04, 0.045, wr >> 1), 0.006, 2.6, px), throwMat, px, 0.75, bedZ0 + 0.12, bedG);
     }
     realView.add(bedG);
     for (const [nxBed, sideLbl] of [[bx - 1.58, 'Oeste'], [bx + 1.08, 'Este']]) {   // two floating nightstands (0.50 x 0.40 m)

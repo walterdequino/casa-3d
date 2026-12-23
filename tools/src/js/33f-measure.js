@@ -11,7 +11,7 @@
   // draw calls, moved by render()'s frameHooks; the labels reserve their boxes in the scene-label declutter (05) at the top
   // priority. It is not one of the plan overlays (closeOverlays leaves it on): measuring over a plan works. Off, the tool
   // costs nothing; on, hover snapping runs at most once per frame.
-  const measureTool = (() => {
+  (() => {
     const TOL = { mouse: { vert: 12, edge: 9 }, touch: { vert: 24, edge: 18 } };   // snap radii in CSS px
     const css = document.createElement('style');
     css.textContent = `
@@ -30,7 +30,7 @@
       .ms-label small { display: block; font-size: 10.5px; font-weight: 600; color: #ffe680; }
       .ms-label.live { border-style: dashed; }
       .ms-label[hidden] { display: none; }
-      #measureHud { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 26; box-sizing: border-box;
+      #measureHud { position: fixed; top: 12px; left: 0; right: 0; margin-inline: auto; z-index: 26; box-sizing: border-box;
         width: max-content; max-width: min(460px, calc(100vw - 180px)); padding: 7px 10px; border-radius: 12px;
         background: rgb(16 25 33 / .92); color: #eef5fa; border: 1px solid rgb(255 215 10 / .45); box-shadow: 0 8px 24px rgb(0 0 0 / .3);
         font-size: 12px; line-height: 1.35; backdrop-filter: blur(10px); }
@@ -62,6 +62,7 @@
       + '<div class="mh-status" role="status"></div>'
       + '<div class="mh-note">Medidas del modelo 3D (según planos); verificá en obra<span class="mh-fine"> · Shift: solo horizontal o vertical</span></div>'
       + '<div class="mh-note">' + AVISO.short + '</div>';
+    placeTool.keepClear(hud, 460);
     const clearBtn = hud.querySelector('button'), statusEl = hud.querySelector('.mh-status');
     const layer = document.createElement('div');
     layer.id = 'measureLayer';
@@ -90,7 +91,7 @@
     // ---- picking --------------------------------------------------------------------------------------------------------
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3();
     const M = new THREE.Matrix4(), IM = new THREE.Matrix4(), edgeCache = new WeakMap();
-    ray.layers.enableAll();                                // the static-batch originals parked on layer 1 are the pickable ones
+    ray.layers.enableAll();                                // the static-batch originals parked on their own layer are the pickable ones
     const solid = m => m.visible && m.depthWrite !== false && m.colorWrite !== false && !(m.alphaTest > 0);
     // The terrain (62k triangles, ~5 ms a ray) is ray-tested by the centre ray only and is no snap source: its edges are
     // survey-grid lines, not features. ponytail: size test, a userData flag if another big mesh ever needs edge snapping.
@@ -344,5 +345,4 @@
     btn.addEventListener('click', () => setActive(!active));
     clearBtn.addEventListener('click', clear);
 
-    return { setActive, isActive: () => active, clear, add, snapAt };
   })();

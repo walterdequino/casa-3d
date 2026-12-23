@@ -47,6 +47,7 @@
       const qnBlackMat   = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.34, metalness: 0.78, envMapIntensity: 1.45 });
       const qnAlumMat    = new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.38, metalness: 0.72, envMapIntensity: 1.35 });
       const qnCushMat    = new THREE.MeshStandardMaterial({ color: 0x3b3d42, roughness: 0.92, envMapIntensity: 0.38 });
+      cloth('linen', qnCushMat);
       const qnBackFeltMat= new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.92 });
       const qnStoneTrMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.55, envMapIntensity: 0.75 });
       const qnCandleMat  = new THREE.MeshStandardMaterial({ color: 0xf4eee2, roughness: 0.72, emissive: 0xffb85c, emissiveIntensity: 0.18 });
@@ -282,7 +283,7 @@
 
         const decoZ = panelFront - 0.082; // centered on shelf, clear in front of wall relief
         // 1) Two sculptural matte ceramic vessels (left side: tall matte-black + lower sand ceramic)
-        const v1Base = qMesh(new THREE.CylinderGeometry(0.036, 0.044, 0.050, 18), qnPotMat, 15.16, shfTop + 0.025, decoZ, shfG);
+        qMesh(new THREE.CylinderGeometry(0.036, 0.044, 0.050, 18), qnPotMat, 15.16, shfTop + 0.025, decoZ, shfG);
         const v1Body = qMesh(new THREE.SphereGeometry(0.050, 18, 14), qnPotMat, 15.16, shfTop + 0.095, decoZ, shfG);
         v1Body.scale.set(1.0, 1.32, 1.0);
         qMesh(new THREE.CylinderGeometry(0.022, 0.032, 0.068, 16), qnPotMat, 15.16, shfTop + 0.172, decoZ, shfG);
@@ -392,14 +393,7 @@
           [0.07, 1.24, -0.13, 0.19], [-0.11, 1.38, -0.09, 0.17], [0.02, 1.56, 0.03, 0.16],
           [0.16, 1.18, -0.04, 0.15], [-0.15, 1.14, 0.02, 0.15],
         ];
-        tufts.forEach(([ox, oy, oz, r], idx) => {
-          const lf = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), idx % 2 ? qnLeafLtMat : qnLeafMat);
-          lf.position.set(px + ox, oy, pz + oz);
-          lf.scale.set(1.12, 0.78, 1.05);
-          lf.rotation.set(idx * 0.6, idx * 1.1, idx * 0.4);
-          lf.castShadow = lf.receiveShadow = true;
-          plG.add(lf);
-        });
+        foliage(plG, tufts.map(([ox, oy, oz, r]) => [px + ox, oy, pz + oz, r]), 3, [0.80, 1.0, 0.74], 1.5);
         realView.add(plG);
       }
 

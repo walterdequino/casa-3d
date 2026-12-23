@@ -5,11 +5,11 @@
   // (layerBoxes, taken by its dock button below), which closing it gives back, and reopen() opens it with that button.
   // [data-keep] marks one more control to keep (a <select> or a checkbox, with an id): its value goes in keep.
   const KEY = storeKey('view'), BOXES = ['real', 'hq', 'roof', 'tags', 'roomTags', 'night', 'pvShow'];
-  const LAYER_BTNS = { hvacHud: 'btnHvacSim', elecHud: 'btnElecPlan', redHud: 'btnRedPlan', aguaHud: 'btnAguaPlan', solarHud: 'btnSolar', segHud: 'btnSegPlan', recsHud: 'btnRecs' };
+  const LAYER_BTNS = { hvacHud: 'btnHvacSim', elecHud: 'btnElecPlan', redHud: 'btnRedPlan', aguaHud: 'btnAguaPlan', solarHud: 'btnSolar', segHud: 'btnSegPlan', recsHud: 'btnRecs', askHud: 'btnAsk' };
   const openHud = () => document.querySelector('aside[id$="Hud"]:not([hidden])');
   let saving = 0, layerBoxes = null;
   function viewState() {
-    const s = { pos: camera.position.toArray(), target: controls.target.toArray(), navMode, hour: sunHour, season, wallMode, lightState, keep: {} };
+    const s = { pos: camera.position.toArray(), target: controls.target.toArray(), navMode, hour: sunHour, season, wallMode, lightState, keep: {}, layout: layout.all() };
     for (const id of BOXES) s[id] = $(id).checked;
     const hud = openHud();
     if (hud) Object.assign(s, layerBoxes, { layer: hud.id });
@@ -50,10 +50,10 @@
     const point = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
     if (!s || !point(s.pos) || !point(s.target)) return false;
     for (const id of BOXES) if (typeof s[id] === 'boolean') $(id).checked = s[id];
-    if (CASA_QUALITY.tier === 'low' || !CASA_QUALITY.hqAllowed) $('hq').checked = false;   // low tier opens in Realista; HD stays one click away
+    if (CASA_QUALITY.tier === 'low' || !CASA_QUALITY.hqAllowed) $('hq').checked = false;   // low tier opens in 3D; Realista stays one click away
     if (Number.isFinite(s.hour)) sunHour = Math.max(0, Math.min(24, s.hour));
     else if (s.night) sunHour = 21.5;
-    if (s.season && SEASONS[s.season]) season = s.season;
+    if (Object.hasOwn(SEASONS, s.season)) season = s.season;
     if (s.wallMode === 'solid' || s.wallMode === 'xray' || s.wallMode === 'hidden') wallMode = s.wallMode;
     if (s.lightState && typeof s.lightState === 'object') {
       const ls = defaultLightState();
@@ -96,7 +96,7 @@
     clearSelection();
     apply();
     view();                                     // "Perspectiva": the whole house, beside the open menu
-    if (plain !== true && CASA.start === 'real') transitionVisualMode(true, false);   // the demo opens in Realista
+    if (plain !== true && CASA.start === 'real') transitionVisualMode(true, false);   // the demo opens in 3D
   }
   // Floating labels never overlap (05-rooms-tags.js): one pass right before each frame, chained after 27's exposure hook
   const declutterPrev = scene.onBeforeRender;
@@ -143,11 +143,45 @@
   $('panelToggle').addEventListener('click', () => setPanelCollapsed(false));
   // Phones and portrait tablets open with the menu folded: the first thing seen is the house, not the menu
   if (matchMedia('(max-width: 720px), (max-width: 1024px) and (orientation: portrait)').matches) setPanelCollapsed(true);
-  // Phones: the dock scrolls sideways; its right edge fades out while there are more buttons that way
+  // A row of buttons wider than its place slides with the mouse too: the wheel, or dragging it (a drag does not click)
+  function slideByMouse(el) {
+    const slides = () => el.scrollWidth > el.clientWidth + 6;
+    el.addEventListener('wheel', e => {
+      if (e.deltaX || e.ctrlKey || !slides()) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaMode ? e.deltaY * 30 : e.deltaY;
+    }, { passive: false });
+    let from = null, slid = false;
+    el.addEventListener('pointerdown', e => { slid = false; from = e.pointerType === 'mouse' && e.button === 0 && slides() ? [e.clientX, el.scrollLeft] : null; });
+    addEventListener('pointermove', e => {
+      if (!from || (!slid && Math.abs(e.clientX - from[0]) < 6)) return;
+      slid = true;
+      el.scrollLeft = from[1] - (e.clientX - from[0]);
+    });
+    addEventListener('pointerup', () => { from = null; });
+    el.addEventListener('click', e => { if (slid) { slid = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  }
+  // The dock can be wider than the window: it slides with its slider, the arrows at its ends, the mouse wheel or by
+  // dragging it. Phones swipe it, and the end with more buttons fades out
   {
-    const dock = $('actionDock'), more = () => dock.classList.toggle('more', dock.scrollLeft + dock.clientWidth < dock.scrollWidth - 6);
+    const dock = $('actionDock'), still = matchMedia('(prefers-reduced-motion: reduce)');
+    const more = () => {
+      const max = dock.scrollWidth - dock.clientWidth;
+      dock.classList.toggle('slides', max > 6);
+      dock.classList.toggle('less', dock.scrollLeft > 6);
+      dock.classList.toggle('more', dock.scrollLeft < max - 6);
+    };
+    for (const [cls, dir, txt] of [['prev', -1, '‹'], ['next', 1, '›']]) {      // for the mouse: Tab already brings each button into view
+      const b = document.createElement('button');
+      b.type = 'button'; b.tabIndex = -1; b.className = `dk-go ${cls}`; b.textContent = txt;
+      b.setAttribute('aria-hidden', 'true');
+      b.addEventListener('click', () => dock.scrollBy({ left: dir * dock.clientWidth * 0.6, behavior: still.matches ? 'auto' : 'smooth' }));
+      dock[dir < 0 ? 'prepend' : 'append'](b);
+    }
     dock.addEventListener('scroll', more, { passive: true });
+    slideByMouse(dock);
     new ResizeObserver(more).observe(dock);
+    addEventListener('resize', more);
     setTimeout(more, 0);                         // once the later modules have set their buttons' texts
   }
   // Phones: a plan HUD is a bottom sheet and the open menu would cover its header (grip, fold, ×); a mode, a camera, a
@@ -165,7 +199,7 @@
     if (frontPanel) frontPanel.style.zIndex = '';
     (frontPanel = el).style.zIndex = 29;
   }
-  for (const el of [$('panel'), $('inspector'), $('hvacHud'), $('elecHud'), $('redHud'), $('aguaHud'), $('solarHud'), $('recsHud'), $('segHud')]) {
+  for (const el of [$('panel'), $('inspector'), $('hvacHud'), $('elecHud'), $('redHud'), $('aguaHud'), $('solarHud'), $('recsHud'), $('segHud'), $('askHud')]) {
     const head = el.querySelector('.st-head, .ins-head, .hv-head, .eh-head'), grip = head.querySelector('.pn-grip');
     const control = e => { const c = e.target.closest('button, input, select, textarea, a, label'); return c && c !== grip; };
     const place = (x, y) => {                   // clamped to the viewport; inline left/top override the CSS layout
@@ -227,9 +261,10 @@
     const syncSheet = () => {
       if (document.documentElement.classList.contains('tour')) return;   // the tour (35) frames every shot itself
       const w = canvas.clientWidth, h = canvas.clientHeight;
-      const tops = phoneMenu.matches ? huds.filter(el => !el.hidden && !el.classList.contains('min')).map(el => el.getBoundingClientRect().top) : [];
-      const free = Math.min(h, ...tops), k = Math.max(0.45, free / h);
-      if (k < 0.97) camera.setViewOffset(w, h, w / 2 - w / (2 * k), h / 2 - free / (2 * k), w / k, h / k);
+      const bar = $('placeBar'), top = !bar.hidden ? bar.getBoundingClientRect().bottom : 0;   // the free band starts under the editing bar (29c),
+      const tops = phoneMenu.matches ? huds.filter(el => !el.hidden && (top || !el.classList.contains('min'))).map(el => el.getBoundingClientRect().top) : [];   // and ends over the panel, folded too while editing
+      const free = Math.min(h, ...tops), k = Math.max(top ? 0.36 : 0.45, (free - top) / h);
+      if (k < 0.97) camera.setViewOffset(w, h, w / 2 - w / (2 * k), h / 2 - (top + free) / (2 * k), w / k, h / k);
       else if (camera.view && camera.view.enabled) camera.clearViewOffset();
       else return;
       render();
@@ -247,11 +282,15 @@
     }
     const watch = new MutationObserver(recs => {
       for (const r of recs) if (r.attributeName === 'hidden' && !r.target.hidden) $(LAYER_BTNS[r.target.id]).scrollIntoView({ block: 'nearest', inline: 'nearest' });   // phones: its button in sight in the dock
+      if (recs.some(r => r.attributeName === 'hidden' && r.target.hidden)) placeTool.close();   // its layer is gone, whatever closed it
+      placeTool.fitBars();
       syncSheet();
       syncBack();
+      save();                                      // some layers open without moving the camera, which is what else saves
       if (before && !anyOpen()) { flyTo(before.pos, before.target, before.mode, 420); before = null; }
     });
     for (const el of huds) watch.observe(el, { attributes: true, attributeFilter: ['hidden', 'class'] });
+    new MutationObserver(syncSheet).observe($('placeBar'), { attributes: true, attributeFilter: ['hidden'] });
     addEventListener('resize', syncSheet);
   }
 
@@ -274,17 +313,17 @@
       if (m === 'plan') transitionVisualMode(false, false);
       else if (m === 'real') transitionVisualMode(true, false);
       else if (m === 'hq') {
-        // Phones: say what HD downloads before spending mobile data (asked until the textures are in; 1K maps on mobile tiers)
-        if (CASA_QUALITY.mobile && !pbrReady) notice('La calidad HD descarga unos 7 MB de texturas.', 'Descargar', () => transitionVisualMode(true, true), 12000);
+        // Phones: say what Realista downloads before spending mobile data (asked until the textures are in; 1K maps on mobile tiers)
+        if (CASA_QUALITY.mobile && !pbrReady) notice('La vista Realista descarga unos 7 MB de texturas.', 'Descargar', () => transitionVisualMode(true, true), 12000);
         else transitionVisualMode(true, true);
       }
     });
   }
-  {                                              // quality tier label (Guía tab) and HD availability
+  {                                              // quality tier label (Guía tab) and Realista availability
     const q = CASA_QUALITY, hd = document.querySelector('[data-vmode="hq"]');
     $('qTier').textContent = `${{ high: 'Alta', medium: 'Media', low: 'Baja' }[q.tier]} · ${q.mobile ? 'celular / tablet' : 'computadora'}${q.forced ? ' (forzada)' : ''}`;
     $('qTier').title = 'Detectada según el dispositivo: resolución, texturas, sombras y pasto. Para probar otra: ?q=low, ?q=medium o ?q=high en la dirección.';
-    if (!q.hqAllowed) { hd.disabled = true; hd.title = 'Calidad HD no disponible en este dispositivo'; }
+    if (!q.hqAllowed) { hd.disabled = true; hd.title = 'La vista Realista no está disponible en este dispositivo'; }
     // "Modo liviano" reloads with the lowest tier forced (?q=low); once forced, the same button goes back to the detected one
     const lite = $('btnLite');
     lite.hidden = q.tier === 'low' && !q.forced;
@@ -297,7 +336,7 @@
   }
   // ---- A slow device shows in its first seconds: 2 s of frames, and under 25 fps the resolution drops ----
   // Rendering is on demand, so the probe asks for one frame per rAF while it counts. It runs once in the opening mode
-  // and once after the first switch to Realista (28-loading.js); never in automated captures, with a forced ?q= tier
+  // and once after the first switch to 3D (28-loading.js); never in automated captures, with a forced ?q= tier
   // or on the low tier, which has nothing left to drop. Only the pixel ratio can change live (textures, lamp shadows
   // and grass are built for the tier at load): the message offers "Modo liviano" for the rest.
   const fpsProbed = new Set();
@@ -322,7 +361,7 @@
 
   // ---- Share this view (link with camera and mode) and download it as an image ----
   $('btnShare').addEventListener('click', async () => {
-    const url = `${location.href.split(/[?#]/)[0]}?view=${encodeURIComponent(btoa(JSON.stringify(viewState())))}`;
+    const url = `${location.href.split(/[?#]/)[0]}?view=${encodeURIComponent(btoa(JSON.stringify(viewState()).replace(/[\u0080-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))))}`;
     try {
       if (CASA_QUALITY.mobile && navigator.share) await navigator.share({ title: document.title, url });
       else { await navigator.clipboard.writeText(url); notice('Link de esta vista copiado: pegalo donde quieras.'); }
@@ -351,14 +390,14 @@
     const HINT = storeKey('hint'), el = $('firstHint'), touch = matchMedia('(pointer: coarse)').matches;
     const steps = touch ? [
       'Con un dedo girás la casa. Con dos dedos la acercás o la movés.',
-      'Tocá un mueble, una abertura o un ambiente para ver su ficha con medidas.',
-      'Abrí «☰ Menú» y elegí un ambiente para entrar y recorrerlo por dentro.',
+      'Tocá un mueble, una abertura o el piso de un ambiente para ver su ficha con medidas.',
+      'Tocá el cartel de un ambiente, o elegilo en «☰ Menú», para entrar y recorrerlo por dentro.',
     ] : [
       'Arrastrá para girar la casa. Con la rueda la acercás y con Ctrl + arrastrar te desplazás.',
-      'Hacé clic en un mueble, una abertura o un ambiente para ver su ficha con medidas.',
-      'Elegí un ambiente en «Ir adentro de un ambiente» para entrar y recorrerlo por dentro.',
+      'Hacé clic en un mueble, una abertura o el piso de un ambiente para ver su ficha con medidas.',
+      'Hacé clic en el cartel de un ambiente, o elegilo en «Ir adentro de un ambiente», para entrar y recorrerlo por dentro.',
     ];
-    const layers = [...document.querySelectorAll('#actionDock button[aria-pressed]')].map(b => b.firstChild.textContent.replace(/^[^\p{L}]+/u, '').trim());
+    const layers = [...document.querySelectorAll('#actionDock button[aria-pressed]:not(#btnAsk)')].map(b => b.firstChild.textContent.replace(/^[^\p{L}]+/u, '').trim());
     if (layers.length) steps.push(`Abajo está la barra de capas (${layers.slice(0, 2).join(', ')}${layers.length > 2 ? '…' : ''}): `
       + (touch ? 'deslizala de costado y tocá una para verla sobre la casa.' : 'cada botón muestra una sobre la casa, de a una por vez.'));
     let step = 0, seen = AUTOMATED || new URLSearchParams(location.search).has('view');
@@ -485,12 +524,12 @@
       for (let m = 0; m < 1440; m++) if (solarPos(m / 60, season).el > 0) { rise = Math.min(rise, m / 60); set = m / 60; }
       a = Math.ceil(rise / step) * step;
       b = Math.floor(set / step) * step;
-      raf = -1;                                                      // busy while Realista loads: a second press stops
+      raf = -1;                                                      // busy while 3D loads: a second press stops
       h0 = sunHour;
       show(true);
-      if (!$('real').checked) await transitionVisualMode(true, false);   // the shadows live in Realista
+      if (!$('real').checked) await transitionVisualMode(true, false);   // the shadows live in 3D
       if (raf !== -1) return;
-      if (!$('real').checked) { stop(); return; }                    // back to Plano before Realista was ready
+      if (!$('real').checked) { stop(); return; }                    // back to Plano before 3D was ready
       played = season; t = 0; last = 0;
       go(a);
       raf = requestAnimationFrame(frame);

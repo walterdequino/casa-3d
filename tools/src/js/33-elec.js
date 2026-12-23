@@ -18,12 +18,12 @@
   const PLAN_ROOM_NAMES = { ...Object.fromEntries(ROOM_BOUNDS.map(r => [r.key, r.name])), oficina1: 'Oficina 1 (Daniela)', exterior: 'Exterior' };
 
   // One plan overlay at a time: opening one closes the others (each puts back the view it saved).
-  // redPlan, aguaPlan, solarPlan, recsPanel and segPlan are declared in the files after this one (33b-33h): this only runs from a click,
+  // redPlan, aguaPlan, solarPlan, recsPanel, segPlan and askPanel are declared in the files after this one (33b-33j): this only runs from a click,
   // once the whole bundle has been evaluated. Never call it while the modules are still being built.
   // What the plans themselves flag as not settled (their cards and summary rows): the "Recomendaciones" panel lists those texts
   const PENDING_RE = /PENDIENTE|SIN DECIDIR|sin definir/;
   function closeOverlays(keep) {
-    for (const p of [hvacSim, elecPlan, redPlan, aguaPlan, solarPlan, recsPanel, segPlan]) if (p !== keep && p.isActive()) p.setActive(false);
+    for (const p of [hvacSim, elecPlan, redPlan, aguaPlan, solarPlan, recsPanel, segPlan, askPanel]) if (p !== keep && p.isActive()) p.setActive(false);
   }
 
   // ---- Crisp high-DPI 2D architectural CAD symbol textures (cached by key) ----
@@ -91,7 +91,7 @@
     g.stroke();
 
     // Subtle inner ring for boards, the boiler and the network core / AP
-    if (['HUB', 'AP2', 'TP', 'TS', 'CAL', 'PL'].includes(code)) {
+    if (['HUB', 'TP', 'TS', 'CAL', 'PL'].includes(code) || /^AP\d$/.test(code)) {
       g.strokeStyle = 'rgba(255,255,255,0.45)';
       g.lineWidth = 4;
       g.beginPath();
@@ -99,8 +99,8 @@
       g.stroke();
     }
 
-    // Draw tiny Wi-Fi waves above HUB / AP2 label
-    if (code === 'HUB' || code === 'AP2') {
+    // Draw tiny Wi-Fi waves above an access point's label
+    if (/^AP\d$/.test(code)) {
       g.strokeStyle = '#ffffff';
       g.lineCap = 'round';
       g.lineWidth = 7;
@@ -145,7 +145,9 @@
     g.fillStyle = '#142b3b';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.font = '800 36px system-ui, "Segoe UI", Arial, sans-serif';
+    const font = px => `800 ${px}px system-ui, "Segoe UI", Arial, sans-serif`;
+    g.font = font(36);
+    g.font = font(Math.min(62, Math.floor(36 * 456 / g.measureText(lbl).width)));   // as big as the plate allows: a small window shows the whole house
     g.fillText(lbl, 256, 65, 456);
     const sw = Math.min(rw * 0.86, 2.55), sh = sw * (128 / 512);
     const m = new THREE.Mesh(
@@ -188,9 +190,9 @@
     const dotGeo  = new THREE.SphereGeometry(0.028, 10, 8);
     const plateMatDark = new THREE.MeshStandardMaterial({ color: 0x1d232a, roughness: 0.4, metalness: 0.3 });
     // Badge spots (dx/dz shift only the plan symbol), pushed apart so no two symbols touch (visible shape ~0.86 of the quad)
+    function build() {
     const spots = points.map(pt => ({ x: pt.x + (pt.dx || 0), z: pt.z + (pt.dz || 0), s: 0.86 * (pt.size || 0.40) }));
     spreadBadges(spots);
-
     points.forEach((pt, idx) => {
       const st = PLAN_CAT[pt.cat] || PLAN_CAT.toma10;
       const g = new THREE.Group();
@@ -279,7 +281,24 @@
       // bigger symbols (boards, rack, AP) win over plain outlets; a hidden symbol takes its stem with it
       labels.push(flatLabel(g, bx, badgeY, bz, bs, bs, 12 + badgeSize, on => { badge.visible = on; for (const s of stems) s.visible = on; }));
     });
+    }
+    build();
     labelSources.push(() => labels);
+    // The same plan with other points (something was moved, added or removed): `points`, `entries` and `labels` stay the same
+    // arrays, refilled. Whoever wrote on the cards or the groups of the entries writes again after this.
+    function setPoints(next) {
+      const sel = selTarget && entries.find(e => e.group === selTarget);
+      if (sel) clearSelection();
+      for (const e of entries) {
+        e.group.removeFromParent();
+        e.group.traverse(o => { if (o.isMesh && o.geometry !== stemGeo && o.geometry !== dotGeo) o.geometry.dispose(); });
+        e.badgeMat.dispose(); e.stemMat.dispose();
+      }
+      entries.length = labels.length = 0;
+      points.splice(0, points.length, ...next);
+      build();
+      refresh();
+    }
 
     // ---- HUD counts and room filter ----
     const filter = $(`${id}RoomFilter`);
@@ -328,7 +347,7 @@
 
     // ---- Open / close (saves and restores roof and tags) ----
     let active = false, saved = null;
-    const api = { setActive, isActive: () => active, centerPlanView, view3dHeights, refresh, LAYERS, entries, points };
+    const api = { setActive, isActive: () => active, centerPlanView, view3dHeights, refresh, setPoints, LAYERS, entries, points };
     function setActive(on) {
       on = !!on;
       if (active === on) return;
@@ -467,7 +486,7 @@
         net = ((typeof redPlan !== 'undefined' && redPlan && redPlan.points) || []).reduce((s, p) => s + (+p.poeW || 0), 0);
         f = (typeof segPlan !== 'undefined' && segPlan && segPlan.facts && segPlan.facts()) || {};
       } catch (e) { /* still building */ }
-      return { net, poe: +f.poeW || 0, alarm: +f.alarmW || 0, cams: Array.isArray(f.cams) ? f.cams.length : +f.cams || 0 };
+      return { net, poe: +f.poeW || 0, alarm: +f.alarmW || 0, room: f.alarmRoom || '', known: f.alarmRoom !== undefined, cams: Array.isArray(f.cams) ? f.cams.length : +f.cams || 0 };
     };
     // Phase demand, the phase RCDs (that phase's single-phase circuits without an RCD of their own, "+ ID" in spec, same
     // criterion as demand()) and the texts quoting them; calc() reruns when the security plan changes
@@ -607,7 +626,7 @@
         x: 13.60, z: 15.84, y: 1.85, face: 'east', dx: 0.26, dz: -0.02,
         title: 'Toma Doble 10A + UPS del Rack de Red (Oficina Walter)',
         spec: 'Circuito C16 · 2,5 mm² · 10A · Protección sobretensión',
-        use: 'Al lado del rack de red del muro Oeste (+1,85 m): UPS para ONT de fibra, router Wi-Fi principal y switch PoE (ver plano de Red / Wi-Fi).'
+        use: 'Al lado del rack de red del muro Oeste (+1,85 m): UPS para ONT de fibra, router y switch PoE (ver plano de Red / Wi-Fi).'
       },
       {
         id: 'of2_pc1', room: 'oficina2', cat: 'toma10', code: 'T3', circ: 'C16',
@@ -720,19 +739,20 @@
       },
       {
         id: 'ves_sw', room: 'vestidor', cat: 'llave', code: 'L2', circ: 'C1a',
-        x: 15.13, z: 7.82, y: 1.15, face: 'west', dx: -0.24, dz: 0.02,
+        x: 15.13, z: 6.80, y: 1.15, face: 'west', dx: -0.24, dz: -0.10,
+        box: [0.08, 0.12, 0.04],
         title: 'Llave 2 Puntos Vestidor (junto a P2 Baño)',
-        spec: 'Circuito C1a · 1,5 mm² · +1,15 m NPT',
+        spec: 'Circuito C1a · 1,5 mm² · +1,15 m NPT · caja vertical, del lado de la manija: entre el placard Norte y el marco hay 16 cm, confirmar el ancho del contramarco',
         use: 'Spots CRI 95 pasillo + tiras LED interiores placares y espejo.'
       },
 
       // === BAÑO PRINCIPAL ===
       {
         id: 'bp_gfci', room: 'bano_ppal', cat: 'toma20', code: 'GFCI', circ: 'C10',
-        x: 17.67, z: 7.86, y: 1.15, face: 'west', dx: -0.26, dz: 0.08,
+        x: 17.67, z: 8.21, y: 1.15, face: 'west', dx: -0.26, dz: 0.02,
         title: 'Toma Doble IP44 GFCI Vanitory (Baño Principal)',
         spec: 'Circuito C10 · 2,5 mm² · Protección diferencial 30 mA · Tapa IP44 (Zona 3)',
-        use: 'Secador de pelo, planchita o cepillo eléctrico junto a vanitory Este (>60 cm de ducha).'
+        use: 'Secador de pelo, planchita o cepillo eléctrico junto a vanitory Este, al costado del espejo (>60 cm de ducha).'
       },
       {
         id: 'bp_led', room: 'bano_ppal', cat: 'toma10', code: 'LED', circ: 'C1a',
@@ -743,16 +763,17 @@
       },
       {
         id: 'bp_sw', room: 'bano_ppal', cat: 'llave', code: 'L2', circ: 'C1a',
-        x: 15.34, z: 7.82, y: 1.15, face: 'east', dx: 0.24, dz: 0.04,
-        title: 'Llave 2 Puntos Ingreso Baño Principal (junto a P2)',
-        spec: 'Circuito C1a · 1,5 mm² · +1,15 m NPT',
-        use: 'Spots techo IP44 + espejo LED / LED bajo vanitory.'
+        x: 15.13, z: 6.80, y: 1.28, face: 'west', dx: -0.24, dz: 0.32,
+        box: [0.08, 0.12, 0.04],
+        title: 'Llave 2 Puntos Baño Principal (afuera, junto a P2)',
+        spec: 'Circuito C1a · 1,5 mm² · +1,28 m NPT · caja vertical arriba de la del Vestidor',
+        use: 'Spots techo IP44 + espejo LED / LED bajo vanitory. Va afuera porque adentro la puerta abierta la tapa, y del lado de la manija la pared queda a menos de 0,60 m de la ducha (zona 2 de AEA 90364-7-701, sin llaves).'
       },
 
       // === BAÑO SERVICIO ===
       {
         id: 'bs_gfci', room: 'bano_serv', cat: 'toma20', code: 'GFCI', circ: 'C10',
-        x: 14.52, z: 18.95, y: 1.15, face: 'south', dx: 0.14, dz: 0.28,
+        x: 14.40, z: 18.95, y: 1.15, face: 'south', dx: 0.26, dz: 0.28,
         title: 'Toma IP44 GFCI Vanitory (Baño Servicio)',
         spec: 'Circuito C10 · 2,5 mm² · Protección diferencial 30 mA · Tapa IP44',
         use: 'Secador de pelo / afeitadora junto a vanitory Norte.'
@@ -766,10 +787,10 @@
       },
       {
         id: 'bs_sw', room: 'bano_serv', cat: 'llave', code: 'L2', circ: 'C1b',
-        x: 13.58, z: 19.48, y: 1.15, face: 'east', dx: 0.28, dz: 0.02,
-        title: 'Llave 2 Puntos Ingreso Baño Servicio (junto a P2)',
-        spec: 'Circuito C1b · 1,5 mm² · +1,15 m NPT',
-        use: 'Spots techo IP44 + espejo LED.'
+        x: 13.38, z: 19.48, y: 1.15, face: 'west', dx: -0.24, dz: 0.16,
+        title: 'Llave 2 Puntos Baño Servicio (afuera, junto a P2)',
+        spec: 'Circuito C1b · 1,5 mm² · +1,15 m NPT · al lado de la llave del Pasillo Sur',
+        use: 'Spots techo IP44 + espejo LED. Va afuera porque adentro la puerta abierta la tapa y del lado de la manija no hay pared.'
       },
 
       // === PASILLO ===
@@ -1121,8 +1142,8 @@
         + ` Las exteriores van en circuitos propios (C18), como recomienda la norma para lugares a la intemperie (770.6.6 a)); la sección y el cable de los tramos enterrados los define el instalador.`
         + ` Cada circuito de iluminación se calcula con 150 VA por boca × 0,66 (AEA 771.9.1): las luminarias del modelo suman ${luzW} W LED, menos que ese mínimo, así que no cambian la demanda.`
         + ` C16 suma completos, además de las tomas de las oficinas, los equipos que quedan siempre prendidos en la toma con UPS del rack: ${Math.round(C16.fix)} W = ${RACK_W} W supuestos de ONT, router, switch y grabador`
-        + (seg.net ? ` + ${Math.round(seg.net)} W de PoE del punto de acceso y el videoportero (plano de Red)` : '')
-        + (seg.poe || seg.alarm ? ` + ${Math.round(seg.poe)} W de PoE de ${seg.cams ? `las ${seg.cams} cámaras` : 'las cámaras'} (plano de Seguridad). La central de alarma, en el lavadero, suma ${Math.round(seg.alarm)} W a C10.` : '; las cámaras y la alarma no se suman porque el plano de Seguridad no informa su consumo.');
+        + (seg.net ? ` + ${Math.round(seg.net)} W de PoE de los puntos de acceso y el videoportero (plano de Red)` : '')
+        + (seg.known ? `${seg.poe ? ` + ${Math.round(seg.poe)} W de PoE de ${seg.cams === 1 ? 'la cámara' : `las ${seg.cams} cámaras`} (plano de Seguridad)` : ' (el plano de Seguridad quedó sin cámaras)'}. ${seg.alarm ? `La central de alarma, en ${seg.room === PLAN_ROOM_NAMES.lavadero || !seg.room ? 'el lavadero' : seg.room}, suma ${Math.round(seg.alarm)} W a C10.` : 'Sin central de alarma, C10 no suma nada por ella.'}` : '; las cámaras y la alarma no se suman porque el plano de Seguridad no informa su consumo.');
     }
     update();
     const plan = pointPlan({
@@ -1141,6 +1162,30 @@
         row('Llaves y tableros (no son bocas)', '', pts.filter(p => NOT_BOCA.has(p.cat)).length);
       }
     });
+    // The splits can hang somewhere else (32-hvac.js, "Editar ubicaciones"): their feeds C12a-d follow them. A split in the
+    // project's place keeps the texts typed above.
+    const SPLIT_OF = { C12a: 'estar', C12b: 'dormitorio', C12c: 'oficina1', C12d: 'oficina2' };
+    const feeds = ELEC_POINTS.filter(p => p.cat === 'ac'), feedNames = Object.fromEntries(CIRCUITS.map(c => [c.id, c.name]));
+    let splitsAt = '[]';
+    function moveSplits() {
+      const moved = hvacSim.units().filter(u => u.moved), key = JSON.stringify(moved), of = circ => moved.find(u => u.id === SPLIT_OF[circ]);
+      if (key === splitsAt) return;
+      splitsAt = key;
+      for (const c of CIRCUITS) if (SPLIT_OF[c.id]) c.name = of(c.id) ? `Split ${of(c.id).fg} fg en ${of(c.id).label}` : feedNames[c.id];
+      plan.setPoints(ELEC_POINTS.map(p => {
+        if (p.cat !== 'ac') return p;
+        const f = feeds.find(q => q.id === p.id), u = of(p.circ);
+        if (!u) return f;
+        const [nx, nz] = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }[u.face], room = PLAN_ROOM_NAMES[u.room];
+        return { ...f, room: u.room, x: u.x + nx * 0.03, z: u.z + nz * 0.03, face: u.face, dx: nx * 0.30, dz: nz * 0.30,
+          title: `Circuito Split Inverter ${u.fg} fg (${room})`,
+          spec: `${f.spec.split(' · ').slice(0, 3).join(' · ')} · lugar elegido con «Editar ubicaciones»`,
+          use: `Alimentación del split de ${u.fg} fg (+${num(u.y0)}..${num(u.y0 + u.h)} m · condensadora en azotea). Al cambiar de lugar cambia el largo del cable: la caída de tensión la verifica el instalador.` };
+      }));
+      update(plan.entries);
+    }
+    document.addEventListener('casa:layout', moveSplits);     // after 32-hvac.js's own listener
+    moveSplits();
     // The security plan announces changes of its cameras (33h-seguridad.js)
     addEventListener('casa:seg-change', () => { update(plan.entries); if (plan.isActive()) plan.refresh(); });
     plan.summary = () => {

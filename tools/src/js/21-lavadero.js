@@ -6,23 +6,8 @@
     // Sector Noroeste bajo V2 = zona dedicada de tender doble (techo retráctil con poleas + pie plegable de diseño) + radiador secarropa pared Oeste
     {
       const Z = ZONES.lavadero;
-      const makeLavTileTex = (baseHex, mottleCols, groutHex) => {
-        const s = 512, [cc, gc] = sheet(s, s), [ch, gh] = sheet(s, s);
-        gc.fillStyle = baseHex; gc.fillRect(0, 0, s, s);
-        gh.fillStyle = '#dcdcdc'; gh.fillRect(0, 0, s, s);
-        mottle(gc, 1400, mottleCols, [8, 36], [0.14, 0.28], true);
-        gc.strokeStyle = groutHex; gc.lineWidth = 2.5;
-        gh.strokeStyle = '#383838'; gh.lineWidth = 3;
-        for (const yj of [0, s / 2]) {
-          gc.beginPath(); gc.moveTo(0, yj + 1); gc.lineTo(s, yj + 1); gc.stroke();
-          gh.beginPath(); gh.moveTo(0, yj + 1); gh.lineTo(s, yj + 1); gh.stroke();
-        }
-        gc.beginPath(); gc.moveTo(1, 0); gc.lineTo(1, s); gc.stroke();
-        gh.beginPath(); gh.moveTo(1, 0); gh.lineTo(1, s); gh.stroke();
-        return [texture(cc, true, true), toNormal(ch, 1.4)];
-      };
-      const [lvLightTex, lvLightNorm] = makeLavTileTex('#c7cacd', ['#d2d5d8', '#babec3', '#ccd0d3', '#b0b5ba'], '#90959b');
-      const [lvDarkTex, lvDarkNorm]   = makeLavTileTex('#5b5f66', ['#676c73', '#4f535a', '#61666d', '#464a50'], '#393c42');
+      const [lvLightTex, lvLightNorm] = wallTileTex('#c6c2ba', ['#d1cdc5', '#b9b5ac', '#cbc7bf', '#afaba2'], '#918d85');
+      const [lvDarkTex, lvDarkNorm]   = wallTileTex('#605f5c', ['#6c6b67', '#545350', '#666562', '#4b4a48'], '#3b3a38');
       const lvLightTileMat = new THREE.MeshStandardMaterial({ map: lvLightTex, normalMap: lvLightNorm, normalScale: new THREE.Vector2(0.45, 0.45), roughness: 0.48, envMapIntensity: 1.05 });
       const lvFloorMat     = new THREE.MeshStandardMaterial({ map: lvDarkTex, normalMap: lvDarkNorm, normalScale: new THREE.Vector2(0.92, 0.92), roughness: 0.76, envMapIntensity: 0.72 });
       const lvMarbleMat    = new THREE.MeshStandardMaterial({ map: marbleTex, color: 0xf6f7f8, roughness: 0.16, metalness: 0.04, envMapIntensity: 1.65 });
@@ -38,6 +23,7 @@
       const lvClothSand    = new THREE.MeshStandardMaterial({ color: 0xd6cbb8, roughness: 0.94, envMapIntensity: 0.32 });
       const lvClothGrey    = new THREE.MeshStandardMaterial({ color: 0x717780, roughness: 0.95, envMapIntensity: 0.32 });
       const lvAmberMat     = new THREE.MeshStandardMaterial({ color: 0x733f18, roughness: 0.16, metalness: 0.06, envMapIntensity: 1.45 });
+      cloth('linen', lvClothWhite, lvClothSand, lvClothGrey);
       const lvGlassJarMat  = new THREE.MeshStandardMaterial({ color: 0xe9eef0, roughness: 0.14, metalness: 0.05, transparent: true, opacity: 0.65, envMapIntensity: 1.5 });
       const lvScreenMat    = new THREE.MeshStandardMaterial({ color: 0xd8dce0, roughness: 0.88, transparent: true, opacity: 0.76, side: THREE.DoubleSide });
       const lvDisplayMat   = (() => {
@@ -132,7 +118,7 @@
       block(baseCabG, lvBlackMat,  [8.495, 19.724, 1.650, 0.570, 0.012, 0.090], 0.5);
       block(baseCabG, lvBlackMat,  [10.805, 19.724, 0.650, 0.570, 0.012, 0.090], 0.5);
       // Carcass & doors: Module 1 under-sink (x 8.495..9.355)
-      block(baseCabG, lvWalnutDkMat, [8.495, 19.694, 0.860, 0.600, 0.090, 0.880], 0.8);
+      block(baseCabG, lvWalnutDkMat, [8.495, 19.694, 0.860, 0.600, 0.090, 0.636], 0.8);     // stops under the sink's bowl
       block(baseCabG, lvWalnutMat,   [8.498, 19.672, 0.426, 0.022, 0.092, 0.854], 0.8);
       block(baseCabG, lvWalnutMat,   [8.928, 19.672, 0.424, 0.022, 0.092, 0.854], 0.8);
       // Module 2 double deep drawers (x 9.355..10.145)
@@ -324,8 +310,8 @@
         rod.position.set(9.32, ctY, rz);
       }
       // 2 neatly draped crisp neutral linen garments showing real drying scale (y 1.66..2.04, clear of floor tender)
-      block(ceilTenderG, lvClothWhite, [8.86, 18.315, 0.42, 0.036, 1.66, ctY + 0.006], 0.5);
-      block(ceilTenderG, lvClothSand,  [9.38, 18.525, 0.40, 0.036, 1.70, ctY + 0.006], 0.5);
+      soft(ceilTenderG, lvClothWhite, [8.86, 18.315, 0.42, 0.036, 1.66, ctY + 0.006], 0.5, 0.014, 0.012);
+      soft(ceilTenderG, lvClothSand, [9.38, 18.525, 0.40, 0.036, 1.70, ctY + 0.006], 0.5, 0.014, 0.012);
       realView.add(ceilTenderG);
 
       // 8) TENDER DE PIE PLEGABLE DE DISEÑO (Bahía dedicada bajo Ventana V2 · x 8.70..9.86, z 18.08..18.62 · 1,02 m paso libre frente a mesada!)

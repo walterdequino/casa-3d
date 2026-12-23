@@ -75,7 +75,6 @@ SANITIZE = [
     # house number, parcel, car plate
     ("fillText('283'", "fillText(''"),
     ("fillText('PARC. 003'", "fillText(''"),
-    ("fillText('AF 308 OB'", "fillText(''"),
     ('placa dirección LED "283".', "placa de numeración LED."),
     ('+ Peugeot 3008 Ocean Blue + placa "283"', "+ SUV compacto + placa de numeración"),
     ("Peugeot 3008 (Ocean Blue)", "SUV compacto (azul)"),
@@ -144,6 +143,7 @@ SANITIZE = [
     ("re?", r"Luz Desing LDV34400-N [«\"]Alisio[»\"] negro", "Ventilador DC negro"),
     ("re?", r"respuesta de Luz Desing en su tienda", "respuesta del vendedor"),
     ("re?", r"(?i)\bluz desing\b", "el vendedor"),
+    ("re?", r"\(Midea [^()]*Daikin [^()]*\)", "(12 cm libres a cada lado, 15 cm arriba y 2,3 m al piso el más exigente; 5 y 3 cm el menos)"),
     ("re?", r" \(LG C4\)", ""),
     ("re?", r" ?\bLG C4\b ?", ""),
     ("re?", r"\bApple TV\b", "reproductor multimedia"),
@@ -177,6 +177,7 @@ SANITIZE = [
     ("re?", r"(?i)\breglamento de comercialización\b(?: §[\d.]+)?", "reglamento de la distribuidora"),
     # the owner's purchase status and internal to-do notes: the demo shows "equipo previsto" and plain assumptions
     ("re", r"\s*if \(SO\.stale\) add\([^;]*;", ""),               # 33g-recs.js: no recommendation about the stale solar tables
+    ("re", r"\$\{s\.stale \? ` Esas cuentas están \$\{s\.staleTxt\}\.` : ''\}", ""),   # 33j-preguntas.js: nor in the answer about the panels
     ("re?", r"calculadas con el supuesto anterior \(([^()]*)\), pendientes de recalcular", r"calculadas con otro equipo (\1)"),
     ("re?", r"Supuesto anterior \(el de las tablas\)", "Supuesto de las tablas"),
     ("re?", r"\(en las tablas, supuesto anterior\)", "(en las tablas)"),
@@ -215,7 +216,7 @@ FORBIDDEN = [r"walter", r"daniela", r"\bdani\b", r"dequino", r"marcsuar", r"abes
              r"(?<![\w.,+/])661 ?m\b", r"(?<![\w.,+/])6[5-9]\d ?m\b", r"s\.\s?n\.\s?m", r"\bmsnm\b", r"05/2025", r"teletrabajo", r"s[áa]bados y domingos",
              r"\bdeye\b", r"SG0\dLP", r"\bjinko", r"JKM\d", r"\bariston\b", r"\bvelis\b", r"\bflowing\b", r"\bpedrollo\b",
              r"\bPKm\b", r"\basua\b", r"\bdimar\b", r"grundfos", r"awaduct", r"luz ?desing", r"LDV\d", r"\balisio\b",
-             r"\bLG C4\b", r"\bapple\b", r"playstation", r"\bPS5\b", r"dualsense",
+             r"\bmidea\b", r"\bdaikin\b", r"\bLG C4\b", r"\bapple\b", r"playstation", r"\bPS5\b", r"dualsense",
              r"\bclimalit\b", r"\bvasa\b", r"\brehau\b", r"\btecnoperfiles\b", r"\bisover\b", r"saint-gobain", r"rotoplas", r"\bacqua\b",
              r"presscontrol", r"\browa\b", r"\bchiko\b", r"\bchnt\b", r"\bchint\b", r"eastron", r"\bdolby\b", r"folleto-caldera",
              r"\bdetroit\b", r"los angeles", r"\blion\b", r"kleissl", r"luvall", r"\bcidi\b", r"\baysa\b", r"\bfirefox\b",

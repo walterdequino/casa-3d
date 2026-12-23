@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <!-- Page config, read by 01-core.js. tools/demo.py flips it for the public demo: casa-id suffixes every localStorage key,
-     casa-demo "1" shows the sales link, the "Quiero el de mi casa" button and each layer's plan, casa-start "real" opens in Realista. -->
+     casa-demo "1" shows the sales link, the "Quiero el de mi casa" button and each layer's plan, casa-start "real" opens in 3D. -->
 <meta name="casa-id" content="casa">
 <meta name="casa-demo" content="0">
 <meta name="casa-start" content="plan">
@@ -35,6 +35,7 @@
 <div id="firstHint" role="dialog" aria-labelledby="fhTitle" hidden>
   <div class="fh-head"><strong id="fhTitle">Cómo usar el visor</strong><span id="fhStep"></span></div>
   <p id="fhText" aria-live="polite"></p>
+  <button id="fhAsk" type="button">💬 O empezá preguntándole a la casa</button>
   <div class="fh-row">
     <button id="fhSkip" type="button">Saltar</button>
     <button id="fhNext" type="button">Siguiente</button>
@@ -66,8 +67,8 @@
   <div class="st-modebar">
     <div class="st-seg" role="group" aria-label="Modo de visualización">
       <button type="button" data-vmode="plan" class="on">📐 Plano</button>
-      <button type="button" data-vmode="real">🏡 Realista</button>
-      <button type="button" data-vmode="hq">✨ HD</button>
+      <button type="button" data-vmode="real">🏡 3D</button>
+      <button type="button" data-vmode="hq">✨ Realista</button>
     </div>
     <button id="btnNightQuick" type="button" title="Alternar Día / Noche" aria-label="Alternar Día o Noche">☀️</button>
   </div>
@@ -103,6 +104,7 @@
           <button id="btnShot" type="button">📷 Bajar imagen</button>
         </div>
         <button id="btnTour" class="st-lite" type="button" title="Un paseo automático por la casa. Tocá la pantalla o una tecla para cortarlo y seguir por tu cuenta">▶ Recorrido guiado</button>
+        <button id="btnPared" class="st-lite" type="button" aria-haspopup="dialog" title="Una pared de frente, con todo lo que va adentro y sus medidas">🧱 Pared por pared</button>
         <button id="btnXr" class="st-lite" type="button" hidden title="Recorré la casa a escala real con un visor de realidad virtual. Palanca izquierda: caminar. Palanca derecha: girar. Los muros frenan">🥽 Entrar con visor (VR)</button>
         <p id="xrHint" class="hint" hidden>🥽 Realidad virtual: abrí esta página en el navegador de un visor.</p>
       </div>
@@ -238,6 +240,8 @@
 <div id="demoTag" class="demo-only" hidden>Casa de ejemplo</div>
 
 <nav id="actionDock" aria-label="Herramientas principales">
+  <button id="btnAsk" type="button" aria-pressed="false" aria-controls="askHud" aria-label="Preguntale a la casa" title="Preguntas de todos los días, respondidas con los números de esta casa">💬 Preguntale</button>
+  <button id="btnFpQuick" type="button" title="Alternar cámara 1ª Persona (tecla F)">🚶 1ª Persona</button>
   <button id="btnRenders" type="button">🖼️ Imágenes</button>
   <button id="btnHvacSim" type="button" aria-pressed="false">❄️ Aires AC</button>
   <button id="btnElecPlan" type="button" aria-pressed="false">⚡ Eléctrico</button>
@@ -246,7 +250,6 @@
   <button id="btnSolar" type="button" aria-pressed="false">☀️ Solar</button>
   <button id="btnSegPlan" type="button" aria-pressed="false">🛡️ Seguridad</button>
   <button id="btnRecs" type="button" aria-pressed="false" aria-controls="recsHud">💡 Recomendaciones <span class="rc-count ya" id="recsYa" aria-hidden="true"></span><span class="rc-count" id="recsCount" aria-hidden="true"></span></button>
-  <button id="btnFpQuick" type="button" title="Alternar cámara 1ª Persona (tecla F)">🚶 1ª Persona</button>
 </nav>
 
 <!-- Shown from the first paint, before any script runs (.boot: over a realistic picture until the 3D is ready) -->
@@ -277,6 +280,14 @@
   </div>
   <div class="ins-elev"><span id="insElev">Nivel: —</span><span id="insExtra"></span></div>
   <div class="ins-meta" id="insMeta"></div>
+  <div class="ins-fin" id="insFin" hidden>
+    <b>Probar terminaciones</b>
+    <label for="finFrente">Frentes de cocina <select id="finFrente" data-keep><option value="nogal">Nogal (actual)</option><option value="fresno">Fresno claro</option><option value="laca">Laca gris topo mate</option></select></label>
+    <label for="finMesada">Mesada y alzada <select id="finMesada" data-keep><option value="calacatta">Calacatta (actual)</option><option value="travertino">Travertino</option></select></label>
+    <label for="finTv">Muro de TV <select id="finTv" data-keep><option value="calacatta">Calacatta (actual)</option><option value="travertino">Travertino</option></select></label>
+    <label for="finPiso">Piso porcelanato <select id="finPiso" data-keep><option value="gris">Gris (actual)</option><option value="arena">Arena</option><option value="grafito">Grafito</option></select></label>
+    <small>Se recuerda en este equipo y viaja en el link que compartas. Tonos orientativos.</small>
+  </div>
   <div class="ins-door" id="insDoor" hidden></div>
   <details class="ins-items" id="insItems" hidden>
     <summary id="insItemsCnt">Elementos de este ambiente</summary>
@@ -284,7 +295,7 @@
   </details>
 </aside>
 
-<aside id="hvacHud" data-aviso="Clima: no es un balance térmico firmado. Día de diseño, infiltración y sombras son supuestos (lista abajo); el número chico de cada ambiente es el rango." data-calc="Los muros, el techo y las ventanas del plano con el método de IRAM 11601 y 11605, un día de diseño de verano y de invierno estimado para la zona (con datos del Servicio Meteorológico Nacional), el sol de la hora elegida, la gente y los equipos de cada ambiente y la capacidad de cada aire; en invierno, la losa radiante con valores típicos de EN 1264." hidden aria-live="polite" aria-label="Control de Aires Acondicionados Inverter y Mapa Térmico">
+<aside id="hvacHud" data-aviso="Clima: no es un balance térmico firmado. Día de diseño, infiltración y sombras son supuestos (lista abajo); el número chico bajo Energía/día y Pérdidas es su rango." data-calc="Los muros, el techo y las ventanas del plano con el método de IRAM 11601 y 11605, un día de diseño de verano y de invierno estimado para la zona (con datos del Servicio Meteorológico Nacional), el sol de la hora elegida, la gente y los equipos de cada ambiente y la capacidad de cada aire; en invierno, la losa radiante con valores típicos de EN 1264." hidden aria-live="polite" aria-label="Control de Aires Acondicionados Inverter y Mapa Térmico">
   <div class="hv-head">
     <div>
       <h3 class="hv-title" id="hvacTitle">❄️ Control Aires Inverter</h3>
@@ -300,11 +311,12 @@
     <button type="button" data-hvmode="heat" class="heat">🔥 Invierno (Calor)</button>
   </div>
 
+  <input type="checkbox" id="hvacHeat" data-keep hidden>
   <div class="hv-presets" role="group" aria-label="Escenas rápidas de climatización">
     <button type="button" data-hvpreset="all" class="on" title="Encender los 4 equipos">Todos</button>
     <button type="button" data-hvpreset="day" title="Living + Oficinas ON">Día/Ofic.</button>
     <button type="button" data-hvpreset="night" title="Solo Dormitorio ON a 22°C">Noche</button>
-    <button type="button" data-hvpreset="eco" title="Modo Eco 24°C velocidad baja">Eco</button>
+    <button type="button" data-hvpreset="eco" title="Eco: 24,5 °C en verano, 20 °C en invierno, velocidad baja">Eco</button>
     <button type="button" data-hvpreset="off" title="Apagar todos los equipos">Off</button>
   </div>
 
@@ -320,6 +332,7 @@
     <span id="hvacUnitsTitle">Control Individual · 4 Splits</span>
     <span id="hvacActiveCnt">4 / 4 ON</span>
   </div>
+  <div class="hv-presets"><button type="button" id="hvacMove" aria-pressed="false" title="Mover cada split a otra pared o a otro ambiente">✋ Editar ubicaciones</button></div>
   <div class="hv-units" id="hvacUnits"></div>
 
   <div class="hv-sec">
@@ -448,11 +461,11 @@
   </div>
 </aside>
 
-<aside id="redHud" data-aviso="Red y Wi-Fi: la cobertura es un cálculo con muros y equipos supuestos, sin medición en obra. La señal real depende del equipo que se elija, de dónde se instale, de los muebles y de las redes vecinas; se confirma midiendo con la casa terminada." data-calc="Un modelo de interiores de varios muros (COST 231) a 5 GHz, con lo que atenúa cada muro, vidrio y revestimiento del plano (ITU-R P.2040) y una potencia supuesta del router y los puntos de acceso, sin medición en obra." hidden role="region" aria-label="Plano de red: fibra, rack, Cat6A y cobertura Wi-Fi">
+<aside id="redHud" data-aviso="Red y Wi-Fi: la cobertura es un cálculo con muros y equipos supuestos, sin medición en obra. La señal real depende del equipo que se elija, de dónde se instale, de los muebles y de las redes vecinas; se confirma midiendo con la casa terminada." data-calc="Un modelo de interiores de varios muros (COST 231) en 5 y 2,4 GHz, con lo que atenúa cada muro, vidrio y revestimiento del plano (ITU-R P.2040) y una potencia supuesta de los puntos de acceso, sin medición en obra." hidden role="region" aria-label="Plano de red: fibra, rack, Cat6A y cobertura Wi-Fi">
   <div class="eh-head">
     <div>
       <h3>📶 Red / Wi-Fi</h3>
-      <div class="eh-sub">Entrada de internet (fibra o satelital) · rack y router en la Oficina Walter</div>
+      <div class="eh-sub">Entrada de internet (fibra o satelital) · rack en la Oficina Walter · puntos de acceso por cable</div>
     </div>
     <button class="pn-grip" type="button" title="Arrastrá para mover · doble clic: volver a su lugar" aria-label="Mover panel de red: usá las flechas (Inicio lo devuelve a su lugar)">⠿</button>
     <button class="pn-min" type="button" aria-expanded="true" title="Minimizar" aria-label="Minimizar panel de red"></button>
@@ -466,13 +479,22 @@
 
   <select id="redRoomFilter" class="eh-filter" aria-label="Filtrar plano de red por ambiente">
     <option value="">🏠 Todos los ambientes (casa completa)</option>
-    <option value="oficina2">Oficina Walter (rack, fibra y router)</option>
-    <option value="oficina1">Oficina 1 (Daniela)</option>
-    <option value="dormitorio">Dormitorio Principal</option>
-    <option value="comedor">Comedor (AP2 PoE)</option>
-    <option value="estar">Estar / Living (TV y portero)</option>
-    <option value="exterior">Exterior (caja de fibra en la L.M.)</option>
   </select>
+
+  <div class="eh-wifi">
+    <div class="hv-seg" id="redBand" role="group" aria-label="Banda de Wi-Fi del mapa">
+      <button type="button" data-band="5" aria-pressed="true">5 GHz · más rápida</button>
+      <button type="button" data-band="2.4" aria-pressed="false">2,4 GHz · más alcance</button>
+    </div>
+    <p class="eh-wifi-note" id="redBandTxt" role="status"></p>
+    <div id="redAps" role="group" aria-label="Equipos que dan Wi-Fi"></div>
+    <div class="eh-actions"><button id="redEdit" type="button" aria-pressed="false">✋ Editar ubicaciones</button></div>
+    <div class="eh-actions" id="redEditTools" hidden>
+      <button id="redAddCeil" type="button">+ AP de techo</button>
+      <button id="redAddWall" type="button">+ AP de pared</button>
+      <button id="redMount" type="button" disabled>Pasar a pared</button>
+    </div>
+  </div>
 
   <div class="eh-sec"><span>Capas del plano</span><span id="redTotalBadge">— puntos</span></div>
   <div class="eh-layers">
@@ -494,16 +516,12 @@
     </div>
     <div class="eh-layer">
       <label><input type="checkbox" data-elayer="wifi" checked><span class="eh-swatch" style="background:#0d9488"></span> Cobertura Wi-Fi (estimada, bajada)</label>
-      <span class="eh-cnt">5 GHz</span>
+      <span class="eh-cnt" id="redBandTag">5 GHz</span>
     </div>
   </div>
   <p class="hud-note" id="redRack"></p>
 
   <div class="eh-wifi">
-    <label>
-      <input id="redAp2" type="checkbox" checked>
-      <span>Incluir el 2º punto de acceso (techo del Comedor, por cable)</span>
-    </label>
     <ul class="eh-wifi-legend" id="redWifiLegend" aria-label="Qué permite cada color del mapa"></ul>
     <div class="eh-wifi-stats" id="redWifiStats">Calculando atenuación por muros…</div>
     <p class="eh-wifi-note" id="redWifiNote"></p>
@@ -630,11 +648,36 @@
     <button id="segCenter" type="button" class="primary">📐 Centrar Vista Plano</button>
     <button id="seg3d" type="button">🧊 Ver Alturas 3D</button>
   </div>
+  <div class="eh-actions"><button id="segPlace" type="button" aria-pressed="false">✋ Editar ubicaciones</button></div>
+  <div id="segEdit" hidden>
+    <div class="se-row">
+      <select id="segAdd" class="eh-filter" aria-label="Agregar un equipo"></select>
+      <select id="segKind" class="eh-filter" aria-label="Qué equipos editar">
+        <option value="">Editar: todos</option>
+        <option value="cam">Editar: cámaras</option>
+        <option value="contacto">Editar: contactos</option>
+        <option value="pir">Editar: movimiento</option>
+        <option value="vidrio">Editar: rotura de vidrio</option>
+        <option value="fuego">Editar: humo y CO</option>
+        <option value="central">Editar: central, teclados y sirenas</option>
+      </select>
+    </div>
+    <div id="segSel" hidden>
+      <b id="segSelName"></b>
+      <p id="segSelFixed" hidden></p>
+      <label id="segYawRow">Mira <output id="segYawTxt" for="segYaw"></output><input id="segYaw" type="range" min="-90" max="90" step="1" aria-label="Hacia dónde mira"></label>
+      <label id="segYRow">Altura <output id="segYTxt" for="segY"></output><input id="segY" type="range" min="2" max="2.5" step="0.05" aria-label="Altura de montaje"></label>
+      <label id="segLensRow">Lente <select id="segLens" class="eh-filter" aria-label="Lente de la cámara"></select></label>
+    </div>
+    <p id="segNow" role="status"></p>
+  </div>
+  <p id="segSaved"></p>
+  <div id="segWarn" class="hud-note" hidden><b id="segWarnTitle"></b><ul id="segWarnList"></ul></div>
 
   <select id="segRoomFilter" class="eh-filter" aria-label="Filtrar plano de seguridad por ambiente">
     <option value="">🏠 Toda la casa</option>
   </select>
-  <select id="segCamMode" data-keep class="eh-filter" aria-label="Qué cámaras incluir">
+  <select id="segCamMode" class="eh-filter" aria-label="Qué cámaras incluir">
     <option value="ext">📹 Cámaras: solo exteriores</option>
     <option value="int">📹 Cámaras: solo interiores (propuesta)</option>
     <option value="both">📹 Cámaras: ambas, exteriores e interiores</option>
@@ -705,6 +748,19 @@
   </div>
 </aside>
 
+<aside id="askHud" data-aviso="Preguntale a la casa: respuestas cortas y orientativas, con los mismos números estimados de los otros paneles. Antes de decidir o comprar, leé el panel de cada respuesta y consultá a un profesional matriculado." data-calc="Cada respuesta se calcula al abrirla con el número del panel de su botón." hidden role="region" aria-labelledby="askTitle">
+  <div class="eh-head">
+    <div>
+      <h3 id="askTitle" tabindex="-1">💬 Preguntale a la casa</h3>
+      <div class="eh-sub">Tocá una pregunta: responde con los números de esta casa</div>
+    </div>
+    <button class="pn-grip" type="button" title="Arrastrá para mover · doble clic: volver a su lugar" aria-label="Mover preguntas: usá las flechas (Inicio las devuelve a su lugar)">⠿</button>
+    <button class="pn-min" type="button" aria-expanded="true" title="Minimizar" aria-label="Minimizar preguntas"></button>
+    <button id="askClose" class="eh-close" type="button" aria-label="Cerrar preguntas">×</button>
+  </div>
+  <div id="askList"></div>
+</aside>
+
 <aside id="recsHud" data-aviso="Recomendaciones: son orientativas y salen de los mismos cálculos estimados de los otros paneles. Sirven para saber qué preguntar; cada punto lo tiene que confirmar un profesional matriculado antes de decidir, elegir equipos o construir." data-calc="Cada punto compara un número de los otros paneles (clima, eléctrico, sanitaria, red, solar, seguridad y puertas) con el límite de una norma o con un criterio propio de este visor, que se dice como tal." hidden role="region" aria-labelledby="recsTitle">
   <div class="eh-head">
     <div>
@@ -718,6 +774,9 @@
   </div>
   <div id="recsPrintHead"></div>
   <button id="recsPrint" type="button">🖨️ Imprimir o guardar en PDF</button>
+  <label class="rc-stage" for="recsStage"><b>¿Todavía estoy a tiempo?</b> Mi obra está en:</label>
+  <select id="recsStage" data-keep class="eh-filter" aria-describedby="recsStageNote"></select>
+  <p class="rc-stage-note" id="recsStageNote">Ordena la lista por lo que hay que decidir primero. El orden de las etapas es supuesto: confirmalo con quien dirige la obra.</p>
   <div id="recsList"></div>
   <div class="eh-foot">
     Cada punto sale de un número calculado en su panel: el botón lo abre. Si cambiás algo ahí (paneles, aislación, puntos de acceso), la lista se recalcula.
@@ -738,6 +797,29 @@
 </svg>
 
 <div id="navBadge" hidden>Modo desplazamiento libre (Ctrl) · Arrastrá para moverte · Rueda para avanzar/retroceder</div>
+
+<!-- "Paredes" (33g-pared.js, 33i-pared-foto.js): one wall from the front with every trade's points and pipes, and its site photo -->
+<dialog id="paredDlg" aria-labelledby="wpTitle">
+  <div class="wp-head"><h3 id="wpTitle" tabindex="-1">🧱 Pared por pared</h3><button id="wpClose" class="eh-close" type="button" aria-label="Cerrar">×</button></div>
+  <div class="wp-bar">
+    <select id="wpRoom" class="eh-filter" aria-label="Ambiente"></select>
+    <div class="wp-sides" id="wpSides" role="group" aria-label="Qué pared"></div>
+  </div>
+  <div class="wp-chips" id="wpChips" role="group" aria-label="Qué mostrar"></div>
+  <div class="wp-stage" id="wpStage" tabindex="0" role="group" aria-label="Pared de frente: tocá un punto o movelo con las flechas para medir"></div>
+  <p class="wp-say" id="wpSay" role="status"></p>
+  <div id="wpPhoto"></div>
+  <input type="file" id="wpFile" accept="image/*" hidden>
+  <div class="eh-actions wp-act">
+    <button id="wpLeft" type="button">‹ Girar a la izquierda</button>
+    <button id="wpRight" type="button">Girar a la derecha ›</button>
+    <button id="wpGo" type="button">🏡 Verla en 3D</button>
+    <button id="wpPrint" type="button" class="primary">🖨️ Imprimir el ambiente</button>
+  </div>
+  <div id="wpTable"></div>
+  <p class="hud-note">Distancias desde la pared terminada y alturas desde el piso terminado: si todavía falta la placa o el piso, sumá su espesor. Círculo vacío o caño clarito: va por la otra cara de la pared. Línea de puntos: bajada del caño eléctrico, supuesta (derecho hasta el cielorraso). Es una propuesta: la confirma cada instalador en obra.</p>
+</dialog>
+<div id="paredPrint"></div>
 
 <dialog id="renderModal" aria-label="Galería de imágenes realistas">
   <div class="rm-box" id="rmBox">
@@ -765,6 +847,24 @@
 <div id="netBanner" role="status" hidden>Sin conexión a internet: las imágenes se cargan desde la web</div>
 
 <div id="fxNotice" role="status" hidden></div>
+<!-- Moving things by hand (29c-place.js): the handles and their bar -->
+<div id="placeLayer" hidden></div>
+<div id="placeGhost" class="place-h on" aria-hidden="true" hidden>+</div>
+<div id="placeBar" role="region" aria-label="Editar ubicaciones" hidden>
+  <div class="pb-top"><b id="placeTitle"></b><span id="placeMsg" role="status"></span><button id="placeDone" type="button" class="primary">Listo</button></div>
+  <div class="pb-row">
+    <button id="placeUndo" type="button">↩ Deshacer</button>
+    <button id="placeRedo" type="button">↪ Rehacer</button>
+    <button id="placeRemove" type="button" hidden>🗑 Quitar</button>
+    <button id="placeReset" type="button">Original</button>
+    <button id="placeSave" type="button" title="Guardar esta versión en este navegador">Guardar</button>
+    <select id="placeSaves" aria-label="Abrir una versión guardada"></select>
+    <button id="placeDrop" type="button" hidden>Borrar esta versión</button>
+    <button id="placeExport" type="button">Exportar</button>
+    <button id="placeImport" type="button">Importar</button>
+    <input id="placeFile" type="file" accept="application/json,.json" hidden>
+  </div>
+</div>
 <div id="casaNotice" role="status" hidden><span id="casaNoticeTxt"></span><button id="casaNoticeBtn" type="button" hidden></button></div>
 <div id="error" role="alert" hidden>
   <p>No se pudo iniciar el 3D (WebGL) en este navegador. Probá con Chrome, Edge o Firefox actualizados.</p>

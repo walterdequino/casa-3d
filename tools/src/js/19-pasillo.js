@@ -55,7 +55,7 @@
       const o1AcBodyMat = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.32, metalness: 0.42, envMapIntensity: 1.25 });
       const o1AcVentMat = new THREE.MeshStandardMaterial({ color: 0x111316, roughness: 0.58, metalness: 0.35 });
       buildSplitAC({
-        name: 'Aire Acondicionado Split Inverter Grafito 3500 fg (Oficina Daniela)', cat: 'Climatización · Oficina Daniela',
+        id: 'oficina1', name: 'Aire Acondicionado Split Inverter Grafito 3500 fg (Oficina Daniela)', cat: 'Climatización · Oficina Daniela',
         cx: 13.559, cz: 15.14, y0: 2.20, w: 0.88, h: 0.29, d: 0.21,
         wallFace: 'east', bodyMat: o1AcBodyMat, ventMat: o1AcVentMat, ledMat: hvacLedMat, tempText: '23°',
         notes: [
