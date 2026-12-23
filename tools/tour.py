@@ -4,6 +4,8 @@ Uso:
   python -I tools/tour.py                          horizontal (1920×1080, versión larga ~91 s) y vertical (1080×1920, ~40 s)
   python -I tools/tour.py --format feed            solo uno: horizontal | vertical | feed (4:5, 1080×1350, ~40 s) | both | all
   python -I tools/tour.py --fps 30 --page ../casa-3d-demo/demo.html --version short
+  python -I tools/tour.py --format vertical --version clima    cápsula de novedades: clima | wifi | seguridad | pared |
+                                                               preguntas | terminaciones | novedades (sale novedad-<v>-<f>.*)
   python -I tools/tour.py --solo-redes             no graba: rehace las copias (redes, web, portadas) desde los MP4 ya grabados
   python -I tools/tour.py --solo-redes --audio pista.mp3 --voz locucion.mp3     les agrega música y/o locución
   python -I tools/tour.py --promo                  no graba: captura las imágenes de STILLS (promo/plano.webp, electrica,
@@ -17,6 +19,8 @@ Salida en tools/out/video/ (o --out), siempre las tres versiones de cada formato
                               portada promo/tour-poster.webp, que es lo que muestra servicio.html
   tour-<formato>-portada-N.jpg  3 cuadros clave con su texto en pantalla, para usar de portada (horizontal 1280×720,
                               vertical 1080×1920, feed 1080×1350)
+Con --version clima|wifi|seguridad|pared|preguntas|terminaciones|novedades el prefijo pasa a novedad-<versión>-<formato>:
+nunca pisa tour-<formato>* ni toca promo/, y copia lo publicable a CASA3D_VIDEOS igual que el recorrido principal.
 Con la variable CASA3D_VIDEOS=<carpeta>, lo que se publica (cada -redes.mp4 y sus portadas) se copia además a esa carpeta
 (no con --out).
 --audio mezcla una pista de música (se repite si es más corta, con fundido de entrada y salida) y --voz una locución; con
@@ -38,6 +42,8 @@ OUT = os.path.join(TOOLS, "out", "video")
 PROMO = renders.PROMO                            # promo/ of the demo site (renders.SITE)
 VIDEOS = os.environ.get("CASA3D_VIDEOS")         # optional folder that also gets what is posted: -redes copies and covers
 SIZES = {"horizontal": (1920, 1080), "vertical": (1080, 1920), "feed": (1080, 1350)}
+NOVEDADES = ("clima", "wifi", "seguridad", "pared", "preguntas", "terminaciones", "novedades")
+VERSIONS = ("short", "long", *NOVEDADES)
 GPU = ("--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio")   # check.py pins SwiftShader for pixel-stable references
 # Copies re-encoded from the master: suffix -> format -> (size, CRF, max video bitrate kbit/s, audio kbit/s, size target MB)
 COPIES = {
@@ -69,9 +75,14 @@ def srt_time(t):
     return "%02d:%02d:%02d,%03d" % (ms // 3600000, ms // 60000 % 60, ms // 1000 % 60, ms % 1000)
 
 
+def stem(fmt, version):
+    """Output filename stem: tour-<fmt> for the main tour, novedad-<version>-<fmt> for feature videos."""
+    return ("novedad-%s-%s" % (version, fmt)) if version in NOVEDADES else ("tour-%s" % fmt)
+
+
 def record(url, fmt, fps, version, ffmpeg, exe):
     w, h = SIZES[fmt]
-    name = os.path.join(OUT, "tour-" + fmt)
+    name = os.path.join(OUT, stem(fmt, version))
     b = check.Browser(exe, w, h, flags=GPU, probe=None)
     try:
         b.call("Page.navigate", url="%s?q=high#tour=%s%s" % (url, fmt, ":" + version if version else ""))
@@ -108,11 +119,11 @@ def record(url, fmt, fps, version, ffmpeg, exe):
     return not errors
 
 
-def srt_spans(fmt):
-    """[(from s, to s)] of every caption in tour-<fmt>.srt."""
+def srt_spans(base):
+    """[(from s, to s)] of every caption in <base>.srt."""
     secs = lambda h, m, s_, ms: int(h) * 3600 + int(m) * 60 + int(s_) + int(ms) / 1000
     stamp = r"(\d+):(\d+):(\d+),(\d+)"
-    text = open(os.path.join(OUT, "tour-%s.srt" % fmt), encoding="utf-8").read()
+    text = open(os.path.join(OUT, "%s.srt" % base), encoding="utf-8").read()
     return [(secs(*m.groups()[:4]), secs(*m.groups()[4:])) for m in re.finditer(stamp + " --> " + stamp, text)]
 
 
@@ -137,13 +148,13 @@ def audio_args(music, voice, dur, kbps):
     return ins, ["-filter_complex", graph, "-map", "0:v", "-map", "[a]", "-c:a", "aac", "-b:a", "%dk" % kbps, "-t", "%.3f" % dur]
 
 
-def copy(ffmpeg, fmt, kind, music, voice):
-    """tour-<fmt>-<kind>.mp4 next to the master tour-<fmt>.mp4: smaller H.264, same frames, no re-render."""
+def copy(ffmpeg, fmt, kind, music, voice, base):
+    """<base>-<kind>.mp4 next to the master <base>.mp4: smaller H.264, same frames, no re-render."""
     (w, h), crf, kbps, akbps, target = COPIES[kind][fmt]
-    src, dst = (os.path.join(OUT, "tour-%s%s.mp4" % (fmt, s)) for s in ("", "-" + kind))
+    src, dst = (os.path.join(OUT, "%s%s.mp4" % (base, s)) for s in ("", "-" + kind))
     if not os.path.isfile(src):
         check.fail("no existe %s: grabalo primero (sin --solo-redes)" % src)
-    ins, out = audio_args(music, voice, srt_spans(fmt)[-1][1], akbps)
+    ins, out = audio_args(music, voice, srt_spans(base)[-1][1], akbps)
     run([ffmpeg, "-loglevel", "error", "-y", "-i", src, *ins, "-vf", "scale=%d:%d:flags=lanczos" % (w, h), "-r", "30",
          "-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", str(crf), "-maxrate", "%dk" % kbps,
          "-bufsize", "%dk" % (2 * kbps), "-pix_fmt", "yuv420p", "-movflags", "+faststart", *out, dst], dst)
@@ -157,27 +168,28 @@ def still(ffmpeg, src, t, dst, width=None):
          *(["-vf", "scale=%d:-2:flags=lanczos" % width] if width else []), dst], dst)
 
 
-def share(fmt):
+def share(fmt, base):
     """Copies what is posted (the -redes video and the covers of one format) from OUT to VIDEOS."""
     os.makedirs(VIDEOS, exist_ok=True)
-    for f in ["tour-%s-redes.mp4" % fmt] + ["tour-%s-portada-%d.jpg" % (fmt, n) for n in range(1, len(COVERS) + 1)]:
+    for f in ["%s-redes.mp4" % base] + ["%s-portada-%d.jpg" % (base, n) for n in range(1, len(COVERS) + 1)]:
         shutil.copyfile(os.path.join(OUT, f), os.path.join(VIDEOS, f))
-    print("%s: tour-%s-redes.mp4 y portadas copiados a %s" % (fmt, fmt, VIDEOS))
+    print("%s: %s-redes.mp4 y portadas copiados a %s" % (fmt, base, VIDEOS))
 
 
-def copies(ffmpeg, fmt, music, voice, promo):
+def copies(ffmpeg, fmt, music, voice, promo, version=None):
     """Everything derived from one master: social and web copies, cover frames and, for PAGE_FORMAT, the page's video."""
-    ok = [copy(ffmpeg, fmt, kind, music, voice) for kind in COPIES]
-    master, spans = os.path.join(OUT, "tour-%s.mp4" % fmt), srt_spans(fmt)
+    base, is_novedad = stem(fmt, version), version in NOVEDADES
+    ok = [copy(ffmpeg, fmt, kind, music, voice, base) for kind in COPIES]
+    master, spans = os.path.join(OUT, "%s.mp4" % base), srt_spans(base)
     for n, i in enumerate(COVERS, 1):
-        still(ffmpeg, master, sum(spans[i]) / 2, os.path.join(OUT, "tour-%s-portada-%d.jpg" % (fmt, n)), COVER_WIDTH.get(fmt))
-    print("%s: %d portadas tour-%s-portada-N.jpg" % (fmt, len(COVERS), fmt))
+        still(ffmpeg, master, sum(spans[i]) / 2, os.path.join(OUT, "%s-portada-%d.jpg" % (base, n)), COVER_WIDTH.get(fmt))
+    print("%s: %d portadas %s-portada-N.jpg" % (fmt, len(COVERS), base))
     if promo and VIDEOS:
-        share(fmt)
-    if promo and fmt == PAGE_FORMAT:
+        share(fmt, base)
+    if promo and not is_novedad and fmt == PAGE_FORMAT:
         from PIL import Image
-        shutil.copyfile(os.path.join(OUT, "tour-%s-web.mp4" % fmt), os.path.join(PROMO, "tour.mp4"))
-        poster = os.path.join(OUT, "tour-%s-poster.jpg" % fmt)
+        shutil.copyfile(os.path.join(OUT, "%s-web.mp4" % base), os.path.join(PROMO, "tour.mp4"))
+        poster = os.path.join(OUT, "%s-poster.jpg" % base)
         still(ffmpeg, master, sum(spans[COVERS[0]]) / 2, poster, COPIES["web"][fmt][0][0])
         Image.open(poster).save(os.path.join(PROMO, "tour-poster.webp"), "WEBP", quality=STILL_QUALITY, method=6)   # about half the JPG
         print("%s: promo/tour.mp4 y promo/tour-poster.webp actualizados (servicio.html)" % fmt)
@@ -215,7 +227,7 @@ def main():
     ap.add_argument("--format", choices=[*SIZES, "both", "all"], default="both", help="both: horizontal y vertical; all: los tres")
     ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--page", default=os.path.join(renders.SITE, "demo.html"), help="visor compilado (por defecto el demo.html del sitio)")
-    ap.add_argument("--version", choices=["short", "long"], help="por defecto: larga en horizontal, corta en vertical")
+    ap.add_argument("--version", choices=VERSIONS, help="por defecto: larga en horizontal, corta en vertical; las demás salen como novedad-<v>-<f>.*")
     only = ap.add_mutually_exclusive_group()
     only.add_argument("--solo-redes", action="store_true", help="no graba: rehace redes, web y portadas desde los MP4 existentes")
     ap.add_argument("--audio", help="pista de música para las copias redes y web (mp3, wav, m4a...)")
@@ -231,7 +243,7 @@ def main():
             check.fail("no existe " + f)
     ffmpeg = None if a.promo else find_ffmpeg()
     if a.solo_redes:
-        return 0 if all([copies(ffmpeg, f, a.audio, a.voz, promo) for f in formats]) else 1
+        return 0 if all([copies(ffmpeg, f, a.audio, a.voz, promo, a.version) for f in formats]) else 1
     page = os.path.abspath(a.page)
     if not os.path.isfile(page):
         check.fail("no existe %s (generalo con python -I tools/demo.py)" % page)
@@ -240,7 +252,7 @@ def main():
     url = check.serve({"/__tour.html": page}) + "/__tour.html"
     if a.promo:
         return 0 if stills(url, exe, PROMO if promo else OUT) else 1
-    ok = [r for f in formats for r in (record(url, f, a.fps, a.version, ffmpeg, exe), copies(ffmpeg, f, a.audio, a.voz, promo))]
+    ok = [r for f in formats for r in (record(url, f, a.fps, a.version, ffmpeg, exe), copies(ffmpeg, f, a.audio, a.voz, promo, a.version))]
     return 0 if all(ok) else 1
 
 

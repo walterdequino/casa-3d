@@ -188,7 +188,11 @@ class Browser:
     def close(self):
         self.proc.kill()
         self.proc.wait()
-        shutil.rmtree(self.prof, ignore_errors=True)
+        for _ in range(25):                       # its helper processes let go of their files a moment later
+            shutil.rmtree(self.prof, ignore_errors=True)
+            if not os.path.isdir(self.prof):
+                break
+            time.sleep(0.2)
 
 
 def find_browser():

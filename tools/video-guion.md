@@ -185,3 +185,148 @@ Todo es una estimación orientativa: no es un proyecto ni un cálculo certificad
 Probá la demo.
 
 #ConstruccionArgentina #SteelFrameArgentina #ConstruccionEnSeco #PlanosDeCasas #Visor3D #CasaPropia
+
+## 7. Cápsulas de novedades (`--version`)
+
+Videos cortos enfocados en las funciones interactivas. Se graban con `python -I tools/tour.py --format <formato> --version <nombre>` y salen como `novedad-<versión>-<formato>.mp4` (sin pisar `tour-*` ni `promo/`). Ningún texto lleva cifras propias de la casa, marcas ni datos de contacto; en las capas técnicas aparece el aviso chico orientativo.
+
+### 7.1 `clima` (20 s · `vertical` 9:16 y `feed` 4:5)
+
+| Tramo | Toma | Texto |
+|---|---|---|
+| 0–4,5 s | Mapa térmico en verano: puntero toma el split del estar en la pared Sur | Mové el aire a otra pared |
+| 4,5–9,5 s | Arrastre del split a la pared Oeste: cambia el chorro 3D y el mapa térmico | El flujo y el mapa cambian |
+| 9,5–16,5 s | Dormitorio: arrastre del split de pared Oeste a pared Sur | Probalo en cada ambiente |
+| 16,5–20 s | Placa final | Tu casa, antes de construirla · Probá la demo |
+
+Locución:
+- 0–4,5 s: Antes de picar la pared, probá dónde conviene colgar cada aire acondicionado.
+- 4,5–9,5 s: Lo arrastrás a otro muro y ves al instante cómo cambian el flujo de aire y el mapa térmico.
+- 9,5–16,5 s: Podés probarlo en cada ambiente antes de definir cañerías y desagües con tu instalador.
+- 16,5–20 s: Tu casa, antes de construirla. Probá la demo.
+
+Texto para publicar:
+¿Dudás en qué pared poner el aire acondicionado? En el visor 3D arrastrás el split a otro muro y ves en vivo cómo cambia el flujo de aire y el mapa térmico estimado. Orientativo, para decidir mejor con tu instalador antes de hacer la preinstalación. Probá la demo.
+
+### 7.2 `wifi` (22 s · `vertical` 9:16 y `feed` 4:5)
+
+| Tramo | Toma | Texto |
+|---|---|---|
+| 0–5,5 s | Plano de red en 5 GHz: puntero toma un punto de acceso del techo | Mové cada punto de acceso Wi-Fi |
+| 5,5–11 s | Arrastre del AP del comedor al estar y al quincho: se recalcula la cobertura | Mirá cómo cambia la cobertura |
+| 11–14,3 s | Vista general en 5 GHz (etiqueta 5 GHz) | Mapa estimado en 5 GHz |
+| 14,3–18,5 s | Cambio a 2,4 GHz (etiqueta 2,4 GHz): la señal llega más lejos | Y comparalo en 2,4 GHz |
+| 18,5–22 s | Placa final | Tu casa, antes de construirla · Probá la demo |
+
+Locución:
+- 0–5,5 s: ¿Dónde conviene dejar el cableado de los puntos de acceso Wi-Fi?
+- 5,5–11 s: Los movés sobre el plano y ves al instante cómo cambia la cobertura en toda la casa.
+- 11–14,3 s: Podés revisar el mapa estimado en 5 GHz, donde buscás más velocidad.
+- 14,3–18,5 s: Y compararlo en 2,4 GHz, que atraviesa mejor los muros y llega más lejos.
+- 18,5–22 s: Estimación orientativa para planificar el cableado antes de cerrar techos. Probá la demo.
+
+Texto para publicar:
+Antes de pasar los cables de red, probá dónde rinde mejor cada punto de acceso Wi-Fi. En el visor 3D movés los equipos por la casa y comparás la cobertura estimada en 5 GHz y 2,4 GHz. Todo orientativo, para planificar mejor antes de la obra. Probá la demo.
+
+### 7.3 `seguridad` (25 s · `vertical` 9:16 y `feed` 4:5)
+
+| Tramo | Toma | Texto |
+|---|---|---|
+| 0–4 s | Capa de seguridad: clic en fachada Sur para agregar una cámara exterior | Agregá cámaras donde necesites |
+| 4–8,5 s | Arrastre del giro de la cámara: su cono de visión barre el frente | Giralas y mirá qué cubren |
+| 8,5–15 s | Quitar cámara del porche (aparece tramo ciego) y mover cámara lateral | Quitá o mové cada cámara |
+| 15–21,5 s | Dormitorio: agregar sensor de movimiento interior y girar su sector | Sumá y girá sensores interiores |
+| 21,5–25 s | Placa final | Tu casa, antes de construirla · Probá la demo |
+
+Locución:
+- 0–4 s: En el plano de seguridad podés agregar cámaras en cualquier muro exterior.
+- 4–8,5 s: Las girás y ves en vivo qué cubren y qué zonas quedan ciegas.
+- 8,5–15 s: También podés quitar o correr una cámara y ver al momento cómo cambia el perímetro.
+- 15–21,5 s: Y sumar o girar sensores interiores para armar tu esquema antes de cablear.
+- 21,5–25 s: Propuesta orientativa para revisar con tu instalador. Probá la demo.
+
+Texto para publicar:
+Armá y probá el esquema de cámaras y sensores sobre el plano 3D de tu casa. Podés agregar, quitar, mover y girar cada equipo y ver qué cubre antes de pasar un solo cable. Orientativo, no reemplaza a un instalador habilitado. Probá la demo.
+
+### 7.4 `pared` (22 s · `vertical` 9:16 y `horizontal` 16:9)
+
+| Tramo | Toma | Texto |
+|---|---|---|
+| 0–6,5 s | 1ª Persona en cocina + lámina «Pared por pared» con cajas y caños | Cada pared vista de frente |
+| 6,5–12,5 s | 1ª Persona en lavadero + lámina de su pared húmeda | Cajas, caños y bajadas juntos |
+| 12,5–18,5 s | 1ª Persona en baño principal + lámina de pared del vanitory | Antes de cerrar la pared |
+| 18,5–22 s | Placa final | Tu casa, antes de construirla · Probá la demo |
+
+Locución:
+- 0–6,5 s: Con «Pared por pared» ves cada muro de frente antes de cerrarlo.
+- 6,5–12,5 s: Junta en una sola lámina las cajas eléctricas, los caños de agua, la red y la seguridad.
+- 12,5–18,5 s: Sirve para coordinar gremios en obra y revisar cada pared antes de cerrarla.
+- 18,5–22 s: Propuesta orientativa que confirma cada instalador. Probá la demo.
+
+Texto para publicar:
+Antes de cerrar las paredes, mirá todo lo que va en cada muro. «Pared por pared» muestra de frente las cajas eléctricas, los caños de agua, la red y la seguridad en una sola vista. Propuesta orientativa para coordinar con tus instaladores. Probá la demo.
+
+### 7.5 `preguntas` (25 s · `vertical` 9:16 y `feed` 4:5)
+
+| Tramo | Toma | Texto |
+|---|---|---|
+| 0–7,5 s | Plano Wi-Fi + tarjeta escribiendo «¿Llega bien el Wi-Fi a todos lados?» y respuesta | Preguntale directo a tu casa |
+| 7,5–14,5 s | Mapa térmico verano + tarjeta «¿Cuál es el ambiente más caluroso en verano?» y respuesta | Responde con tu modelo 3D |
+| 14,5–21,5 s | Vista en planta con barrido de puertas + tarjeta «¿Abren bien todas las puertas?» y respuesta | Sin perderte entre tantos planos |
+| 21,5–25 s | Placa final | Tu casa, antes de construirla · Probá la demo |
+
+Locución:
+- 0–7,5 s: ¿No sabés qué plano abrir? Preguntale directo a la casa.
+- 7,5–14,5 s: Cada respuesta sale de tu modelo 3D y te lleva derecho al panel que lo explica.
+- 14,5–21,5 s: Wi-Fi, clima, barrido de puertas y más, en lenguaje claro y sin perderte entre planos.
+- 21,5–25 s: Todo orientativo, para decidir mejor antes de construir. Probá la demo.
+
+Texto para publicar:
+¿Llega bien el Wi-Fi? ¿Qué ambiente junta más calor? ¿Abren bien todas las puertas? Con «Preguntale a la casa» elegís una pregunta cotidiana y el visor te responde con los datos orientativos de tu modelo 3D y te lleva directo a la vista correspondiente. Probá la demo.
+
+### 7.6 `terminaciones` (20 s · `vertical` 9:16 y `feed` 4:5)
+
+| Tramo | Toma | Texto |
+|---|---|---|
+| 0–3,2 s | Cocina en 1ª Persona con terminaciones originales (nogal, mármol claro y piso gris) | Compará terminaciones en vivo |
+| 3,2–6,4 s | Cambio a frentes de fresno claro, mesada travertino y piso arena | Frentes de fresno y travertino |
+| 6,4–9,5 s | Cambio a frentes en laca gris topo mate, mesada clara y piso grafito | Laca mate y piso grafito |
+| 9,5–16,5 s | Estar en 1ª Persona: cambio del muro de TV y pisos gris, arena y grafito | Muro de TV y pisos |
+| 16,5–20 s | Placa final | Tu casa, antes de construirla · Probá la demo |
+
+Locución:
+- 0–3,2 s: Antes de comprar revestimientos o muebles, compará terminaciones en vivo dentro del 3D.
+- 3,2–6,4 s: Probá frentes de cocina en nogal, fresno claro y mesada travertino.
+- 6,4–9,5 s: O pasá a laca mate con piso grafito en un toque.
+- 9,5–16,5 s: También podés cambiar el muro de TV y el tono del porcelanato en todo el ambiente.
+- 16,5–20 s: Tonos orientativos para decidir con más seguridad. Probá la demo.
+
+Texto para publicar:
+¿Nogal, fresno o laca mate? ¿Piso gris, arena o grafito? En el visor 3D cambiás las terminaciones de cocina, muro de TV y pisos en vivo para comparar cómo queda todo el ambiente antes de elegir materiales. Tonos orientativos. Probá la demo.
+
+### 7.7 `novedades` (50 s · `horizontal` 16:9)
+
+| Tramo | Toma | Texto |
+|---|---|---|
+| 0–3,5 s | Cocina en 1ª Persona con terminaciones originales | Probá cambios en tu casa |
+| 3,5–7,5 s | Cambio en vivo de frentes, mesada y piso | Compará frentes, mesada y piso |
+| 7,5–15,5 s | Mapa térmico: arrastre del aire acondicionado a otra pared | Arrastrá los aires a otra pared |
+| 15,5–22,5 s | Plano de red: arrastre del punto de acceso Wi-Fi | Mové los puntos de acceso Wi-Fi |
+| 22,5–26,5 s | Cambio de banda entre 5 GHz y 2,4 GHz | Mapa en 5 GHz y 2,4 GHz |
+| 26,5–33,5 s | Seguridad: agregar cámara exterior y girar su ángulo | Agregá y girá cada cámara |
+| 33,5–39,5 s | Cocina en 1ª Persona + lámina «Pared por pared» | Cada pared de frente, con caños |
+| 39,5–46 s | Vista en planta con barrido de puertas + «Preguntale a la casa» escribiendo pregunta y respuesta | Preguntale directo a tu casa |
+| 46–50 s | Placa final | Tu casa, antes de construirla · Probá la demo |
+
+Locución:
+- 0–7,5 s: Ahora podés probar cambios en vivo sobre tu casa en 3D: compará frentes de cocina, mesadas y pisos antes de comprar.
+- 7,5–15,5 s: Arrastrá cada aire acondicionado a otra pared y mirá cómo cambian el flujo de aire y el mapa térmico.
+- 15,5–22,5 s: Mové los puntos de acceso Wi-Fi para ver dónde conviene pasar el cableado.
+- 22,5–26,5 s: Y compará la cobertura estimada en 5 GHz y 2,4 GHz.
+- 26,5–33,5 s: En seguridad, agregá, quitá y girá cámaras y sensores para ver qué cubre cada uno.
+- 33,5–39,5 s: Revisá cada pared de frente con sus cajas y caños juntos en «Pared por pared».
+- 39,5–46 s: Y resolvé dudas rápidas en «Preguntale a la casa», todo orientativo para decidir mejor con tus profesionales.
+- 46–50 s: Tu casa, antes de construirla. Probá la demo.
+
+Texto para publicar:
+Tu casa en 3D ahora es todavía más interactiva. Compará terminaciones en vivo, arrastrá aires acondicionados a otra pared, mové puntos de acceso Wi-Fi en 5 y 2,4 GHz, agregá y girá cámaras y sensores, mirá cada pared de frente con sus caños y cajas, y consultá dudas rápidas en «Preguntale a la casa». Todo orientativo, para decidir mejor con tus profesionales antes de empezar la obra. Probá la demo.

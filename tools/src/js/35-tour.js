@@ -66,6 +66,78 @@
           [86.5, 90.5, 'Tu casa, antes de construirla'],
         ],
       },
+      clima: {                                     // 20 s: drag AC splits to another wall and watch airflow + thermal map react
+        shots: [[0, 9.5, 'acDrag'], [9.5, 16.5, 'acRoom'], [16.5, 20, 'end']],
+        captions: [
+          [0, 4.5, 'Mové el aire a otra pared'],
+          [4.5, 9.5, 'El flujo y el mapa cambian'],
+          [9.5, 16.5, 'Probalo en cada ambiente'],
+          [16.5, 20, 'Tu casa, antes de construirla'],
+        ],
+      },
+      wifi: {                                      // 22 s: move Wi-Fi access points and compare 5 GHz vs 2.4 GHz
+        shots: [[0, 11, 'wifiDrag'], [11, 18.5, 'wifiBand'], [18.5, 22, 'end']],
+        captions: [
+          [0, 5.5, 'Mové cada punto de acceso Wi-Fi'],
+          [5.5, 11, 'Mirá cómo cambia la cobertura'],
+          [11, 14.3, 'Mapa estimado en 5 GHz'],
+          [14.3, 18.5, 'Y comparalo en 2,4 GHz'],
+          [18.5, 22, 'Tu casa, antes de construirla'],
+        ],
+      },
+      seguridad: {                                 // 25 s: add, turn, move and remove cameras and motion sensors
+        shots: [[0, 8.5, 'segAddTurn'], [8.5, 15, 'segRemove'], [15, 21.5, 'segSensor'], [21.5, 25, 'end']],
+        captions: [
+          [0, 4, 'Agregá cámaras donde necesites'],
+          [4, 8.5, 'Giralas y mirá qué cubren'],
+          [8.5, 15, 'Quitá o mové cada cámara'],
+          [15, 21.5, 'Sumá y girá sensores interiores'],
+          [21.5, 25, 'Tu casa, antes de construirla'],
+        ],
+      },
+      pared: {                                     // 22 s: «Pared por pared» across kitchen, laundry and main bathroom
+        shots: [[0, 6.5, 'wallCocina'], [6.5, 12.5, 'wallLavadero'], [12.5, 18.5, 'wallBano'], [18.5, 22, 'end']],
+        captions: [
+          [0, 6.5, 'Cada pared vista de frente'],
+          [6.5, 12.5, 'Cajas, caños y bajadas juntos'],
+          [12.5, 18.5, 'Antes de cerrar la pared'],
+          [18.5, 22, 'Tu casa, antes de construirla'],
+        ],
+      },
+      preguntas: {                                 // 25 s: «Preguntale a la casa» with live typing and real computed answers
+        shots: [[0, 7.5, 'askWifi'], [7.5, 14.5, 'askHeat'], [14.5, 21.5, 'askDoors'], [21.5, 25, 'end']],
+        captions: [
+          [0, 7.5, 'Preguntale directo a tu casa'],
+          [7.5, 14.5, 'Responde con tu modelo 3D'],
+          [14.5, 21.5, 'Sin perderte entre tantos planos'],
+          [21.5, 25, 'Tu casa, antes de construirla'],
+        ],
+      },
+      terminaciones: {                             // 20 s: live comparison of kitchen fronts, worktop, TV wall and floor
+        shots: [[0, 9.5, 'finKitchen'], [9.5, 16.5, 'finLiving'], [16.5, 20, 'end']],
+        captions: [
+          [0, 3.2, 'Compará terminaciones en vivo'],
+          [3.2, 6.4, 'Frentes de fresno y travertino'],
+          [6.4, 9.5, 'Laca mate y piso grafito'],
+          [9.5, 16.5, 'Muro de TV y pisos'],
+          [16.5, 20, 'Tu casa, antes de construirla'],
+        ],
+      },
+      novedades: {                                 // 50 s: all six interactive features in one horizontal showcase
+        shots: [[0, 7.5, 'finKitchen'], [7.5, 15.5, 'acDrag'], [15.5, 22.5, 'wifiDrag'], [22.5, 26.5, 'wifiBand'],
+                [26.5, 33.5, 'segAddTurn'], [33.5, 39.5, 'wallCocina'], [39.5, 46, 'askDoors'], [46, 50, 'end']],
+        captions: [
+          [0, 3.5, 'Probá cambios en tu casa'],
+          [3.5, 7.5, 'Compará frentes, mesada y piso'],
+          [7.5, 15.5, 'Arrastrá los aires a otra pared'],
+          [15.5, 22.5, 'Mové los puntos de acceso Wi-Fi'],
+          [22.5, 26.5, 'Mapa en 5 GHz y 2,4 GHz'],
+          [26.5, 33.5, 'Agregá y girá cada cámara'],
+          [33.5, 39.5, 'Cada pared de frente, con caños'],
+          [39.5, 46, 'Preguntale directo a tu casa'],
+          [46, 50, 'Tu casa, antes de construirla'],
+        ],
+      },
     };
     const V = TOUR[m[2] || (m[1] === 'vertical' || m[1] === 'feed' ? 'short' : 'long')];
     const duration = V.shots[V.shots.length - 1][1];
@@ -76,10 +148,97 @@
     const before = live && { view: viewState(), fov: camera.fov, near: camera.near, badges: $('hvacShowBadges').checked, save,
       menu: $('panel').classList.contains('collapsed') };   // phones: opening Seguridad folds the menu (33h)
 
+    // ---- Interactive helpers for act(u): pure functions of u so seek(t) always gives the same frame -----------------
+    const clamp01 = v => Math.min(1, Math.max(0, v));
+    const ease = u => 0.5 - 0.5 * Math.cos(Math.PI * u);
+    const lerpKeys = (keys, u) => {                // piecewise linear [[u, value], ...]
+      let i = 0;
+      while (i < keys.length - 2 && u > keys[i + 1][0]) i++;
+      const [u0, a] = keys[i], [u1, b] = keys[i + 1];
+      return a + (b - a) * clamp01((u - u0) / (u1 - u0));
+    };
+    const pathAt = (pts, u) => {
+      const f = clamp01(u) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), t = f - i;
+      return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t];
+    };
+    const r3 = v => Math.round(v * 1000) / 1000;
+    const INT_KEYS = new Set(ROOM_BOUNDS.filter(r => r.sec === 'Interior').map(r => r.key));
+    const YAW_FACE = { north: 0, east: 90, south: 180, west: 270 };
+    const FIN_IDS = ['finFrente', 'finMesada', 'finTv', 'finPiso'];
+    const setFinish = (id, val) => {
+      const el = $(id);
+      if (!el || el.value === val) return;
+      el.value = val;
+      el.dispatchEvent(new Event('change'));
+    };
+    const setBand = b => {
+      const btn = $('redBand').querySelector(`[data-band="${b}"]`);
+      if (btn && btn.getAttribute('aria-pressed') !== 'true') btn.click();
+    };
+    const setSweeps = on => {
+      const b = $('doorSweeps');
+      if (b && b.checked !== !!on) { b.checked = !!on; b.dispatchEvent(new Event('change')); }
+    };
+    const lastLayout = {};
+    const setLayout = (key, val) => {              // save only when the snapped arrangement actually changes
+      const sig = JSON.stringify(val);
+      if (lastLayout[key] === sig) return;
+      lastLayout[key] = sig;
+      layout.set(key, val);
+    };
+    function resetProject() {
+      for (const k of ['ac', 'net', 'seg']) {
+        lastLayout[k] = 'null';
+        if (layout.get(k) !== null) layout.set(k, null);
+      }
+      setBand('5');
+      setSweeps(false);
+      for (const id of FIN_IDS) setFinish(id, $(id).options[0].value);
+    }
+    // Drag specs matching 32-hvac.js, 33d-red.js and 33h-seguridad.js
+    const AC_ESTAR = { mount: 'wall', y: 2.34, size: [1.08, 0.32, 0.23], allow: s => s.room === 'estar' };
+    const AC_DORM = { mount: 'wall', y: 2.33, size: [0.92, 0.30, 0.21], allow: s => s.room === 'dormitorio' };
+    const AC_ESTAR_PATH = [[10.58, 28.86], [9.10, 28.86], [8.48, 28.20], [8.48, 27.45]];
+    const AC_DORM_PATH = [[12.42, 11.06], [12.42, 11.80], [14.20, 12.44], [15.20, 12.44]];
+    const AP_CEIL = { mount: 'ceil', y: H - 0.03, size: [0.22, 0.045, 0.22], allow: q => q.room !== 'deck' };
+    const AP1_DEF = { n: 1, x: 14.40, z: 14.95, face: 'ceil', on: true };
+    const AP2_PATH = [[12.90, 24.00], [10.00, 27.30], [15.60, 23.40]];
+    const CAM_SOUTH = { mount: 'wall', y: 2.40, size: [0.10, 0.10, 0.30], allow: s => !INT_KEYS.has(s.room) && s.face === 'south' };
+    const CAM_WEST = { mount: 'wall', y: 2.40, size: [0.10, 0.10, 0.30], allow: s => !INT_KEYS.has(s.room) && s.face === 'west' };
+    const CAM_SO_PATH = [[8.314, 28.70], [8.314, 26.85]];
+    const PIR_DORM = { mount: 'wall', y: 2.30, size: [0.08, 0.12, 0.10], allow: s => s.room === 'dormitorio' };
+    const ceilOn = (pts, p, steps = 10) => {       // quantized steps keep redPlan's field cache warm and stay pure on walls
+      const k = Math.round(clamp01(p) * steps);
+      for (let i = k; i >= 0; i--) {
+        const [x, z] = pathAt(pts, i / steps), s = placeTool.nearest(AP_CEIL, x, z);
+        if (s) return s;
+      }
+      return null;
+    };
+    const turnPt = (s, yaw) => {
+      const a = yaw * Math.PI / 180;
+      return [s.x + Math.sin(a) * 1.5, s.y, s.z - Math.cos(a) * 1.5];
+    };
+    const dragAc = (id, spec, pts) => u => {
+      if (u < 0.14) {
+        const t = ease(u / 0.14), [x, z] = pts[0];
+        setHand([x + (1 - t) * 1.4, spec.y, z - (1 - t) * 0.8], false);
+        setLayout('ac', null);
+      } else if (u < 0.22) {
+        setHand([pts[0][0], spec.y, pts[0][1]], true);
+        setLayout('ac', null);
+      } else {
+        const p = ease(clamp01((u - 0.22) / 0.54)), [px, pz] = pathAt(pts, p), s = placeTool.nearest(spec, px, pz, 2.5);
+        setHand(u < 0.82 ? [px, spec.y, pz] : null, u < 0.76);
+        if (s) setLayout('ac', { [id]: { x: r3(s.x), z: r3(s.z), face: s.face } });
+      }
+    };
+
     // ---- Shots: plan coordinates (x east, z south, y up from the floor) as in ROOM_PRESETS -------------------------
     // cam: [[eye, look], ...] keyframes spread evenly over the shot; v: the same for a portrait frame (else the
     // landscape path is widened automatically). real false = Plano mode; hud: overlay shown; sun / fov: [[u, value], ...];
-    // fp: eye-level lens; badges: AC °C badges shown until that u; card: the solar chart, the recommendations or a wall sheet over the shot.
+    // fp: eye-level lens; badges: AC °C badges shown until that u; card: the solar chart, the recommendations, a wall sheet
+    // or an ask card over the shot; act(u): pure per-frame interaction; fin: preloads finish PBR textures before ready.
     const eye = (x, z, h = 1.65) => [x, groundAt(x, z) + h, z];
     const arc = (c, r, h, a0, a1, n = 5) => Array.from({ length: n }, (_, i) => {    // a = 0 looks from the street (south)
       const a = (a0 + (a1 - a0) * i / (n - 1)) * Math.PI / 180;
@@ -111,6 +270,135 @@
       wall: { hour: 14.5, fp: true, card: 'wall', cam: [[[12.0, 1.58, 24.6], [11.0, 1.3, 20.6]], [[11.4, 1.54, 23.6], [10.8, 1.25, 20.6]]] },      // the kitchen wall the sheet shows
       solar: { hud: 'solar', season: 'summer', hour: 13, card: 'solar', cam: [[[23.5, 12, -0.5], [14.5, 3.4, 12.5]], [[19.5, 14.5, 2.5], [14.5, 3.4, 12.5]]],
               v: [[[14.6, 15, -4], [14.4, 7, 13]], [[14.5, 17, -1.5], [14.4, 7.5, 13]]] },
+      // ---- Feature shots for the 7 new videos ----
+      acDrag: { hud: 'hvac', hvac: 'cool', season: 'summer', hour: 15.5, badges: 0,   // NE looking SW into the front face of both South and West walls
+        cam: [[[13.2, 6.8, 21.0], [9.8, 1.3, 28.1]], [[12.6, 6.5, 21.6], [9.5, 1.3, 28.0]]],
+        v: [[[13.4, 7.6, 20.2], [9.8, 1.2, 28.1]], [[12.8, 7.2, 20.8], [9.5, 1.2, 28.0]]],
+        act: dragAc('estar', AC_ESTAR, AC_ESTAR_PATH) },
+      acRoom: { hud: 'hvac', hvac: 'cool', season: 'summer', hour: 15.5, badges: 0,   // NE looking SW over the bedroom into West and South walls
+        cam: [[[17.4, 6.8, 6.0], [13.8, 1.3, 11.7]], [[16.8, 6.5, 6.4], [14.0, 1.3, 11.8]]],
+        v: [[[17.8, 7.6, 5.2], [13.8, 1.2, 11.7]], [[17.2, 7.2, 5.8], [14.0, 1.2, 11.8]]],
+        act: dragAc('dormitorio', AC_DORM, AC_DORM_PATH) },
+      wifiDrag: { hud: 'red',                                                          // horizontal matches 'red' (same z on eye & look); portrait zoomed on social/quincho
+        cam: [[[13.65, 19.5, 22.8], [13.3, 0, 22.8]], [[13.65, 17.5, 22.8], [13.3, 0, 22.8]]],
+        v: [[[13.0, 19.5, 27.2], [13.0, 0, 26.8]], [[13.0, 17.5, 27.2], [13.0, 0, 26.8]]],
+        act(u) {
+          setBand('5');
+          if (u < 0.14) {
+            const t = ease(u / 0.14), [x, z] = AP2_PATH[0];
+            setHand([x + (1 - t) * 1.6, AP_CEIL.y, z + (1 - t) * 1.0], false);
+            setLayout('net', null);
+          } else if (u < 0.22) {
+            setHand([AP2_PATH[0][0], AP_CEIL.y, AP2_PATH[0][1]], true);
+            setLayout('net', null);
+          } else {
+            const p = ease(clamp01((u - 0.22) / 0.58)), [px, pz] = pathAt(AP2_PATH, p), s = ceilOn(AP2_PATH, p);
+            setHand(u < 0.86 ? [px, AP_CEIL.y, pz] : null, u < 0.80);
+            if (s) setLayout('net', { router: false, aps: [AP1_DEF, { n: 2, x: r3(s.x), z: r3(s.z), face: 'ceil', on: true }] });
+          }
+        } },
+      wifiBand: { hud: 'red',
+        cam: [[[14.3, 21.5, 19.2], [14.0, 0, 19.2]], [[14.3, 19.5, 19.2], [14.0, 0, 19.2]]],
+        v: [[[14.0, 24.5, 23.6], [14.0, 0, 23.2]], [[14.0, 23.0, 23.6], [14.0, 0, 23.2]]],
+        act(u) {
+          const b = u < 0.44 ? '5' : '2.4';
+          setBand(b);
+          setTag(b === '5' ? '5 GHz' : '2,4 GHz');
+          setHand(null);
+        } },
+      segAddTurn: { hud: 'seg', season: 'summer', hour: 11,
+        cam: [[[4.5, 14.5, 36.5], [11.2, 0.5, 28.5]], [[3.0, 13.5, 35.0], [11.2, 0.5, 28.5]]],
+        v: [[[11.2, 18.5, 34.5], [11.2, 0, 31.5]], [[11.2, 17.0, 34.0], [11.2, 0, 31.5]]],
+        act(u) {
+          const s = placeTool.nearest(CAM_SOUTH, 10.60, 29.01, 2.5);
+          if (!s) return;
+          const baseYaw = YAW_FACE[s.face];
+          if (u < 0.22) {
+            const t = ease(clamp01(u / 0.16));
+            setHand([s.x - (1 - t) * 2.0, s.y, s.z + (1 - t) * 2.0], u > 0.16);
+            setLayout('seg', null);
+          } else if (u < 0.34) {
+            setHand([s.x, s.y, s.z], false);
+            setLayout('seg', { dev: { cam_9: { x: r3(s.x), z: r3(s.z), face: s.face, yaw: baseYaw } } });
+          } else {
+            const p = ease(clamp01((u - 0.34) / 0.52)), raw = baseYaw + lerpKeys([[0, 0], [0.45, 55], [1, -55]], p);
+            const yaw = (Math.round(raw / 5) * 5 + 360) % 360;
+            setHand(u < 0.90 ? turnPt(s, raw) : null, u < 0.86);
+            setLayout('seg', { dev: { cam_9: { x: r3(s.x), z: r3(s.z), face: s.face, yaw } } });
+          }
+        } },
+      segRemove: { hud: 'seg', season: 'summer', hour: 11,
+        cam: [[[3.5, 14.5, 35.5], [10.8, 0.5, 28.0]], [[4.8, 13.5, 34.5], [10.8, 0.5, 27.8]]],
+        v: [[[11.0, 18.0, 32.0], [11.0, 0, 29.5]], [[11.0, 16.8, 31.6], [11.0, 0, 29.5]]],
+        act(u) {
+          const porch = [12.24, 2.40, 29.30];
+          if (u < 0.25) {
+            const t = ease(clamp01(u / 0.18));
+            setHand([porch[0] + (1 - t) * 1.8, porch[1], porch[2] + (1 - t) * 1.5], u > 0.18);
+            setLayout('seg', null);
+          } else if (u < 0.52) {
+            const t = ease(clamp01((u - 0.34) / 0.18));
+            setHand([porch[0] + (CAM_SO_PATH[0][0] - porch[0]) * t, 2.40, porch[2] + (CAM_SO_PATH[0][1] - porch[2]) * t], false);
+            setLayout('seg', { dev: { cam_porche: null } });
+          } else {
+            const p = ease(clamp01((u - 0.52) / 0.36)), [px, pz] = pathAt(CAM_SO_PATH, p), s = placeTool.nearest(CAM_WEST, px, pz, 2.5);
+            setHand(u < 0.92 ? [px, 2.40, pz] : null, u < 0.88);
+            setLayout('seg', { dev: { cam_porche: null, ...(s ? { cam_so: { x: r3(s.x), z: r3(s.z), face: s.face, yaw: 310 } } : {}) } });
+          }
+        } },
+      segSensor: { hud: 'seg', season: 'summer', hour: 11,
+        cam: [[[10.8, 12.0, 17.5], [14.6, 0.5, 11.2]], [[11.6, 11.2, 16.8], [14.6, 0.5, 11.2]]],
+        v: [[[14.6, 14.5, 15.0], [14.6, 0, 12.6]], [[14.6, 13.5, 14.6], [14.6, 0, 12.6]]],
+        act(u) {
+          const s = placeTool.nearest(PIR_DORM, 14.80, 12.44, 2.5);
+          if (!s) return;
+          const baseYaw = YAW_FACE[s.face];
+          if (u < 0.22) {
+            const t = ease(clamp01(u / 0.16));
+            setHand([s.x - (1 - t) * 1.6, s.y, s.z - (1 - t) * 1.6], u > 0.16);
+            setLayout('seg', null);
+          } else if (u < 0.35) {
+            setHand([s.x, s.y, s.z], false);
+            setLayout('seg', { dev: { pir_3: { x: r3(s.x), z: r3(s.z), face: s.face, yaw: (baseYaw - 30 + 360) % 360 } } });
+          } else {
+            const p = ease(clamp01((u - 0.35) / 0.50)), raw = baseYaw + lerpKeys([[0, -30], [1, 35]], p);
+            const yaw = (Math.round(raw / 5) * 5 + 360) % 360;
+            setHand(u < 0.89 ? turnPt(s, raw) : null, u < 0.85);
+            setLayout('seg', { dev: { pir_3: { x: r3(s.x), z: r3(s.z), face: s.face, yaw } } });
+          }
+        } },
+      wallCocina: { hour: 14.5, fp: true, card: 'wall', wall: ['cocina', 'north', 'Cocina'],
+        cam: [[[12.2, 1.58, 24.4], [10.6, 1.25, 20.6]], [[11.4, 1.54, 23.4], [10.5, 1.25, 20.6]]] },
+      wallLavadero: { hour: 14.5, fp: true, card: 'wall', wall: ['lavadero', 'south', 'Lavadero'],
+        cam: [[[10.6, 1.58, 18.35], [10.3, 1.20, 20.30]], [[9.9, 1.56, 18.45], [10.4, 1.20, 20.30]]] },
+      wallBano: { hour: 14.5, fp: true, card: 'wall', wall: ['bano_ppal', 'east', 'Baño principal'],
+        cam: [[[15.85, 1.58, 7.65], [17.65, 1.20, 6.80]], [[15.85, 1.56, 7.10], [17.65, 1.20, 7.00]]] },
+      askWifi: { hud: 'red', card: 'ask',
+        cam: [[[14.3, 24.5, 19.0], [14.0, 0, 18.8]], [[14.2, 22.5, 19.0], [14.0, 0, 18.8]]],
+        v: [[[14.0, 35.0, 19.5], [14.0, 0, 19.0]], [[14.0, 33.0, 19.5], [14.0, 0, 19.0]]],
+        act(u) { renderAsk('¿Llega bien el Wi-Fi a todos lados?', 'Ver el Wi-Fi ›', u); } },
+      askHeat: { hud: 'hvac', hvac: 'cool', season: 'summer', hour: 15.5, badges: 0, card: 'ask',
+        cam: [[[5.5, 19, 24], [13.5, 0.5, 17.8]], [[6.8, 18, 28], [13.5, 0.5, 17.8]]],
+        v: [[[12.5, 28, 28], [13.5, 0.5, 18.0]], [[12.0, 26, 29], [13.5, 0.5, 18.0]]],
+        act(u) { renderAsk('¿Cuál es el ambiente más caluroso en verano?', 'Ver el verano ›', u); } },
+      askDoors: { season: 'summer', hour: 14.5, sweeps: true, card: 'ask',
+        cam: [[[14.15, 25.5, 13.0], [13.8, 0, 13.0]], [[14.15, 23.5, 13.0], [13.8, 0, 13.0]]],
+        v: [[[13.8, 24.0, 16.9], [13.8, 0, 16.5]], [[13.8, 22.5, 16.9], [13.8, 0, 16.5]]],
+        act(u) { renderAsk('¿Abren bien todas las puertas?', 'Ver los barridos ›', u); } },
+      finKitchen: { hour: 14.5, fp: true, fin: true,
+        cam: [[[12.7, 1.62, 24.9], [10.1, 1.05, 20.6]], [[12.1, 1.56, 24.0], [10.3, 1.02, 20.6]]],
+        v: [[[12.9, 1.60, 25.4], [10.1, 1.05, 20.6]], [[12.3, 1.56, 24.5], [10.2, 1.02, 20.6]]],
+        act(u) {
+          const s = u < 0.28 ? ['nogal', 'calacatta', 'gris'] : u < 0.62 ? ['fresno', 'travertino', 'arena'] : ['laca', 'calacatta', 'grafito'];
+          setFinish('finFrente', s[0]); setFinish('finMesada', s[1]); setFinish('finPiso', s[2]);
+        } },
+      finLiving: { hour: 15.0, fp: true, fin: true,
+        cam: [[[11.9, 1.58, 24.9], [10.6, 1.05, 28.8]], [[11.2, 1.55, 25.5], [10.6, 1.05, 28.8]]],
+        v: [[[12.2, 1.58, 24.4], [10.6, 1.05, 28.8]], [[11.4, 1.55, 25.1], [10.6, 1.05, 28.8]]],
+        act(u) {
+          const s = u < 0.35 ? ['calacatta', 'gris'] : u < 0.70 ? ['travertino', 'arena'] : ['travertino', 'grafito'];
+          setFinish('finTv', s[0]); setFinish('finPiso', s[1]);
+        } },
       end: { season: 'summer', hour: 21.6, end: true, cam: arc([14, 1, 19], 36, 17, 15, 45) },
     };
     const HUDS = { elec: elecPlan, red: redPlan, agua: aguaPlan, hvac: hvacSim, solar: solarPlan, seg: segPlan };
@@ -145,9 +433,28 @@
       #tourChart .rc-item p { margin: .3vh 0 0; font-size: 1.9vh; line-height: 1.3; }
       #tourChart .wp-stage { margin: 0; border: 0; overflow: hidden; }
       #tourChart .wp-stage { padding: 0; }
-      #tourChart .wp-stage svg { display: block; width: 100%; min-width: 0 !important; }
+      #tourChart .wp-stage svg { display: block; width: 100%; max-height: 36vh; min-width: 0 !important; }
+      #tourChart.wide { width: 48vw; top: 44%; padding: 2.2vh 1.8vw 2vh; }
+      #tourChart.wide .wp-stage svg { max-height: 52vh; }
       #tourChart .wp-pt { r: 12px; }
       #tourChart .wp-stage line { stroke-width: 4; }
+      #tourChart .tk-leg { display: flex; flex-wrap: wrap; gap: .5vh 1vw; margin: 0 0 .8vh; font-size: 1.55vh; font-weight: 650; color: #334a59; }
+      #tourChart.wide .tk-leg { gap: .8vh 1.6vw; font-size: 2.4vh; }
+      #tourChart .tk-leg i { display: inline-block; width: 1.15vh; height: 1.15vh; border-radius: 50%; margin-right: .35vw; vertical-align: -.12vh; box-sizing: border-box; }
+      #tourChart .tk-leg i.tk-bar { width: 1.8vh; height: .45vh; border-radius: 99px; vertical-align: .28vh; }
+      #tourChart .tk-leg i.tk-hol { background: #fff; border: .22vh solid #334a59; }
+      #tourChart .tk-q { padding: 1.1vh 1vw; border-radius: 1vh; background: #eef5f9; border: 1px solid #c9dce7; font-size: 2.25vh; font-weight: 740; line-height: 1.25; color: #122938; min-height: 2.8em; }
+      #tourChart .tk-cur { display: inline-block; width: .14em; height: 1em; margin-left: .12em; vertical-align: -.12em; background: #1e5c7a; }
+      #tourChart .tk-a { margin-top: 1.2vh; font-size: 2vh; line-height: 1.35; color: #1c313f; }
+      #tourChart .tk-btn { display: inline-block; margin-top: 1.1vh; padding: .45em .95em; border-radius: .65em; background: #1e5c7a; color: #fff; font-size: 1.75vh; font-weight: 700; }
+      #tourTag { position: absolute; top: 4.5vh; left: 50%; transform: translateX(-50%); padding: .26em .85em; border-radius: 999px;
+        background: rgb(15 118 110 / .92); border: 1px solid rgb(255 255 255 / .45); font-size: 3.4vh; font-weight: 800; letter-spacing: .01em;
+        box-shadow: 0 .4em 1.4em rgb(0 0 0 / .3); opacity: 0; }
+      #tourHand { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; will-change: transform; filter: drop-shadow(0 .5vmin 1.2vmin rgb(0 0 0 / .55)); }
+      #tourHand .th-ring { position: absolute; left: -3.4vmin; top: -3.4vmin; width: 6.8vmin; height: 6.8vmin; border-radius: 50%;
+        border: .55vmin solid #fff; background: rgb(14 165 233 / .24); box-sizing: border-box; transition: transform .08s; }
+      #tourHand.down .th-ring { transform: scale(.74); background: rgb(245 158 11 / .45); border-color: #fde68a; }
+      #tourHand svg { position: absolute; left: -2.6vmin; top: -.6vmin; width: 8vmin; height: 8.8vmin; display: block; }
       #tourEnd { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 3vh; padding: 0 6vw;
         text-align: center; background: radial-gradient(ellipse at 50% 45%, rgb(5 9 14 / .5), rgb(5 9 14 / .88)); opacity: 0; }
       #tourEnd h2 { margin: 0; max-width: 78vw; font-size: 8vh; font-weight: 800; line-height: 1.06; letter-spacing: -.02em; text-wrap: balance; }
@@ -164,7 +471,7 @@
       @media (orientation: portrait) {
         #tourCap { bottom: 35vh; }           /* 9:16: the text sits at 55-65 % of the height, clear of the apps' own UI */
         #tourCap span { font-size: 6.4vw; }
-        #tourChart { left: 6vw; right: 6vw; top: 9vh; width: auto; transform: none; padding: 2.2vw 3vw 2vw; border-radius: 2.4vw; }
+        #tourChart, #tourChart.wide { left: 6vw; right: 6vw; top: 9vh; width: auto; transform: none; padding: 2.2vw 3vw 2vw; border-radius: 2.4vw; }
         #tourChart h3 { font-size: 4.2vw; }
         #tourChart .sl-legend { font-size: 2.8vw; }
         #tourChart .sl-legend i { width: 2.4vw; height: 2.4vw; }
@@ -172,6 +479,15 @@
         #tourChart .rc-sev { padding: .3vw 1.2vw; font-size: 2.3vw; }
         #tourChart .rc-item b { margin-top: .8vw; font-size: 3.4vw; }
         #tourChart .rc-item p { margin-top: .4vw; font-size: 3vw; }
+        #tourChart .wp-stage svg, #tourChart.wide .wp-stage svg { max-height: 28vh; }
+        #tourChart .tk-leg, #tourChart.wide .tk-leg { gap: 1vw 2.4vw; margin-bottom: 1.4vw; font-size: 2.5vw; }
+        #tourChart .tk-leg i { width: 2vw; height: 2vw; margin-right: .9vw; }
+        #tourChart .tk-leg i.tk-bar { width: 3.2vw; height: .8vw; vertical-align: .5vw; }
+        #tourChart .tk-leg i.tk-hol { border-width: .4vw; }
+        #tourChart .tk-q { padding: 1.8vw 2.4vw; border-radius: 1.6vw; font-size: 3.8vw; }
+        #tourChart .tk-a { margin-top: 1.8vw; font-size: 3.3vw; }
+        #tourChart .tk-btn { margin-top: 1.6vw; font-size: 2.9vw; }
+        #tourTag { top: 5.5vh; font-size: 5vw; }
         #tourEnd { gap: 3.4vw; }
         #tourEnd h2 { font-size: 10.5vw; max-width: 86vw; }
         #tourEnd .cta { font-size: 5.6vw; }
@@ -181,7 +497,10 @@
     document.head.append(css);
     const ui = document.createElement('div');
     ui.id = 'tourUi';
-    ui.innerHTML = '<div id="tourDip"></div><div id="tourChart"></div><div id="tourPhotos"></div><div id="tourEnd"><h2></h2><p class="cta"></p></div>'
+    ui.innerHTML = '<div id="tourDip"></div><div id="tourChart"></div><div id="tourPhotos"></div>'
+      + '<div id="tourTag" aria-hidden="true"></div>'
+      + '<div id="tourHand" aria-hidden="true"><span class="th-ring"></span><svg viewBox="0 0 36 40"><path d="M9 4v18l-3.6-3.2a2.6 2.6 0 0 0-3.7 3.6l9.1 11.4A5 5 0 0 0 14.7 36h9.6a6 6 0 0 0 6-6V18.5a2.7 2.7 0 0 0-5.4 0V16a2.7 2.7 0 0 0-5.4 0v-1.2a2.7 2.7 0 0 0-5.1 0V4a2.7 2.7 0 0 0-5.4 0z" fill="#fff" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/></svg></div>'
+      + '<div id="tourEnd"><h2></h2><p class="cta"></p></div>'
       + '<div id="tourCap" role="status"><span></span><small></small></div>'
       + (live ? '<div id="tourSkip">Tocá la pantalla o una tecla para seguir por tu cuenta</div>' : '');
     document.body.append(ui);
@@ -191,6 +510,20 @@
       strays();
     }
     const capEl = $('tourCap'), capTxt = capEl.firstChild, dipEl = $('tourDip'), chartEl = $('tourChart'), endEl = $('tourEnd');
+    const handEl = $('tourHand'), tagEl = $('tourTag'), _hp = new THREE.Vector3();
+    function setHand(p, down = false) {
+      if (!p) { handEl.style.opacity = 0; return; }
+      _hp.set(p[0] + ox, p[1], p[2] + oz).project(camera);
+      const vis = _hp.z <= 1 && Math.abs(_hp.x) <= 1.05 && Math.abs(_hp.y) <= 1.05;
+      handEl.style.opacity = vis ? 1 : 0;
+      if (!vis) return;
+      handEl.style.transform = `translate(${((_hp.x + 1) / 2 * canvas.clientWidth).toFixed(1)}px, ${((1 - _hp.y) / 2 * canvas.clientHeight).toFixed(1)}px)`;
+      handEl.classList.toggle('down', !!down);
+    }
+    function setTag(txt) {
+      if (tagEl.textContent !== txt) tagEl.textContent = txt;
+      tagEl.style.opacity = txt ? 1 : 0;
+    }
     // Scene labels (°C badges, plan marks) keep clear of the caption and the chart card: the declutter pass (05) takes
     // their screen boxes as labels already placed, so a label under them is hidden
     const keepOut = new THREE.Object3D();
@@ -237,7 +570,7 @@
         });
       });
     }
-    const dipAt = still ? [] : V.shots.map(s => s[0]).filter(a => !(V.photos || []).some(([p0, p1]) => a >= p0 && a <= p1));   // under a photo: no dip
+    const dipAt = still ? [] : V.shots.map(s => s[0]).filter(a => a > 0 && !(V.photos || []).some(([p0, p1]) => a >= p0 && a <= p1));   // under a photo or at t = 0: no dip
     // The solar HUD's monthly chart, restyled for video: the bars' shape without this house's figures (no key figures, no
     // axis values: the video ends up on the sales page)
     function fillChart() {
@@ -264,13 +597,82 @@
       }));
     }
 
-    // The kitchen's sink wall from the front (33g-pared.js), without its running dimensions: no figures of this house here
-    function fillWall() {
-      const stage = Object.assign(document.createElement('div'), { className: 'wp-stage', innerHTML: wallSheet.svg('cocina', 'north') });
-      for (const e of stage.querySelectorAll('.wp-b, .wp-dim, .wp-s, .wp-h, .wp-n')) e.remove();
+    // One wall from the front (33g-pared.js), without any text or running dimensions: no figures of this house here.
+    // Legend items come from what is actually drawn in this wall's SVG (box trades, pipe colours, hollow = other face).
+    const WALL_PT = [['#2563eb', 'Eléctrico'], ['#9333ea', 'Red'], ['#be123c', 'Seguridad']];
+    const WALL_PIPE = [['#1d6fe0', 'Agua fría'], ['#e4572e', 'Agua caliente'], ['#8b5e34', 'Desagüe'], ['#6b7280', 'Ventilación']];
+    function fillWall(room = 'cocina', side = 'north', label = '') {
+      const stage = Object.assign(document.createElement('div'), { className: 'wp-stage', innerHTML: wallSheet.svg(room, side) });
+      for (const e of stage.querySelectorAll('text, .wp-dim')) e.remove();
       const svg = stage.firstElementChild, box = svg.querySelector('.wp-void').getAttribute.bind(svg.querySelector('.wp-void'));
       svg.setAttribute('viewBox', [+box('x') - 8, +box('y') - 8, +box('width') + 16, +box('height') + 16].join(' '));   // the margins held the dimensions
-      chartEl.replaceChildren(Object.assign(document.createElement('h3'), { textContent: 'Pared por pared' }), stage);
+      const head = Object.assign(document.createElement('h3'), { textContent: label ? `Pared por pared · ${label}` : 'Pared por pared' });
+      const leg = Object.assign(document.createElement('div'), { className: 'tk-leg' });
+      if (label) {
+        const ptCols = new Set(), pipeCols = new Set();
+        let hasOther = false;
+        for (const p of svg.querySelectorAll('.wp-pt')) {
+          const f = p.getAttribute('fill'), st = p.getAttribute('stroke');
+          if (f === '#fff') hasOther = true;
+          if (f) ptCols.add(f);
+          if (st) ptCols.add(st);
+        }
+        for (const l of svg.querySelectorAll('.wp-pipe')) {
+          const st = l.getAttribute('stroke');
+          if (st) pipeCols.add(st);
+        }
+        const addKey = (name, cls, bg) => {
+          const s = document.createElement('span'), dot = Object.assign(document.createElement('i'), { className: cls });
+          if (bg) dot.style.background = bg;
+          s.append(dot, name);
+          leg.append(s);
+        };
+        for (const [c, name] of WALL_PT) if (ptCols.has(c)) addKey(name, '', c);
+        for (const [c, name] of WALL_PIPE) if (pipeCols.has(c)) addKey(name, 'tk-bar', c);
+        if (hasOther) addKey('Otra cara', 'tk-hol', '');
+      }
+      chartEl.replaceChildren(head, ...(leg.children.length ? [leg] : []), stage);
+    }
+    // "Preguntale a la casa" (33j-preguntas.js): real computed answers trimmed so no figure of this house appears
+    let askCache = null, askKey = '', askNodes = null;
+    function cleanAsk(q, raw) {
+      let out = '';
+      if (q.includes('Wi-Fi')) {
+        const t = raw.startsWith('No:') ? `${raw.split('. ')[0]}.` : raw.replace(/, con [−-]?\d+ dBm/g, '');
+        if (!/\d/.test(t)) out = t;
+      } else if (q.includes('caluroso')) {
+        const parts = raw.split(/(?<=[.!?])\s+/).filter(s => !/\d/.test(s)), name = raw.split(':')[0];
+        if (!/\d/.test(name)) out = [name + '.', ...parts].join(' ');
+      } else if (q.includes('puertas')) {
+        const t = raw.replace(/^Sí: las \d+ /, 'Sí: todas las ').replace(/^No: \d+ puertas? chocan?/, 'No: hay puertas que chocan');
+        if (!/\d/.test(t)) out = t;
+      }
+      out = out.trim();
+      if (!out || /\d/.test(out)) throw new Error(`Preguntale: sin respuesta sin cifras para "${q}"`);
+      return out;
+    }
+    function askText(q) {
+      if (!askCache) askCache = new Map(askPanel.ask());
+      return cleanAsk(q, askCache.get(q) || '');
+    }
+    function renderAsk(q, cta, u) {
+      if (askKey !== q) {
+        askKey = q;
+        const h = Object.assign(document.createElement('h3'), { textContent: 'Preguntale a la casa' });
+        const qBox = Object.assign(document.createElement('div'), { className: 'tk-q' });
+        const qTxt = document.createElement('span'), curBar = Object.assign(document.createElement('span'), { className: 'tk-cur' });
+        qBox.append(qTxt, curBar);
+        const aWrap = Object.assign(document.createElement('div'), { className: 'tk-a' });
+        const aTxt = Object.assign(document.createElement('div'), { textContent: askText(q) });
+        const btn = Object.assign(document.createElement('span'), { className: 'tk-btn', textContent: cta });
+        aWrap.append(aTxt, btn);
+        chartEl.replaceChildren(h, qBox, aWrap);
+        askNodes = { qTxt, curBar, aWrap };
+      }
+      const typed = clamp01((u - 0.08) / 0.36), n = Math.round(q.length * typed);
+      askNodes.qTxt.textContent = q.slice(0, n);
+      askNodes.curBar.style.opacity = typed > 0 && typed < 1 ? 1 : 0;
+      askNodes.aWrap.style.opacity = clamp01((u - 0.50) / 0.14);
     }
 
     // ---- Driving the viewer --------------------------------------------------------------------------------------
@@ -283,7 +685,7 @@
       const real = s.real !== false;
       $('real').checked = real;
       $('hq').checked = real && hq0;
-      $('roof').checked = real && (!s.hud || s.hud === 'solar');
+      $('roof').checked = real && (!s.hud || s.hud === 'solar') && !s.sweeps;
       $('tags').checked = $('roomTags').checked = false;                   // 3D labels clutter a moving shot
       $('pvShow').checked = true;
       $('night').checked = elev() < 3;
@@ -291,6 +693,10 @@
     let cur = null;
     function enter(s) {
       cur = s;
+      if (!live) resetProject();
+      setHand(null);
+      setTag('');
+      askKey = '';
       closeOverlays(HUDS[s.hud]);                   // every plan overlay but this shot's
       season = s.season || 'equinox';
       sunHour = s.sun ? s.sun[0][1] : (s.hour ?? 15.5);
@@ -306,15 +712,12 @@
         boxes(s);                                   // overlays switch roof and labels on activation
         apply(true);
       }
-      if (s.card) ({ recs: fillRecs, wall: fillWall, solar: fillChart })[s.card]();
+      if (s.sweeps) setSweeps(true);
+      chartEl.classList.toggle('wide', !!(s.card === 'wall' && s.wall));
+      if (s.card === 'wall') fillWall(...(s.wall || []));
+      else if (s.card === 'recs') fillRecs();
+      else if (s.card === 'solar') fillChart();
     }
-    const ease = u => 0.5 - 0.5 * Math.cos(Math.PI * u);
-    const lerpKeys = (keys, u) => {                // piecewise linear [[u, value], ...]
-      let i = 0;
-      while (i < keys.length - 2 && u > keys[i + 1][0]) i++;
-      const [u0, a] = keys[i], [u1, b] = keys[i + 1];
-      return a + (b - a) * Math.min(1, Math.max(0, (u - u0) / (u1 - u0)));
-    };
     const setBadges = on => {                      // AC °C badges: on over the map, off for close-ups that they would clutter
       const b = $('hvacShowBadges');
       if (b && b.checked !== on) { b.checked = on; b.dispatchEvent(new Event('change')); }
@@ -343,6 +746,8 @@
       const lift = !portrait ? 0.05 : camera.aspect < 0.7 && !s.card ? 0.16 : 0.08;   // 9:16: captions sit higher, so does the house
       if (s.fp) camera.clearViewOffset(); else camera.setViewOffset(w, h, 0, h * lift, w, h);
       camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      if (s.act) s.act(u);
     }
     const FADE = 0.35, DIP = 0.25;
     function show(t) {
@@ -460,6 +865,17 @@
       await transitionVisualMode(true, hq0);
       if (!live) await Promise.all([loadHdriEnv('day'), loadHdriEnv('gold')]);
       const keys = [...new Set(V.shots.map(s => s[2]))];
+      if (!live && keys.some(k => SHOTS[k].fin)) {   // preload every finish texture and shader before ready
+        setLoadingUI(true, 'Preparando recorrido', 'Cargando terminaciones…', 5);
+        if (pbrReal) await Promise.all(Object.keys(EXTRA_REPEAT).map(needPbr));
+        for (const id of FIN_IDS) {
+          const el = $(id);
+          for (const o of el.options) { setFinish(id, o.value); render(); await frame(); }
+          setFinish(id, el.options[0].value);
+        }
+        render();
+        await frame();
+      }
       for (let i = 0; i < keys.length && !stopped; i++) {      // overlays build their meshes and shaders compile now, not mid-tour
         setLoadingUI(true, 'Preparando recorrido', `Toma ${i + 1} de ${keys.length}…`, 100 * i / keys.length);
         enter(SHOTS[keys[i]]);
@@ -475,6 +891,7 @@
       // a missing render stops the recorder (error); live, the first slide is enough to start and a missing one stays black
       await Promise.all((live ? slides.slice(0, 1) : slides).flatMap(s => s.imgs).map(img => live ? img.decode().catch(() => {}) : img.decode()));
       if (stopped) return;
+      cur = null;
       show(0);
       await frame();
       setLoadingUI(false);
@@ -484,7 +901,7 @@
     })().catch(e => { error = String(e && e.stack || e); setLoadingUI(false); if (live) stop(); throw e; });
   };
   {
-    const m = /^#tour(?:=(horizontal|vertical|feed))?(?::(short|long))?$/.exec(location.hash);
+    const m = /^#tour(?:=(horizontal|vertical|feed))?(?::(short|long|clima|wifi|seguridad|pared|preguntas|terminaciones|novedades))?$/.exec(location.hash);
     if (m) tourMode(m);
     else $('btnTour').addEventListener('click', () => { if (!stopTour) tourMode([0, innerWidth < innerHeight ? 'vertical' : 'horizontal'], true); });
   }
